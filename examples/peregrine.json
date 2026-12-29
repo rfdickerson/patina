@@ -1,0 +1,38 @@
+{
+  "seed": 702,
+  "resolution": 2048,
+  "ao_radius_m": 0.22,
+  "ao_samples": 8,
+  "layers": [
+    {
+      "select": {"material": "06 Ceramic"},
+      "color": "#EDE4CE", "roughness": 0.42, "metallic": 0.12,
+      "width_m": 0.045, "grain": 0.31, "wear": 0.6, "grime": 0.38, "scratches": 0.24
+    },
+    {
+      "select": {"material": "11 Signal"},
+      "color": "#EA5921", "substrate": "#9FA9AD",
+      "width_m": 0.038, "grain": 0.39, "wear": 0.72, "grime": 0.32, "scratches": 0.38
+    },
+    {
+      "select": {"group": "Airframe", "material": "01 Midnight"},
+      "roughness": 0.42, "grain": 0.3, "wear": 0.38, "grime": 0.43, "width_m": 0.045
+    },
+    {
+      "select": {"group": "Freight lock", "emissive": false},
+      "width_m": 0.055, "roughness": 0.5, "grime": 0.72, "scratches": 0.82, "wear": 0.8, "axis": "y"
+    },
+    {
+      "select": {"part": "lock_sill"},
+      "wear": 0.98, "roughness": 0.32, "width_m": 0.075, "substrate": "#B6B1A7"
+    },
+    {
+      "select": {"part": "latches", "surface": "plane"},
+      "metallic": 0.9, "roughness": 0.21, "scratches": 0.56, "scale_m": 0.06
+    },
+    {
+      "select": {"group": "Exhaust", "emissive": false},
+      "heat": 0.76, "grime": 0.74, "grain": 0.54, "wear": 0.56, "axis": "z"
+    }
+  ]
+}

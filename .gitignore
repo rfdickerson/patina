@@ -1,0 +1,10 @@
+/build*/
+/out/
+/.vs/
+/.idea/
+/.cache/
+/vcpkg_installed/
+/compile_commands.json
+*.user
+__pycache__/
+*.py[cod]

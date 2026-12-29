@@ -1,0 +1,12 @@
+# Peregrine 07 | starboard systems bay
+# All ink, seams and vent relief come from Patina.
+units("m")
+def bezel(w,h,r,z0,z1)=extrude2d(rect2d(w,h,r=r,segs=6),z0,z1) | group("Bay/Case")
+def corners(p)=p | move(1.64,.775,0) | mirror(x) | mirror(y) | group("Bay/Hardware")
+housing=bezel(3.60,1.87,.185,-.105,-.005) | mat("01 Midnight",color=(.095,.157,.213),metallic=.41,roughness=.3)
+rim=bezel(3.54,1.81,.164,-.006,.015) | mat("02 Titanium",color=(.43,.51,.55),metallic=.84,roughness=.27)
+gasket=bezel(3.49,1.76,.146,.014,.044) | mat("03 Gasket",color=(.063,.086,.104),roughness=.74)
+skin=bezel(3.43,1.70,.12,.043,.082) | mat("04 Porcelain",color=(.92,.9,.81),roughness=.43,metallic=.23)
+washers=corners(cyl(.048,.014,segs=32,at=(0,0,.085))) | mat("05 Seal",color=(.054,.088,.105),roughness=.43)
+bolts=corners(cyl(.034,.023,segs=6,at=(0,0,.096))) | mat("06 Chrome",color=(.63,.65,.67),metallic=.8,roughness=.25)
+sockets=corners(cyl(.016,.004,segs=6,at=(0,0,.108))) | mat("07 Socket",color=(.075,.08,.09),roughness=.51)

@@ -1,0 +1,145 @@
+{
+  "seed": 41,
+  "resolution": 2048,
+  "layers": [
+    {
+      "select": {"part": "skin"},
+      "grain": 0.21,
+      "wear": 0.6,
+      "width_m": 0.025,
+      "grime": 0.16,
+      "bump_m": 0.00063,
+      "scale_m": 0.09,
+      "panel_m": 1.05,
+      "seam_m": 0.009,
+      "recess_m": 0.002,
+      "rivet_m": 0.019,
+      "rivet_height_m": 0.003,
+      "panel_offset_m": [
+        0.525,
+        0,
+        0.54
+      ]
+    }
+  ],
+  "decals": [
+    {
+      "kind": "stripe",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.5, 0.15],
+      "size_m": [3.43, 0.07],
+      "color": "#0C3043"
+    },
+    {
+      "kind": "stripe",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.5, 0.19],
+      "size_m": [3.43, 0.025],
+      "color": "#ED5722"
+    },
+    {
+      "kind": "image",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.212, 0.466],
+      "size_m": [0.92, 0.92],
+      "image": "falcon.png",
+      "height_m": 0.0014
+    },
+    {
+      "kind": "text",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.212, 0.776],
+      "size_m": [0.88, 0.125],
+      "text": "PEREGRINE",
+      "color": "#112E42",
+      "height_m": 0.0018
+    },
+    {
+      "kind": "stripe",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.5, 0.47],
+      "size_m": [0.87, 0.76],
+      "color": "#103142",
+      "height_m": 0.003
+    },
+    {
+      "kind": "text",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.5, 0.47],
+      "size_m": [0.72, 0.5],
+      "text": "07",
+      "color": "#F2EEDC",
+      "height_m": 0.0025
+    },
+    {
+      "kind": "chevron",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.5, 0.77],
+      "size_m": [0.83, 0.118],
+      "count": 6,
+      "color": "#EA5516",
+      "height_m": 0.001
+    },
+    {
+      "kind": "height",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.789, 0.475],
+      "size_m": [0.84, 0.84],
+      "image": "hatch.png",
+      "height_m": 0.027
+    },
+    {
+      "kind": "text",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.791, 0.77],
+      "size_m": [0.82, 0.09],
+      "text": "CAUTION",
+      "color": "#193343",
+      "height_m": -0.001
+    },
+    {
+      "kind": "stripe",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.5, 0.892],
+      "size_m": [2.99, 0.076],
+      "color": "#132D3B",
+      "height_m": 0.001
+    },
+    {
+      "kind": "hazard",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.79, 0.892],
+      "size_m": [0.985, 0.076],
+      "count": 10,
+      "color": "#FFB53E",
+      "height_m": 0.0008
+    },
+    {
+      "kind": "stripe",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.067, 0.51],
+      "size_m": [0.029, 0.716],
+      "color": "#EF5628"
+    },
+    {
+      "kind": "stripe",
+      "select": {"part": "skin"},
+      "axis": "y",
+      "center": [0.933, 0.51],
+      "size_m": [0.029, 0.716],
+      "color": "#EF5628"
+    }
+  ]
+}

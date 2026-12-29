@@ -1,0 +1,472 @@
+#include "finish.hpp"
+#include "assist.hpp"
+#include "decals.hpp"
+#include "delivery.hpp"
+#include "pipe.hpp"
+
+#include <fstream>
+#include <set>
+
+namespace patina {
+namespace fs = std::filesystem;
+namespace {
+using std::invalid_argument;
+
+Json loadRecipe(const Path &p) {
+    if (!fs::is_regular_file(p) || fs::file_size(p) > 1024 * 1024 ||
+        _wcsicmp(p.extension().c_str(), L".json") != 0)
+        throw invalid_argument("Expected a .json recipe up to 1 MiB");
+    std::ifstream file(p);
+    return Json::parse(file, [](int depth, Json::parse_event_t, Json &) {
+        if (depth > 40)
+            throw invalid_argument("Recipe nesting too deep");
+        return true;
+    });
+}
+Json summary(const Source &source) {
+    auto &model = source.model;
+    Json report = {{"parts", model.parts.size()}, {"triangles", model.triangles.size()}};
+    if (!source.warnings.empty()) {
+        report["sourceWarningCount"] = source.warnings.size();
+        report["firstSourceWarning"] = source.warnings.front();
+    }
+    return report;
+}
+
+std::set<std::string> images(const Json &recipe) {
+    std::set<std::string> result;
+    if (recipe.contains("decals"))
+        for (auto &d : recipe.at("decals"))
+            if (d.contains("image"))
+                result.insert(d.at("image"));
+    return result;
+}
+
+struct Entry {
+    const Json &item;
+    size_t index;
+    std::string_view stack;
+};
+auto entries(const Json &doc) {
+    std::map<std::string, Entry> result;
+    for (std::string stack : {"layers", "decals"}) {
+        if (!doc.contains(stack))
+            continue;
+        size_t i = 0;
+        for (auto &item : doc.at(stack)) {
+            auto fallback = (stack == "layers" ? "@layer:" : "@decal:") + std::to_string(i);
+            result.emplace(item.value("name", fallback),
+                           Entry{item, i++, stack == "layers" ? "layers" : "decals"});
+        }
+    }
+    return result;
+}
+
+Json changes(const Json &previous, const Json &now) {
+    Json diff = Json::object();
+    for (auto key : {"added", "removed", "updated", "moved", "settings"})
+        diff[key] = Json::array();
+    auto before = entries(previous), after = entries(now);
+    for (auto &[name, item] : before)
+        if (!after.contains(name))
+            diff["removed"].push_back(name);
+    for (auto &[name, item] : after) {
+        if (!before.contains(name))
+            diff["added"].push_back(name);
+        else {
+            auto &old = before.at(name);
+            if (old.item != item.item)
+                diff["updated"].push_back(name);
+            if (old.stack != item.stack || old.index != item.index)
+                diff["moved"].push_back(name);
+        }
+    }
+    for (auto key : {"resolution", "uv_mode", "uv_padding", "texels_per_meter", "seed", "ao_radius_m",
+                     "ao_samples"})
+        if (previous.contains(key) != now.contains(key) ||
+            (now.contains(key) && previous.at(key) != now.at(key)))
+            diff["settings"].push_back(key);
+    return diff;
+}
+
+Json warnings(const Source &source, const Json &atlas) {
+    Json result = Json::array();
+    auto warn = [&](std::string_view code, size_t count, std::string_view hint) {
+        if (count)
+            result.push_back({{"code", code}, {"count", count}, {"hint", hint}});
+    };
+    warn("source", source.warnings.size(), "Check firstSourceWarning and the original Sculta model.");
+    warn("nonManifoldEdges", atlas.value("nonManifoldEdges", 0u),
+         "Check for overlapping faces before painting seams.");
+    warn("boundaryEdges", atlas.value("boundaryEdges", 0u),
+         "Check whether these open edges are intentional.");
+    if (atlas.contains("trianglesWithoutOwnTexel"))
+        warn("trianglesWithoutOwnTexel", atlas.at("trianglesWithoutOwnTexel").get<size_t>(),
+             "See atlas.missedByPart and the yellow faces in channel=issues. Increase resolution if "
+             "possible.");
+    else
+        warn("subpixelTriangles", atlas.value("subpixelTriangles", 0u),
+             "Raise resolution or run strict to measure actual coverage.");
+    if (atlas.contains("relief"))
+        warn("undersampledTexels", atlas.at("relief").value("undersampledTexels", 0u),
+             "See atlas.undersampledByPart for layer edits and channel=issues for red areas. Dry-run "
+             "proposed widths.");
+    if (atlas.contains("maskTexels"))
+        for (const auto &[index, count] : atlas.at("maskTexels").items())
+            if (count == 0)
+                result.push_back(
+                    {{"code", "emptyMask"},
+                     {"layerIndex", std::stoi(index)},
+                     {"hint", "Check mask_range, direction, opacity or a later override."}});
+    return result;
+}
+
+void prepare(Source &source, const Recipe &recipe) {
+    // A failed unwrap can leave partial UVs. Invalidate the key first, including for dry runs.
+    if (source.uvResolution != recipe.resolution || source.uvSettings != recipe.uv) {
+        source.uvResolution = 0;
+        source.hasTangents = false;
+        source.layout = unwrap(source.model, recipe.resolution, recipe.uv);
+        source.uvSettings = recipe.uv;
+        source.uvResolution = recipe.resolution;
+    }
+    if (recipe.normals && !source.hasTangents) {
+        tangents(source.model);
+        source.hasTangents = true;
+    }
+}
+} // namespace
+
+Path Session::resolve(const std::string &name) const {
+    Path p(std::u8string(name.begin(), name.end()));
+    if (root.empty())
+        return fs::absolute(p);
+    if (p.has_root_path() || name.find(':') != name.npos)
+        throw invalid_argument("Use paths relative to the MCP root");
+    auto target = fs::weakly_canonical(root / p);
+    auto relative = target.lexically_relative(root);
+    if (relative.empty() || *relative.begin() == ".." || relative == ".")
+        throw invalid_argument("Path outside MCP root");
+    return target;
+}
+
+void Session::set(State next) {
+    if (active.source == next.source && active.recipe == next.recipe && active.art == next.art)
+        return;
+    if (active.source)
+        history.push_back(active);
+    if (history.size() > 8)
+        history.erase(history.begin());
+    future.clear();
+    active = std::move(next);
+}
+
+Result Session::transaction(const Json &args) {
+    std::string action = args.at("action");
+    std::string tag = args.value("tag", "default");
+    if (action == "checkpoint") {
+        if (!active.source)
+            throw invalid_argument("No active source");
+        if (bookmarks.size() >= 8 && !bookmarks.contains(tag))
+            throw invalid_argument("Eight checkpoints in use. List and drop an unused tag.");
+        bookmarks[tag] = active;
+    } else if (action == "rollback" || action == "drop") {
+        if (!bookmarks.contains(tag))
+            throw invalid_argument("Unknown checkpoint '" + tag + "'. Use tx list.");
+        if (action == "rollback")
+            set(bookmarks.at(tag));
+        else
+            bookmarks.erase(tag);
+    } else if (action == "undo" || action == "redo") {
+        auto &from = action == "undo" ? history : future;
+        auto &to = action == "undo" ? future : history;
+        if (from.empty())
+            throw invalid_argument("Nothing to " + action);
+        to.push_back(std::move(active));
+        active = std::move(from.back());
+        from.pop_back();
+    } else if (action == "reset") {
+        active = {};
+        lastBake = {};
+        history.clear();
+        future.clear();
+        bookmarks.clear();
+    }
+    Json tags = Json::array();
+    for (const auto &[key, state] : bookmarks)
+        tags.push_back(key);
+    Json report = {{"source", active.filename},
+                   {"undoDepth", history.size()},
+                   {"redoDepth", future.size()},
+                   {"checkpoints", bookmarks.size()},
+                   {"tags", tags}};
+    if (action != "list")
+        report["recipe"] = active.recipe;
+    return {std::move(report), {}};
+}
+
+void Session::edit(State &state, const Json &args) const {
+    const bool file = args.contains("recipe_file"), append = args.value("append", false);
+    if (file && args.contains("recipe"))
+        throw invalid_argument("Choose recipe or recipe_file");
+    if (append && !file && !args.contains("recipe"))
+        throw invalid_argument("append requires recipe or recipe_file. Code already edits in place.");
+    Path folder;
+    std::set<std::string> incomingImages;
+    if (file || args.contains("recipe")) {
+        Json incoming;
+        if (file) {
+            auto path = resolve(args.at("recipe_file"));
+            incoming = loadRecipe(path);
+            folder = root.empty() ? path.parent_path() : path.parent_path().lexically_relative(root);
+        } else
+            incoming = args.at("recipe");
+        checkSchema(recipeSchema(), incoming, "recipe");
+        incomingImages = images(incoming);
+        if (append) {
+            for (auto key : {"layers", "decals"})
+                if (incoming.contains(key)) {
+                    for (auto &item : incoming.at(key))
+                        state.recipe[key].push_back(item);
+                    incoming.erase(key);
+                }
+            state.recipe.update(incoming);
+        } else {
+            state.recipe = std::move(incoming);
+            state.art.clear();
+        }
+    }
+    if (args.contains("code"))
+        applyCode(state.recipe, args.at("code").get_ref<const std::string &>());
+    for (auto key : {"resolution", "uv_mode", "uv_padding", "texels_per_meter"})
+        if (args.contains(key))
+            state.recipe[key] = args.at(key);
+    checkSchema(recipeSchema(), state.recipe, "recipe");
+    const auto used = images(state.recipe);
+    std::erase_if(state.art, [&](const auto &entry) { return !used.contains(entry.first); });
+    size_t bytes = 0;
+    for (const auto &key : used) {
+        // Decode only new assets. Snapshots keep their PNGs even after files on disk change.
+        bool supplied = incomingImages.contains(key);
+        if (supplied || !state.art.contains(key)) {
+            Path image(std::u8string(key.begin(), key.end()));
+            if (file && supplied) {
+                if (image.has_root_path())
+                    throw invalid_argument("A recipe image must use a relative path");
+                image = folder / image;
+            }
+            auto path = image.generic_u8string();
+            auto art = readArtwork(resolve(std::string(path.begin(), path.end())));
+            if (state.art.contains(key)) {
+                if (state.art.at(key)->original != art->original)
+                    throw invalid_argument(
+                        "Artwork path conflict. Rename the PNG or replace the recipe.");
+            } else if (active.art.contains(key) && active.art.at(key)->original == art->original)
+                state.art[key] = active.art.at(key);
+            else
+                state.art[key] = std::move(art);
+        }
+        auto &art = *state.art.at(key);
+        bytes += art.original.size() + art.levels[0].rgba.size();
+        if (bytes > 128 * 1024 * 1024)
+            throw invalid_argument("Combined artwork exceeds 128 MiB");
+    }
+}
+
+Result Session::call(const std::string &name, const Json &args) {
+    if (name == "tx")
+        return transaction(args);
+    if (args.contains("topic")) {
+        if (args.size() != 1)
+            throw invalid_argument("Pass topic alone to inspect help");
+        return {topicHelp(args.at("topic")), {}};
+    }
+    if (args.contains("select") && args.contains("part"))
+        throw invalid_argument("Use part or select. For multiple filters put part inside select.");
+    Json sel =
+        args.contains("part") ? Json{{"part", args.at("part")}} : args.value("select", Json::object());
+    bool dry = args.value("dry_run", false);
+    if (dry && args.contains("out"))
+        throw invalid_argument("dry_run cannot write outputs. Use preview=true.");
+    const bool rebind = args.value("rebind", false);
+    if (rebind && !active.source)
+        throw invalid_argument("rebind requires an active source and keeps its current finish");
+    if (rebind && (args.contains("recipe_file") || args.contains("recipe")) &&
+        !args.value("append", false))
+        throw invalid_argument(
+            "rebind retains the current recipe. Use code to patch it or append=true to extend it.");
+    State state = active;
+    if (rebind || args.contains("source")) {
+        if (!rebind)
+            state = {};
+        state.filename = args.value("source", active.filename);
+        state.source = std::make_shared<Source>(loadSource(resolve(state.filename)));
+    }
+    if (!state.source)
+        throw invalid_argument("Pass source to open a .sculta or .glb, or inspect topic='quickstart'");
+    auto &source = *state.source;
+    auto &model = source.model;
+    Result result{summary(source), {}};
+    auto &report = result.report;
+    report["source"] = state.filename;
+    if (rebind)
+        report["reboundFrom"] = active.filename;
+    if (name == "imagegen") {
+        if (!args.contains("select") && !args.contains("part"))
+            throw invalid_argument("Give a part or select for ImageGen");
+        ArtworkFiles art;
+        if (args.contains("image")) {
+            std::string path = args.at("image");
+            art[path] = readArtwork(resolve(path));
+        }
+        auto request = args;
+        request["select"] = sel;
+        report.update(imagegen(model, request, art));
+        set(std::move(state));
+        return result;
+    }
+
+    bool inspecting = name == "inspect";
+    bool lint = args.value("lint", false);
+    if (inspecting) {
+        bool list = args.value("features", false) || args.contains("part") || args.contains("offset") ||
+                    args.contains("limit");
+        auto details = args.value("details", !list && !sel.empty());
+        report.update(inspect(model, sel, details));
+        if (list) {
+            report["features"] = features(model, sel, compile(model, state.recipe, state.art),
+                                          args.value("offset", 0u), args.value("limit", 16u));
+            if (details)
+                report["recipe"] = state.recipe;
+        } else
+            report["recipe"] = state.recipe;
+        if (report.at("parts") == 0)
+            report["hint"] = suggest(model, sel);
+        if (!lint) {
+            set(std::move(state));
+            return result;
+        }
+    } else
+        edit(state, args);
+
+    auto recipe = compile(model, state.recipe, state.art);
+    report["layers"] = recipe.matches;
+    report["normalMap"] = recipe.normals;
+    if (recipe.decals)
+        report["decals"] = recipe.decals->matches;
+    report["resolution"] = recipe.resolution;
+    Delivery plan;
+    plan.render = name == "preview" || args.value("preview", false);
+    if (name == "eval") {
+        report["changes"] =
+            changes(!rebind && args.contains("source") ? Json::object() : active.recipe, state.recipe);
+        report["dry_run"] = dry;
+    }
+    if (name == "bake") {
+        report["out"] = args.at("out");
+        plan.package = resolve(args.at("out"));
+        if (fs::exists(plan.package) && !(fs::is_directory(plan.package) && fs::is_empty(plan.package)))
+            throw invalid_argument("Output exists. Choose an empty bake directory");
+        plan.render = true;
+    } else {
+        if (name == "export" &&
+            int(args.contains("out")) + int(args.contains("path")) + int(args.contains("paths")) != 1)
+            throw invalid_argument("Export requires exactly one of path, paths or out");
+        for (auto key : {"out", "path", "paths"}) {
+            if (!args.contains(key))
+                continue;
+            auto &value = args.at(key);
+            report["out"] = value;
+            if (value.is_array())
+                for (auto &path : value)
+                    plan.add(resolve(path));
+            else
+                plan.add(resolve(value), name == "preview");
+        }
+    }
+    if (!args.contains("skybox") &&
+        (args.contains("sky_rotation") || args.contains("sky_exposure") || args.contains("backdrop")))
+        throw invalid_argument("sky_rotation, sky_exposure and backdrop require a skybox");
+    if (!inspecting && !plan.render &&
+        (args.contains("select") || args.contains("part") || args.contains("view") ||
+         args.contains("channel") || args.contains("size") || args.contains("focus") ||
+         args.contains("zoom") || args.contains("compare") || args.contains("skybox") ||
+         args.contains("mip")))
+        throw invalid_argument(
+            "View options require a rendered PNG. Add preview=true to eval or request a .png output.");
+    if (args.contains("skybox")) {
+        if (args.value("channel", "shaded") != "shaded")
+            throw invalid_argument("A skybox requires the shaded channel");
+        float yaw = args.value("sky_rotation", 0.f), ev = args.value("sky_exposure", 0.f);
+        auto backdrop = args.value("backdrop", "skybox");
+        plan.skybox.emplace(resolve(args.at("skybox")), yaw, ev, backdrop == "skybox");
+        report.update({{"skybox", args.at("skybox")},
+                       {"sky_rotation", yaw},
+                       {"sky_exposure", ev},
+                       {"backdrop", backdrop}});
+    }
+    prepare(source, recipe);
+    Maps before;
+    bool compareDds = args.value("compare", "") == "dds";
+    if (args.contains("mip") || compareDds) {
+        if (args.contains("compare") && !compareDds)
+            throw invalid_argument("A DDS mip supports only compare=dds");
+        if ((recipe.resolution >> args.value("mip", 0)) == 0)
+            throw invalid_argument("DDS mip out of range for this resolution");
+        auto channel = args.value("channel", "shaded");
+        if (channel == "issues" || channel == "uv" || channel == "coverage")
+            throw invalid_argument("DDS mip previews require a material channel");
+    }
+    if (args.contains("compare") && !compareDds) {
+        const auto &mode = args.at("compare");
+        Json baseline = Json::object();
+        const ArtworkFiles *art = &state.art;
+        if (mode == "previous") {
+            const State *prior = &active;
+            if (active.source == state.source && active.recipe == state.recipe &&
+                active.art == state.art)
+                prior = history.empty() ? nullptr : &history.back();
+            if (!prior || prior->source != state.source)
+                throw invalid_argument("compare=previous requires a prior edit on the same model");
+            baseline = prior->recipe;
+            art = &prior->art;
+        } else if (mode == "decals") {
+            baseline = state.recipe;
+            baseline.erase("decals");
+        }
+        // Both sides of the comparison sample the same mesh and UV layout.
+        for (auto key : {"resolution", "uv_mode", "uv_padding", "texels_per_meter"}) {
+            baseline.erase(key);
+            if (state.recipe.contains(key))
+                baseline[key] = state.recipe.at(key);
+        }
+        auto original = compile(model, baseline, *art);
+        prepare(source, original);
+        auto layout = source.layout;
+        before = bake(model, original, layout);
+    }
+    Json atlas = source.layout;
+    bool full = rebind || lint || args.value("strict", false) || plan.render || plan.requiresMaps;
+    if (full) {
+        bool hit = lastBake.source.lock() == state.source && lastBake.recipe == state.recipe &&
+                   lastBake.art == state.art;
+        if (!hit) {
+            auto maps = bake(model, recipe, atlas);
+            lastBake = {state.source, state.recipe, state.art, std::move(maps), atlas};
+        } else
+            atlas = lastBake.atlas;
+        if (name != "bake")
+            report["cacheHit"] = hit;
+    }
+    report["checked"] = full ? "texels" : "layout";
+    report["lint"] = warnings(source, atlas);
+    report["atlas"] = std::move(atlas);
+    if (plan.render || !plan.files.empty())
+        plan.publish(source, state.recipe, state.art, lastBake.maps, args, sel, result,
+                     args.contains("compare") && !compareDds ? &before : nullptr);
+    // No mutation of the user-visible stack until every command, render and file has succeeded.
+    if (!dry)
+        set(std::move(state));
+    return result;
+}
+} // namespace patina

@@ -1,0 +1,29 @@
+@echo off
+setlocal
+pushd "%~dp0" || exit /b 1
+if not defined VSINSTALLDIR call :setup || goto fail
+set "PATH=%VSINSTALLDIR%VC\Tools\Llvm\x64\bin;%VSINSTALLDIR%Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+set "deps="
+if defined VCPKG_ROOT set "deps=-DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake"
+if defined PATINA_DEPS set "deps=-DCMAKE_PREFIX_PATH=%PATINA_DEPS%"
+if not defined deps (
+    echo Set VCPKG_ROOT to a vcpkg checkout or PATINA_DEPS to an installed x64-windows prefix.
+    goto fail
+)
+cmake -S . -B build/patina -G Ninja -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release "%deps%" || goto fail
+cmake --build build/patina || goto fail
+ctest --test-dir build/patina --output-on-failure -j 3 || goto fail
+popd
+exit /b 0
+
+:setup
+set "vswhere=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not exist "%vswhere%" exit /b 1
+for /f "usebackq delims=" %%I in (`"%vswhere%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "vsroot=%%I"
+if not defined vsroot exit /b 1
+call "%vsroot%\VC\Auxiliary\Build\vcvars64.bat"
+exit /b %errorlevel%
+
+:fail
+popd
+exit /b 1

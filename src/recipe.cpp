@@ -1,0 +1,505 @@
+#include "finish.hpp"
+#include "decals.hpp"
+#include "assist.hpp"
+#include "occlusion.hpp"
+
+#include <charconv>
+#include <set>
+
+namespace patina {
+namespace {
+using std::invalid_argument;
+Json number(double lo, double hi) {
+    return {{"type", "number"}, {"minimum", lo}, {"maximum", hi}};
+}
+float linear(float c) {
+    return c <= .04045f ? c / 12.92f : std::pow((c + .055f) / 1.055f, 2.4f);
+}
+
+Vec3 color(const std::string &s) {
+    unsigned rgb = 0;
+    auto [end, ec] = std::from_chars(s.data() + 1, s.data() + s.size(), rgb, 16);
+    if (s.size() != 7 || s.front() != '#' || ec != std::errc{} || end != s.data() + 7)
+        throw invalid_argument("Expected sRGB hex, e.g. #F0E2C8");
+    return {linear((rgb >> 16) / 255.f), linear(((rgb >> 8) & 255) / 255.f),
+            linear((rgb & 255) / 255.f)};
+}
+
+bool glob(std::string_view pattern, std::string_view s) {
+    size_t i = 0, j = 0, star = std::string_view::npos, retry = 0;
+    while (j < s.size()) {
+        if (i < pattern.size() && pattern[i] == '*') {
+            star = i++;
+            retry = j;
+        } else if (i < pattern.size() && (pattern[i] == '?' || pattern[i] == s[j])) {
+            ++i;
+            ++j;
+        } else if (star != std::string_view::npos) {
+            i = star + 1;
+            j = ++retry;
+        } else
+            return false;
+    }
+    while (i < pattern.size() && pattern[i] == '*')
+        ++i;
+    return i == pattern.size();
+}
+std::string_view parent(std::string_view path) {
+    auto pos = path.rfind('/');
+    return pos == path.npos ? std::string_view{} : path.substr(0, pos);
+}
+std::string_view leaf(std::string_view path) {
+    return path.substr(path.rfind('/') + 1);
+}
+bool matches(const Json &select, const Part &part, const Material &mat) {
+    std::string_view path = part.path;
+    for (const auto &[key, value] : select.items()) {
+        if (key == "surface")
+            continue;
+        if (key == "emissive") {
+            if ((dot(mat.emissive, mat.emissive) > 0) != value.get<bool>())
+                return false;
+            continue;
+        }
+        const auto &pattern = value.get_ref<const std::string &>();
+        if (key == "group") {
+            auto group = parent(path);
+            while (!group.empty() && !glob(pattern, group) && !glob(pattern, leaf(group)))
+                group = parent(group);
+            if (group.empty())
+                return false;
+        } else if (!glob(pattern, key == "path"   ? path
+                                  : key == "part" ? leaf(path)
+                                                  : std::string_view(mat.name)))
+            return false;
+    }
+    return true;
+}
+bool matchesSurface(const Json &select, const Triangle &tri) {
+    return !select.contains("surface") || glob(select.at("surface").get_ref<const std::string &>(),
+                                               tri.surface.empty() ? "other" : tri.surface);
+}
+
+constexpr std::array scalarFields = {&Finish::metallic, &Finish::roughness, &Finish::grain,
+                                     &Finish::wear,     &Finish::grime,     &Finish::scratches,
+                                     &Finish::heat,     &Finish::dirt};
+constexpr std::array paintKeys = {"color", "substrate", "metallic",  "roughness", "grain",
+                                  "wear",  "grime",     "scratches", "heat",      "dirt"};
+uint16_t paintFields(const Json &layer) {
+    uint16_t bits = 0;
+    for (size_t k = 0; k < paintKeys.size(); ++k)
+        if (layer.contains(paintKeys[k]))
+            bits |= uint16_t(1u << k);
+    return bits;
+}
+Vec3 direction(const std::string &a) {
+    float s = a[0] == '-' ? -1.f : 1.f;
+    return {a.back() == 'x' ? s : 0, a.back() == 'y' ? s : 0, a.back() == 'z' ? s : 0};
+}
+void applyFinish(Finish &f, const Json &l, uint8_t layer) {
+    if (l.contains("color"))
+        f.color = color(l.at("color"));
+    if (l.contains("substrate"))
+        f.substrate = color(l.at("substrate"));
+    for (size_t k = 0; k < scalarFields.size(); ++k) {
+        auto &v = f.*scalarFields[k];
+        v = l.value(paintKeys[k + 2], v);
+    }
+    if (l.contains("seam_m"))
+        f.seamLayer = layer;
+    if (l.contains("rivet_m"))
+        f.rivetLayer = layer;
+    if (l.contains("scale_m"))
+        f.scaleLayer = layer;
+    f.scale = l.value("scale_m", f.scale);
+    f.width = l.value("width_m", f.width);
+    f.panel_m = l.value("panel_m", f.panel_m);
+    f.seam_m = l.value("seam_m", f.seam_m);
+    f.recess_m = l.value("recess_m", f.recess_m);
+    f.rivet_m = l.value("rivet_m", f.rivet_m);
+    f.rivet_height_m = l.value("rivet_height_m", f.rivet_height_m);
+    f.bump_m = l.value("bump_m", f.bump_m);
+    if (l.contains("panel_offset_m")) {
+        const auto &p = l.at("panel_offset_m");
+        f.panel_offset_m = {p[0].get<float>(), p[1].get<float>(), p[2].get<float>()};
+    }
+    if (l.contains("axis"))
+        f.axis = direction(l.at("axis"));
+}
+} // namespace
+
+void blendFinish(Finish &f, const Finish &target, uint16_t fields, float weight) {
+    if (fields & 1)
+        f.color = mix(f.color, target.color, weight);
+    if (fields & 2)
+        f.substrate = mix(f.substrate, target.substrate, weight);
+    for (size_t k = 0; k < scalarFields.size(); ++k)
+        if (fields & (4u << k)) {
+            auto &v = f.*scalarFields[k];
+            v += (target.*scalarFields[k] - v) * weight;
+        }
+}
+
+Vec3 parseColor(const std::string &value) {
+    return color(value);
+}
+
+std::vector<int> selection(const Model &model, const Json &selector) {
+    std::vector<int> ids;
+    for (const auto &part : model.parts) {
+        if (!matches(selector, part, model.materials.at(part.material)))
+            continue;
+        for (size_t i = part.first; i < part.first + part.count; ++i)
+            if (matchesSurface(selector, model.triangles[i]))
+                ids.push_back(int(i));
+    }
+    return ids;
+}
+
+Json selectorSchema() {
+    Json fields = Json::object();
+    for (auto key : {"part", "group", "material", "path", "surface"})
+        fields[key] = {{"type", "string"}, {"minLength", 1}, {"maxLength", 512}};
+    fields["emissive"] = {{"type", "boolean"}};
+    return {{"type", "object"},
+            {"properties", fields},
+            {"additionalProperties", false},
+            {"description", "AND of case-sensitive globs (* and ?). Group matches any ancestor; surface "
+                            "is a Sculta analytic kind. {} selects all."}};
+}
+
+Json uvSchema() {
+    return {
+        {"uv_mode",
+         {{"type", "string"},
+          {"enum", {"smart", "legacy", "preserve"}},
+          {"description",
+           "Unfold curved strips, reproduce the original projection, or reuse TEXCOORD_0."}}},
+        {"uv_padding",
+         {{"type", "integer"},
+          {"minimum", 1},
+          {"maximum", 32},
+          {"description", "Gutter per island in pixels. In preserve mode only fills unused pixels."}}},
+        {"texels_per_meter",
+         {{"type", "number"},
+          {"minimum", 0},
+          {"maximum", 1000000},
+          {"description", "Target atlas density in texels/m. Zero fits automatically."}}}};
+}
+
+Json recipeSchema() {
+    Json hex = {{"type", "string"}, {"minLength", 7}, {"maxLength", 7}, {"description", "sRGB #RRGGBB"}};
+    Json fields = {{"select", selectorSchema()},
+                   {"name", {{"type", "string"}, {"minLength", 1}, {"maxLength", 64}}},
+                   {"color", hex},
+                   {"substrate", hex},
+                   {"scale_m", number(.00001, 10000)},
+                   {"width_m", number(.00001, 1000)},
+                   {"axis", {{"type", "string"}, {"enum", {"x", "y", "z", "-x", "-y", "-z"}}}}};
+    for (size_t i = 2; i < paintKeys.size(); ++i)
+        fields[paintKeys[i]] = number(0, 1);
+    fields["dirt"]["description"] = "Dust, flecks and streaks over paint and decals. Follows axis and "
+                                    "accumulates in sheltered areas.";
+    for (auto key : {"panel_m", "seam_m", "recess_m", "rivet_m", "rivet_height_m", "bump_m"})
+        fields[key] = number(0, 1000);
+    fields["panel_offset_m"] = {
+        {"type", "array"}, {"minItems", 3}, {"maxItems", 3}, {"items", number(-10000, 10000)}};
+    fields["mask"] = {{"type", "string"},
+                      {"enum", {"facing", "height", "curvature", "proximity", "exposure"}}};
+    fields["mask_range"] = {
+        {"type", "array"},
+        {"minItems", 2},
+        {"maxItems", 2},
+        {"items", number(-100000, 100000)},
+        {"description", "Smooth transition from zero to full strength. Reverse to invert."}};
+    fields["mask_axis"] = fields.at("axis");
+    fields["near_part"] = selectorSchema().at("properties").at("part");
+    fields["opacity"] = number(0, 1);
+    Json layer = {{"type", "object"},
+                  {"required", {"select"}},
+                  {"properties", fields},
+                  {"minProperties", 2},
+                  {"additionalProperties", false}};
+    Json schema = {{"type", "object"},
+                   {"additionalProperties", false},
+                   {"properties",
+                    {{"seed", {{"type", "integer"}, {"minimum", 0}, {"maximum", 4294967295u}}},
+                     {"resolution", {{"type", "integer"}, {"minimum", 256}, {"maximum", 4096}}},
+                     {"ao_radius_m", number(0, 1000)},
+                     {"ao_samples", {{"type", "integer"}, {"minimum", 1}, {"maximum", 64}}},
+                     {"decals", {{"type", "array"}, {"items", decalSchema()}, {"maxItems", 32}}},
+                     {"layers", {{"type", "array"}, {"items", layer}, {"maxItems", 128}}}}}};
+    schema["properties"].update(uvSchema());
+    return schema;
+}
+
+// Use the same structural constraints for recipes on disk and the MCP input schemas.
+void checkSchema(const Json &schema, const Json &value, const std::string &name) {
+    auto fail = [&](const std::string &why) { throw invalid_argument(name + ": " + why); };
+    auto type = schema.at("type").get<std::string>();
+    if (type == "object") {
+        if (!value.is_object())
+            fail("expected object");
+        const auto &fields = schema.at("properties");
+        for (auto &key : schema.value("required", std::vector<std::string>{}))
+            if (!value.contains(key))
+                fail("missing " + key);
+        if (value.size() < schema.value("minProperties", 0u))
+            fail("layer needs a finish property");
+        for (const auto &[key, v] : value.items()) {
+            if (!fields.contains(key))
+                fail("unknown field '" + key + "'");
+            checkSchema(fields.at(key), v, name + "." + key);
+        }
+    } else if (type == "array") {
+        if (!value.is_array() || value.size() > schema.value("maxItems", 128u) ||
+            value.size() < schema.value("minItems", 0u))
+            fail("expected array with " + std::to_string(schema.value("minItems", 0u)) + " to " +
+                 std::to_string(schema.value("maxItems", 128u)) + " entries");
+        for (size_t i = 0; i < value.size(); ++i)
+            checkSchema(schema.at("items"), value[i], name + "[" + std::to_string(i) + "]");
+    } else if (type == "string") {
+        if (!value.is_string())
+            fail("expected string");
+        const auto &s = value.get_ref<const std::string &>();
+        if (s.size() < schema.value("minLength", 0u) || s.size() > schema.value("maxLength", 4096u) ||
+            s.find('\0') != s.npos)
+            fail("invalid string length or NUL character");
+    } else if (type == "boolean") {
+        if (!value.is_boolean())
+            fail("expected boolean");
+    } else {
+        if (!value.is_number() || (type == "integer" && !value.is_number_integer()))
+            fail("expected " + type);
+        double x = value.get<double>();
+        if (!(x >= schema.at("minimum").get<double>() && x <= schema.at("maximum").get<double>()))
+            fail("expected " + schema.at("minimum").dump() + " to " + schema.at("maximum").dump());
+    }
+    if (schema.contains("enum")) {
+        const auto &choices = schema.at("enum");
+        if (std::find(choices.begin(), choices.end(), value) == choices.end())
+            fail("expected one of " + choices.dump());
+    }
+}
+
+Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) {
+    checkSchema(recipeSchema(), recipe, "recipe");
+    std::set<std::string> names;
+    for (auto stack : {"layers", "decals"}) {
+        if (!recipe.contains(stack))
+            continue;
+        for (const auto &item : recipe.at(stack)) {
+            if (!item.contains("name"))
+                continue;
+            auto &name = item.at("name").get_ref<const std::string &>();
+            if (!names.insert(name).second)
+                throw invalid_argument("Duplicate name '" + name +
+                                       "'. Each layer and decal needs a distinct name.");
+            if (item.size() == 2 && item.contains("select"))
+                throw invalid_argument("Layer '" + name + "' needs a finish property");
+        }
+    }
+    Recipe result;
+    result.seed = recipe.value("seed", 0u);
+    result.resolution = recipe.value("resolution", 1024);
+    result.uv = {recipe.value("uv_mode", "smart"),
+                 recipe.value("uv_padding", result.resolution < 1024 ? 1 : 2),
+                 recipe.value("texels_per_meter", 0.)};
+    if (result.uv.mode == "preserve" && result.uv.density != 0)
+        throw invalid_argument(
+            "uv_mode=preserve fixes the layout. Remove texels_per_meter or set it to zero.");
+    result.aoRadius = recipe.value("ao_radius_m", 0.f);
+    result.samples = recipe.value("ao_samples", 8);
+    result.finishes.resize(model.triangles.size());
+    for (const auto &part : model.parts) {
+        const auto &mat = model.materials.at(part.material);
+        Finish f;
+        f.color = mat.base;
+        f.metallic = mat.metallic;
+        f.roughness = mat.roughness;
+        std::fill_n(result.finishes.begin() + part.first, part.count, f);
+    }
+    std::map<std::string, std::shared_ptr<const DistanceField>> distances;
+    size_t references = 0, proximityTriangles = 0;
+    for (const auto &l : recipe.value("layers", Json::array())) {
+        const auto &sel = l.at("select");
+        auto layer = uint8_t(result.matches.size());
+        const bool masked = l.contains("mask");
+        const auto fields = paintFields(l);
+        result.deposits |= l.value("dirt", 0.f) > 0;
+        if (masked) {
+            if (!fields)
+                throw invalid_argument("A mask needs a color, PBR factor or weathering strength");
+            for (const auto &[key, value] : l.items())
+                if (key != "select" && key != "name" && key != "mask" && key != "mask_axis" &&
+                    key != "mask_range" && key != "near_part" && key != "opacity" &&
+                    std::ranges::find(paintKeys, key) == paintKeys.end())
+                    throw invalid_argument("Set " + key + " on an unmasked layer");
+            if (result.steps.empty())
+                result.steps.resize(model.triangles.size());
+            result.masks.resize(layer + 1);
+            Mask &m = result.masks.back();
+            applyFinish(m.target, l, layer + 1);
+            m.opacity = l.value("opacity", 1.f);
+            const auto &kind = l.at("mask");
+            if (kind == "height")
+                m.kind = MaskKind::Height;
+            if (kind == "curvature")
+                m.kind = MaskKind::Curvature;
+            if (kind == "exposure") {
+                if (result.aoRadius <= 0)
+                    throw invalid_argument("Exposure mask requires positive ao_radius_m");
+                m.kind = MaskKind::Exposure;
+                result.exposure = true;
+            }
+            if (kind == "proximity") {
+                if (!l.contains("near_part"))
+                    throw invalid_argument("Proximity mask requires near_part");
+                auto name = l.at("near_part").get<std::string>();
+                auto &tree = distances[name];
+                if (!tree) {
+                    auto ids = selection(model, {{"part", name}});
+                    if ((proximityTriangles += ids.size()) > 2000000)
+                        throw invalid_argument("Proximity targets exceed two million triangles");
+                    tree = distanceField(model, ids);
+                }
+                m.kind = MaskKind::Proximity;
+                m.near = tree;
+                m.low = .2f;
+                m.high = 0;
+            } else if (l.contains("near_part"))
+                throw invalid_argument("near_part requires a proximity mask");
+            if (l.contains("mask_axis") && kind != "height" && kind != "facing")
+                throw invalid_argument("mask_axis requires a height or facing mask");
+            m.axis = direction(l.value("mask_axis", "y"));
+            if (l.contains("mask_range")) {
+                auto &range = l.at("mask_range");
+                m.low = range[0].get<float>();
+                m.high = range[1].get<float>();
+                if (m.low == m.high || (m.near && std::min(m.low, m.high) < 0))
+                    throw invalid_argument(
+                        "Use distinct mask_range endpoints and nonnegative distances");
+            }
+        } else if (l.contains("mask_range") || l.contains("near_part") || l.contains("mask_axis") ||
+                   l.contains("opacity"))
+            throw invalid_argument("Mask options require a mask");
+        size_t parts = 0, total = 0;
+        for (const auto &part : model.parts) {
+            if (!matches(sel, part, model.materials.at(part.material)))
+                continue;
+            size_t before = total;
+            for (size_t i = part.first; i < part.first + part.count; i++) {
+                if (matchesSurface(sel, model.triangles[i])) {
+                    if (masked) {
+                        if (++references > 8000000)
+                            throw invalid_argument("Too many masked triangles");
+                        result.steps[i].push_back({layer, fields});
+                    } else {
+                        applyFinish(result.finishes[i], l, layer + 1);
+                        // A later uniform edit supersedes only those fields on earlier masks.
+                        if (!result.steps.empty() && fields)
+                            for (auto &step : result.steps[i])
+                                step.fields &= ~fields;
+                    }
+                    ++total;
+                }
+            }
+            parts += total > before;
+        }
+        if (!total)
+            throw invalid_argument("Layer " + l.value("name", std::to_string(result.matches.size())) +
+                                   " matched no triangles: " + sel.dump() + ". " + suggest(model, sel));
+        result.matches.push_back({{"select", sel}, {"parts", parts}, {"triangles", total}});
+        if (masked)
+            result.matches.back()["mask"] = l.at("mask");
+        if (l.contains("name"))
+            result.matches.back()["name"] = l.at("name");
+    }
+    for (const auto &f : result.finishes) {
+        if (f.rivet_m > 0 && f.panel_m <= 0)
+            throw invalid_argument("rivet_m requires a positive panel_m");
+        if (f.panel_m > 0 && f.seam_m + 4 * f.rivet_m >= f.panel_m)
+            throw invalid_argument("panel_m must exceed seam_m + 4 * rivet_m");
+        result.normals |= f.panel_m > 0 || f.bump_m > 0;
+    }
+    if (recipe.contains("decals") && !recipe.at("decals").empty())
+        result.decals = compileDecals(model, recipe.at("decals"), art, result.normals);
+    return result;
+}
+
+Model isolate(const Model &model, const Json &sel) {
+    Model view;
+    view.materials = model.materials;
+    for (auto part : model.parts) {
+        if (!matches(sel, part, model.materials.at(part.material)))
+            continue;
+        auto start = view.triangles.size();
+        for (size_t i = part.first; i < part.first + part.count; ++i) {
+            if (!matchesSurface(sel, model.triangles[i]))
+                continue;
+            Triangle &t = view.triangles.emplace_back(model.triangles[i]);
+            t.part = int(view.parts.size());
+        }
+        if (start != view.triangles.size()) {
+            part.first = start;
+            part.count = view.triangles.size() - start;
+            view.parts.push_back(std::move(part));
+        }
+    }
+    if (view.parts.empty())
+        throw invalid_argument("Preview selector matched no triangles. " + suggest(model, sel));
+    return view;
+}
+
+Json inspect(const Model &model, const Json &sel, bool details) {
+    checkSchema(selectorSchema(), sel, "select");
+    std::set<std::string> groups, materials;
+    Json surfaces = Json::object(), entries = Json::array();
+    size_t parts = 0, total = 0;
+    for (const auto &part : model.parts) {
+        auto &m = model.materials.at(part.material);
+        if (!matches(sel, part, m))
+            continue;
+        size_t count = 0;
+        for (size_t i = part.first; i < part.first + part.count; i++) {
+            const auto &tri = model.triangles[i];
+            if (!matchesSurface(sel, tri))
+                continue;
+            const auto &k = tri.surface.empty() ? "other" : tri.surface;
+            surfaces[k] = surfaces.value(k, 0) + 1;
+            ++count;
+        }
+        if (!count)
+            continue;
+        ++parts;
+        total += count;
+        materials.insert(m.name);
+        if (!parent(part.path).empty())
+            groups.emplace(parent(part.path));
+        if (details) {
+            Json item = {{"path", part.path}, {"material", m.name}, {"triangles", count}};
+            const auto &node = model.doc.at("nodes").at(part.node);
+            if (node.contains("extras") && node.at("extras").contains("sculta"))
+                item["sculta"] = node.at("extras").at("sculta");
+            entries.push_back(std::move(item));
+        }
+    }
+    Json summary = {{"parts", parts},   {"triangles", total},   {"materials", materials},
+                    {"groups", groups}, {"surfaces", surfaces}, {"asset", model.doc.at("asset")}};
+    if (details) {
+        summary["items"] = std::move(entries);
+        summary["sourceMaterials"] = Json::array();
+        for (const auto &mat : model.materials) {
+            if (!materials.contains(mat.name))
+                continue;
+            summary["sourceMaterials"].push_back(
+                {{"name", mat.name},
+                 {"linearColor", {mat.base.x, mat.base.y, mat.base.z, mat.alpha}},
+                 {"roughness", mat.roughness},
+                 {"metallic", mat.metallic},
+                 {"emissive", {mat.emissive.x, mat.emissive.y, mat.emissive.z}}});
+        }
+    }
+    return summary;
+}
+} // namespace patina

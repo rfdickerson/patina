@@ -1,0 +1,102 @@
+#pragma once
+#include "patina.hpp"
+#include <memory>
+#include <map>
+
+namespace patina {
+struct Finish {
+    Vec3 color{}, substrate{.34f, .38f, .42f}, axis{0, 0, 1};
+    float metallic{}, roughness{};
+    float grain{}, wear{}, grime{}, scratches{}, heat{}, dirt{};
+    float width = .015f, scale = .2f;
+    float panel_m{}, seam_m = .008f, recess_m = .002f, rivet_m{}, rivet_height_m = .002f, bump_m{};
+    Vec3 panel_offset_m{};
+    uint8_t seamLayer{}, rivetLayer{}, scaleLayer{}; // one-based, 0 denotes a default
+};
+class DistanceField;
+enum class MaskKind { Facing, Height, Curvature, Proximity, Exposure };
+struct Mask {
+    MaskKind kind{};
+    Vec3 axis{0, 1, 0};
+    float low{}, high{1}, opacity{1};
+    Finish target;
+    std::shared_ptr<const DistanceField> near;
+};
+struct MaskStep {
+    uint8_t layer;
+    uint16_t fields;
+};
+void blendFinish(Finish &f, const Finish &target, uint16_t fields, float weight);
+struct DecalSet;
+struct Artwork;
+using ArtworkFiles = std::map<std::string, std::shared_ptr<const Artwork>>;
+struct Recipe {
+    uint32_t seed{};
+    int resolution = 1024;
+    UvSettings uv;
+    float aoRadius = 0;
+    int samples = 8;
+    bool normals = false;
+    std::shared_ptr<DecalSet> decals;
+    std::vector<Finish> finishes;             // one per triangle
+    std::vector<Mask> masks;                  // indexed by recipe layer
+    std::vector<std::vector<MaskStep>> steps; // ordered, only allocated for masked recipes
+    bool exposure = false;
+    bool deposits = false;
+    Json matches = Json::array();
+};
+struct Source {
+    Model model;
+    Json warnings = Json::array();
+    // The UV layout depends on geometry and atlas settings, independent of paint.
+    int uvResolution = 0;
+    UvSettings uvSettings{};
+    Json layout = Json::object();
+    bool hasTangents = false;
+};
+
+Source loadSource(const Path &path);
+Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art);
+Vec3 parseColor(const std::string &value);
+std::vector<int> selection(const Model &model, const Json &selector);
+Json inspect(const Model &model, const Json &selector, bool details);
+Model isolate(const Model &model, const Json &selector);
+Json recipeSchema();
+Json uvSchema();
+Json selectorSchema();
+void checkSchema(const Json &schema, const Json &value, const std::string &name);
+Maps bake(const Model &model, const Recipe &recipe, Json &diagnostics);
+
+struct Result {
+    Json report;
+    Bytes png;
+};
+class Session {
+    struct State {
+        std::shared_ptr<Source> source;
+        std::string filename;
+        Json recipe = Json::object();
+        ArtworkFiles art;
+    };
+    Path root;
+    State active;
+    struct Cache {
+        std::weak_ptr<Source> source;
+        Json recipe;
+        ArtworkFiles art;
+        Maps maps;
+        Json atlas;
+    } lastBake;
+    std::vector<State> history, future;
+    void edit(State &state, const Json &args) const;
+    std::map<std::string, State> bookmarks;
+    Path resolve(const std::string &name) const;
+    void set(State next);
+    Result transaction(const Json &args);
+
+  public:
+    explicit Session(Path base = {}) : root(std::move(base)) {}
+    Json snapshot() const { return {{"source", active.filename}, {"recipe", active.recipe}}; }
+    Result call(const std::string &name, const Json &args);
+};
+} // namespace patina

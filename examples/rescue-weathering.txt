@@ -1,0 +1,21 @@
+set enamel grime=.42 dirt=.63 wear=.7 width_m=.058
+set signal dirt=.49 grime=.35
+set drive dirt=.64 grime=.78
+set sheltered dirt=.96
+set exhaust-stain dirt=1 grime=.94
+set plates dirt=.25
+paint soot part=pressure_collar dirt=.88 grime=.73
+paint intake-dust part=intake_rim mask=proximity near_part=lip_inlay mask_range=[.39,.045] dirt=.99 grime=.81 roughness=.66
+paint intake-soot part=intake_wall dirt=.91 grime=.93
+paint fan-dust part=vanes dirt=.5 grime=.55
+paint relief-dust part=mid_cowl mask=proximity near_part=panel_reveals mask_range=[.21,.015] dirt=1 grime=.83
+paint coolant-traces part=inlet_cowl mask=proximity near_part=breather mask_range=[.34,.04] dirt=1 grime=.96
+paint wing-roots part=armour mask=proximity near_part=lift_dump mask_range=[.39,.03] dirt=.98 grime=.94
+paint spatter part=fore_plates mask=height mask_axis=-y mask_range=[.21,.57] dirt=.87 grime=.62
+paint undercarriage part=skids dirt=.97 grime=.87 scratches=.61
+paint hinge-dust part=hinges dirt=.66 grime=.7
+paint radiator-dust part=louvres dirt=.62 grime=.72
+paint ramp group=Freight* emissive=false dirt=.72 axis=-y
+paint boots part=ramp_insets mask=proximity near_part=lock_sill mask_range=[.54,.1] dirt=1 grime=.96 scratches=.7
+paint sill part=lock_sill wear=.89 scratches=.73 grime=.88 dirt=.89
+paint tools part=service_hatches mask=proximity near_part=latches mask_range=[.17,.014] dirt=.96 grime=.88

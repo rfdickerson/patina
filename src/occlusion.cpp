@@ -1,0 +1,237 @@
+#include "occlusion.hpp"
+
+#include <atomic>
+#include <numbers>
+#include <stdexcept>
+#include <thread>
+
+namespace patina {
+namespace {
+struct Facet {
+    Vec3 p, a, b;
+    int id;
+
+    float squaredDistance(Vec3 point) const {
+        // Project to the plane when inside the triangle, otherwise test its three segments.
+        Vec3 q = point - p, n = cross(a, b);
+        float u = dot(cross(q, b), n), v = dot(cross(a, q), n);
+        if (u >= 0 && v >= 0 && u + v <= dot(n, n)) {
+            float h = dot(n, q);
+            return h * h / dot(n, n);
+        }
+        auto segment = [](Vec3 r, Vec3 edge) {
+            Vec3 d = r - edge * sat(dot(r, edge) / dot(edge, edge));
+            return dot(d, d);
+        };
+        return std::min({segment(q, a), segment(q, b), segment(q - a, b - a)});
+    }
+
+    float center(int axis) const {
+        Vec3 c = p + (a + b) * (1.f / 3.f);
+        return axis == 0 ? c.x : axis == 1 ? c.y : c.z;
+    }
+
+    // Both sides of the surface cast occlusion.
+    float hit(Vec3 origin, Vec3 direction, float limit) const {
+        Vec3 h = cross(direction, b);
+        float det = dot(a, h);
+        if (det == 0)
+            return limit;
+        Vec3 s = origin - p;
+        float u = dot(s, h) / det;
+        if (u < 0 || u > 1)
+            return limit;
+        Vec3 q = cross(s, a);
+        float v = dot(direction, q) / det;
+        if (v < 0 || u + v > 1)
+            return limit;
+        float t = dot(b, q) / det;
+        return t > 0 && t < limit ? t : limit;
+    }
+};
+
+struct Node {
+    Vec3 lo, hi;
+    int first, count; // A run of facets, or two adjacent child nodes when count is zero.
+
+    void include(Vec3 p) {
+        lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+        hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+    }
+    bool intersects(Vec3 origin, Vec3 inverse, float limit) const {
+        Vec3 a = (lo - origin) * inverse, b = (hi - origin) * inverse;
+        float nearT = std::max(std::min(a.x, b.x), std::max(std::min(a.y, b.y), std::min(a.z, b.z)));
+        float farT = std::min(std::max(a.x, b.x), std::min(std::max(a.y, b.y), std::max(a.z, b.z)));
+        return nearT <= farT && nearT < limit && farT > 0;
+    }
+};
+
+class BVH : public DistanceField {
+    std::vector<Facet> facets;
+    std::vector<Node> nodes;
+
+    void split(int index, int first, int count) {
+        Node n{facets[first].p, facets[first].p, first, count};
+        for (int i = first; i < first + count; ++i) {
+            const auto &f = facets[i];
+            n.include(f.p);
+            n.include(f.p + f.a);
+            n.include(f.p + f.b);
+        }
+        if (count > 4) {
+            Vec3 extent = n.hi - n.lo;
+            int axis = extent.z > std::max(extent.x, extent.y) ? 2 : int(extent.y > extent.x);
+            auto begin = facets.begin() + first;
+            std::nth_element(
+                begin, begin + count / 2, begin + count,
+                [axis](const Facet &a, const Facet &b) { return a.center(axis) < b.center(axis); });
+            n.count = 0;
+            n.first = int(nodes.size());
+            nodes.resize(nodes.size() + 2);
+            split(n.first, first, count / 2);
+            split(n.first + 1, first + count / 2, count - count / 2);
+        }
+        nodes[index] = n;
+    }
+
+  public:
+    explicit BVH(const Model &model, const std::vector<int> *ids = nullptr) {
+        size_t count = ids ? ids->size() : model.triangles.size();
+        facets.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            int id = ids ? (*ids)[i] : int(i);
+            const auto &t = model.triangles[id];
+            facets.push_back({t.p[0], t.p[1] - t.p[0], t.p[2] - t.p[0], id});
+        }
+        nodes.resize(1);
+        split(0, 0, int(facets.size()));
+    }
+
+    float distance(Vec3 p, float limit) const override {
+        int stack[32] = {0}, pending = 1;
+        float best = limit * limit;
+        while (pending) {
+            const auto &n = nodes[stack[--pending]];
+            Vec3 d = p - Vec3{std::clamp(p.x, n.lo.x, n.hi.x), std::clamp(p.y, n.lo.y, n.hi.y),
+                              std::clamp(p.z, n.lo.z, n.hi.z)};
+            if (dot(d, d) >= best)
+                continue;
+            if (n.count) {
+                for (int i = n.first; i < n.first + n.count; ++i)
+                    best = std::min(best, facets[i].squaredDistance(p));
+            } else {
+                stack[pending++] = n.first;
+                stack[pending++] = n.first + 1;
+            }
+        }
+        return std::sqrt(best);
+    }
+
+    float trace(Vec3 origin, Vec3 direction, int self, float radius) const {
+        auto inv = [](float d) { return d == 0 ? 1.e30f : 1.f / d; };
+        Vec3 inverse{inv(direction.x), inv(direction.y), inv(direction.z)};
+        // Median splits bound depth by the bit width of the facet count.
+        int stack[32] = {0};
+        int pending = 1;
+        float limit = radius;
+        while (pending) {
+            const auto &n = nodes[stack[--pending]];
+            if (!n.intersects(origin, inverse, limit))
+                continue;
+            if (!n.count) {
+                stack[pending++] = n.first;
+                stack[pending++] = n.first + 1;
+            } else {
+                for (int i = n.first; i < n.first + n.count; ++i)
+                    if (facets[i].id != self)
+                        limit = facets[i].hit(origin, direction, limit);
+            }
+        }
+        return limit;
+    }
+};
+
+// Conservative edge samples may be outside the exact triangle. Clamp them onto the
+// surface instead of casting from the extrapolated plane.
+Vec3 weights(const std::array<Vec2, 3> &uv, Vec2 p) {
+    auto area = [](Vec2 a, Vec2 b, Vec2 c) {
+        return (double(b.x) - a.x) * (double(c.y) - a.y) - (double(b.y) - a.y) * (double(c.x) - a.x);
+    };
+    double total = area(uv[0], uv[1], uv[2]);
+    auto weight = [&](int i) { return sat(float(area(uv[(i + 1) % 3], uv[(i + 2) % 3], p) / total)); };
+    Vec3 w{weight(0), weight(1), weight(2)};
+    return w / (w.x + w.y + w.z);
+}
+
+float visibility(const BVH &tree, const Triangle &t, int id, Vec2 uv, uint32_t pixel,
+                 const std::vector<Vec3> &rays, float radius) {
+    Vec3 w = weights(t.uv, uv);
+    Vec3 p = t.p[0] * w.x + t.p[1] * w.y + t.p[2] * w.z;
+    Vec3 n = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
+    Vec3 face = normalize(cross(t.p[1] - t.p[0], t.p[2] - t.p[0]));
+    if (dot(face, n) < 0)
+        face = -face;
+    if (dot(n, n) == 0)
+        n = face;
+    float bias = std::max(radius * 1.e-4f, length(p) * 1.e-6f);
+    p += face * bias;
+
+    // Rotate a fixed cosine-weighted spiral per pixel to break up sampling bands.
+    // No random stream is shared between worker threads.
+    pixel = (pixel ^ (pixel >> 16)) * 0x7feb352du;
+    pixel = (pixel ^ (pixel >> 15)) * 0x846ca68bu;
+    float angle = float(pixel >> 8) * (2.f * std::numbers::pi_v<float> / 16777216.f);
+    Vec3 u = normalize(cross(n, std::abs(n.y) < .9f ? Vec3{0, 1, 0} : Vec3{1, 0, 0}));
+    Vec3 v = cross(n, u);
+    Vec3 x = u * std::cos(angle) + v * std::sin(angle), y = cross(n, x);
+    float sum = 0;
+    for (Vec3 r : rays)
+        sum += tree.trace(p, x * r.x + y * r.y + n * r.z, id, radius);
+    // Linear distance falloff. Hits at the radius have no effect.
+    return sat(sum / (radius * float(rays.size())));
+}
+} // namespace
+
+std::shared_ptr<const DistanceField> distanceField(const Model &model, const std::vector<int> &ids) {
+    if (ids.empty())
+        throw std::invalid_argument("near_part matched no triangles");
+    return std::make_shared<BVH>(model, &ids);
+}
+
+void occlusion(const Model &model, Image &orm, const std::vector<int> &owner, float radius,
+               int samples) {
+    if (samples <= 0 || radius <= 0 || model.triangles.empty())
+        return;
+    if (owner.size() != size_t(orm.width) * orm.height)
+        throw std::runtime_error("Invalid occlusion coverage buffer");
+    BVH tree(model);
+    std::vector<Vec3> rays;
+    for (int i = 0; i < samples; ++i) {
+        float r2 = (i + .5f) / samples, angle = i * 2.39996323f;
+        rays.push_back(
+            {std::sqrt(r2) * std::cos(angle), std::sqrt(r2) * std::sin(angle), std::sqrt(1 - r2)});
+    }
+    std::atomic<int> row{0};
+    auto worker = [&] {
+        for (;;) {
+            int y = row.fetch_add(1, std::memory_order_relaxed);
+            if (y >= orm.height)
+                break;
+            for (int x = 0; x < orm.width; ++x) {
+                int index = y * orm.width + x;
+                int id = owner[index];
+                if (id < 0)
+                    continue;
+                Vec2 uv{(x + .5f) / orm.width, (y + .5f) / orm.height};
+                float factor = visibility(tree, model.triangles[id], id, uv, index, rays, radius);
+                auto &ao = orm.rgb[index * 3];
+                ao = uint8_t(ao * factor + .5f);
+            }
+        }
+    };
+    std::vector<std::jthread> workers;
+    for (unsigned i = 1; i < std::min(8u, std::thread::hardware_concurrency()); ++i)
+        workers.emplace_back(worker);
+    worker();
+}
+} // namespace patina
