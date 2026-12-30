@@ -170,6 +170,14 @@ assert home.downloads == {'rook-industrial.txt', 'demos/harbor-keeper.glb',
                           'demos/abyssal/expedition.json', 'demos/abyssal/helmet.sculta',
                           'demos/abyssal/helmet.glb'}
 assert {'abyssal', 'brassStatus', 'brassReset', 'brassStage'} <= home.ids
+looks = re.findall(r'data-look="([^"]+)"', home.html)
+assert len(set(looks)) == 6
+for look in looks:
+    recipe = (docs / f'rook-{look}.txt').read_text(encoding='utf-8')
+    assert 'resolution=4096' in recipe.splitlines()[0].split(), look
+    with (docs / f'rook-{look}.png').open('rb') as preview:
+        assert struct.unpack_from('>II', preview.read(24), 16) == (1800, 1800), look
+
 assert re.findall(r'data-helmet="(.*?)"', home.html) == ['finish', 'seat', 'orbit']
 helmet = docs / 'demos/abyssal'
 for asset in ('three.js', 'model.js', 'spin.webp', 'seat.webp', 'finish.webp', 'studio.hdr', 'viewer.js'):

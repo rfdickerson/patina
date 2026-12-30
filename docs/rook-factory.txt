@@ -1,4 +1,4 @@
-settings resolution=1536 seed=126 ao_radius_m=.158 ao_samples=16 uv_padding=3
+settings resolution=4096 seed=126 ao_radius_m=.158 ao_samples=16 uv_padding=3
 paint ochre material="01 Ochre enamel" color=#E78721 substrate=#473428 roughness=.47 metallic=.17 grain=.61 wear=.96 grime=.74 dirt=.56 scratches=.68 width_m=.022 scale_m=.067 axis=y bump_m=.00065
 paint porcelain material="02 Porcelain enamel" color=#E5D8B6 substrate=#535A57 roughness=.52 metallic=.12 grain=.48 wear=.80 grime=.53 dirt=.32 scratches=.43 width_m=.010 scale_m=.050 axis=y bump_m=.00040
 paint petrol material="03 Petrol enamel" color=#13746E substrate=#948363 roughness=.45 metallic=.30 grain=.51 wear=.94 grime=.73 dirt=.41 scratches=.62 width_m=.014 scale_m=.075 axis=y bump_m=.00060

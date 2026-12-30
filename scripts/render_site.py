@@ -1,5 +1,6 @@
 """Render the website’s Rook finishes with Patina and Sculta. Run from the repo root."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ styles = {
 }
 base = Path('examples/rook-12')
 docs = Path('docs')
-binary = 'build/patina/patina'
+binary = os.environ.get('PATINA_BIN', 'build/patina/patina')
 
 
 def finish(name):
@@ -51,13 +52,13 @@ def finish(name):
     if name == 'salvage':
         lines.extend(['set bare_metal color=#713315 roughness=.83 metallic=.31',
                       'set joint_dirt opacity=.98 color=#2F1911'])
-    return '\n'.join(lines).replace('resolution=4096','resolution=1536')+'\n'
+    return '\n'.join(lines)+'\n'
 
 
 def render(model, name, *args):
     png = temp / (name+'.png')
     report = json.loads(subprocess.check_output([binary,'eval',model,'--strict',*args,
-                                                 '--size','900','--out',png]))
+                                                 '--size','1800','--out',png]))
     print(name, report['resolution'], report['triangles'], flush=True)
     shutil.copyfile(png, docs/png.name)
 
