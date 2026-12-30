@@ -4,7 +4,7 @@ Patina is a local CPU texture baker. The host agent interprets a brief, edits a 
 
 ## Connect
 
-Build from [source](README.md#build-on-linux) or extract the full ZIP to use the examples below. The [runtime ZIP](RUNTIME.md) is for projects with their own inputs. Use the [registration helper](README.md#connect-an-mcp-client) with Python 3.11+ or choose a native CLI command below. Run it in the project you want Patina to access.
+Build from [source](REFERENCE.md#build-on-linux) or extract the full ZIP to use the examples below. The [runtime ZIP](RUNTIME.md) is for projects with their own inputs. Use the [registration helper](REFERENCE.md#connect-an-mcp-client) with Python 3.11+ or choose a native CLI command below. Run it in the project you want Patina to access.
 
 The offline site has [Codex setup with the Python helper](docs/index.html#start) and [manual setup for Codex and Claude Code](docs/index.html#cli). Choose the commands for your operating system and installation.
 
@@ -28,7 +28,7 @@ codex mcp add patina -- "$PWD\build\patina\patina.exe" mcp --root "$PWD"
 claude mcp add --transport stdio --scope local patina -- "$PWD\build\patina\patina.exe" mcp --root "$PWD"
 ```
 
-For an extracted ZIP, use the absolute path of the executable at its top level. Keep the project directory as the root. On either platform, add `--compact` after the root to use the [six-tool profile](README.md#choose-an-agent-interface).
+For an extracted ZIP, use the absolute path of the executable at its top level. Keep the project directory as the root. On either platform, add `--compact` after the root to use the [six-tool profile](REFERENCE.md#choose-an-agent-interface).
 
 ### Verify the connection
 
@@ -53,7 +53,7 @@ The server also advertises the `game-asset` prompt. Pass `brief` and optionally 
 
 ## Build a pipeline
 
-Use `build` in either MCP profile to run a [declarative pipeline](README.md#declarative-game-asset-pipelines) from disk. Save any edits you want to keep in the referenced recipe or the pipeline's `code`. Builds leave the active model, recipe and undo history intact.
+Use `build` in either MCP profile to run a [declarative pipeline](REFERENCE.md#declarative-game-asset-pipelines) from disk. Save any edits you want to keep in the referenced recipe or the pipeline's `code`. Builds leave the active model, recipe and undo history intact.
 
 | Step | MCP tool | Arguments |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ To try the rescue finish with Sculta installed, extract the [HK-08 recipe ZIP](d
 
 ## Reuse a material
 
-Call `inspect` with `{"topic":"materials"}` or read `patina://spec/materials`. The `presets` object gives the exact names and defaults available on the connected server. Pick a [smart material](README.md#smart-materials) by the effect you want. For example, use `aged_brass` for blue-green deposits in recesses or `heat_tinted_titanium` for heat bands along an exhaust.
+Call `inspect` with `{"topic":"materials"}` or read `patina://spec/materials`. The `presets` object gives the exact names and defaults available on the connected server. Pick a [smart material](REFERENCE.md#smart-materials) by the effect you want. For example, use `aged_brass` for blue-green deposits in recesses or `heat_tinted_titanium` for heat bands along an exhaust.
 
 To try two finishes on one shell, start with the Peregrine recipe. Pass this to `eval`.
 
@@ -91,7 +91,7 @@ Tune just the corrosion with `set shell verdigris=.4`. To transfer the finish to
 
 ## Keep grease on a moving piston
 
-With Sculta installed, pass this to `eval` to [anchor the grease to the cuff](README.md#make-grease-follow-a-joint).
+With Sculta installed, pass this to `eval` to [anchor the grease to the cuff](REFERENCE.md#make-grease-follow-a-joint).
 
 ```json
 {"source":"examples/harbor-keeper/keeper.sculta","code":"mask contact op=proximity path=Keeper/Lift/lift_piston near_path=Keeper/Lift/lift_cuff mask_range=[.042,.004]\npaint oil all=true use_mask=contact preset=greased_steel color=#402213 roughness=.17","part":"lift_*","mask_view":"contact","preview":true}
@@ -124,7 +124,7 @@ Read `atlas.namedMaskTexels` to check each intermediate and `atlas.maskTexels` f
 
 ## Hand off to the engine
 
-For [Godot 4](README.md#export-to-godot-4), pass `godot=true` on each export or bake. Inspect `godot.uvLayouts` and `missingLightmapParts`. Use `lightmap_uv` to require a source UV index. The GLB requests linear mip filtering. For custom mipmaps, use `bake` with both `godot=true` and `dds=true`, then assign the bundled `patina_import.gd` as the GLB's Import Script and reimport in Godot.
+For [Godot 4](REFERENCE.md#export-to-godot-4), pass `godot=true` on each export or bake. Inspect `godot.uvLayouts` and `missingLightmapParts`. Use `lightmap_uv` to require a source UV index. The GLB requests linear mip filtering. For custom mipmaps, use `bake` with both `godot=true` and `dds=true`, then assign the bundled `patina_import.gd` as the GLB's Import Script and reimport in Godot.
 
 For normal transfer, review `atlas.projection.byPart` and `unmatchedParts`. In the issues view, magenta marks misses and cyan marks hits on a different path. Use `max_projection_miss` to enforce a per-part fraction when the project has a budget. A value of 1 clears the limit.
 

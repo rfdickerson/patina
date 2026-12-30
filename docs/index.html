@@ -154,6 +154,20 @@
 </div>
 </dialog>
 </section>
+<section class="wrap split" id="sculta" aria-labelledby="scultaTitle">
+<div>
+<div class="eyebrow">Sculta + Patina</div>
+<h2 id="scultaTitle">Name it in Sculta.<br><em>Paint it in Patina.</em></h2>
+<p>Harbor Keeper’s lens rim is named <code>objective_rim</code> in Sculta. Patina uses that name to paint just the rim. Change its dimensions in Sculta and rebake with the same recipe as long as the part keeps its name.</p>
+<div class="links"><a href="https://github.com/rfdickerson/patina/tree/main/examples/harbor-keeper">Harbor Keeper source and recipe</a></div>
+</div>
+<div class="codebox">
+<div class="toolbar">Sculta · named geometry</div>
+<pre><code>objective_rim = port(steel(band(50,8,10,2.5,32)),225)</code></pre>
+<div class="toolbar">Patina · paint layer</div>
+<pre><code>paint glint part=objective_rim color=#6791AB</code></pre>
+</div>
+</section>
 <section class="wrap band" id="uv" aria-labelledby="uvTitle">
 <div class="eyebrow">Field notes / UVs</div>
 <div class="field-heading">
@@ -405,7 +419,7 @@
 <div><div class="eyebrow">Quickstart</div>
 <h2>MCP and CLI</h2>
 <p>Choose your platform and client to register the local server, preview a model or bake from the command line.</p>
-<div class="links"><a href="https://github.com/rfdickerson/patina#build-on-linux">Linux build</a><a href="https://github.com/rfdickerson/patina#build-on-windows">Windows build</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/AGENT_GUIDE.md">Agent guide</a></div></div>
+<div class="links"><a href="https://github.com/rfdickerson/patina/blob/HEAD/REFERENCE.md#build-on-linux">Linux build</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/REFERENCE.md#build-on-windows">Windows build</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/AGENT_GUIDE.md">Agent guide</a></div></div>
 <div class="codebox">
 <div class="switch" role="group" aria-label="Choose workflow">
 <button data-code="codex" aria-pressed="true">Codex</button>

@@ -2,12 +2,12 @@
 
 ## Release notes
 
-- **Codex and Claude Code.** Use the [setup helper](README.md#connect-an-mcp-client) from a checkout or an extracted ZIP. Both clients support the full and compact tool profiles. Each Patina stdio process keeps its own model and editing history.
+- **Codex and Claude Code.** Use the [setup helper](REFERENCE.md#connect-an-mcp-client) from a checkout or an extracted ZIP. Both clients support the full and compact tool profiles. Each Patina stdio process keeps its own model and editing history.
 - **Runtime ZIP.** The [runtime package](RUNTIME.md) contains the same executable and helper as the full distribution, with notices and setup instructions. It excludes the site and sample assets. Patina's original software code is [MIT licensed](LICENSE). The [example assets](ASSETS.md) have separate terms.
 
-- **Game asset pipelines.** `patina build` and the MCP `build` tool run the same [versioned JSON pipeline](README.md#declarative-game-asset-pipelines). A dry run checks the selected targets in memory. A successful build writes a package per target and a shared `build.json` report.
+- **Game asset pipelines.** `patina build` and the MCP `build` tool run the same [versioned JSON pipeline](REFERENCE.md#declarative-game-asset-pipelines). A dry run checks the selected targets in memory. A successful build writes a package per target and a shared `build.json` report.
 - **Smart materials.** Twelve presets work on named parts and source materials. The [recipe archive](docs/demos/smart-materials.zip) includes each finish on Rook and Peregrine with a downloadable recipe for each view. Use `patina inspect --topic materials` for defaults. Per-layer seeds isolate surface edits. The substrate has its own roughness and metallic response.
-- **Godot 4.** The opt-in [Godot export](README.md#export-to-godot-4) routes lightmap UVs, enables mip filtering and supplies an editor import script with DDS packages. A new atlas invalidates old tangents even when the original bake has no relief.
+- **Godot 4.** The opt-in [Godot export](REFERENCE.md#export-to-godot-4) routes lightmap UVs, enables mip filtering and supplies an editor import script with DDS packages. A new atlas invalidates old tangents even when the original bake has no relief.
 - **Normal transfer.** Projection diagnostics identify unmatched paths, missed rays and cross-part hits. The issues view highlights these areas. Use `--max-projection-miss` for a per-part limit. Patina retries edge misses at higher precision, so projected maps may differ from earlier builds.
 - **Examples and delivery.** The [product page](docs/index.html) includes Harbor Keeper’s five material views and game downloads, cockpit lighting and decal toggles. The [technical guide](docs/index.html) covers baking, UV comparisons and low-poly normal mapping. Run `patina --version` to check the executable. The full ZIP includes the page, recipes, example sources, dependency notices and tests.
 

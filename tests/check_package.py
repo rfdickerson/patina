@@ -49,7 +49,7 @@ def check(archive):
         for notice in ("LICENSE", "ASSETS.md"):
             content = (root/notice).read_bytes()
             assert content and content == (checkout/notice).read_bytes(), notice
-        for name in ("README.md", "ROADMAP.md", "AGENT_GUIDE.md", "RELEASING.md", "vcpkg.json",
+        for name in ("README.md", "REFERENCE.md", "ROADMAP.md", "AGENT_GUIDE.md", "RELEASING.md", "vcpkg.json",
                      "register_mcp.py", "RUNTIME.md", "scripts/package_runtime.py", "tests/test_registration.py",
                      "tests/check_clients.py", "tests/check_claude.py",
                      "tests/test_mcp.py", "tests/test_sculta_mcp.py",

@@ -27,7 +27,7 @@ Use a fresh output directory. To check the script, decals and UV layout first, u
   --godot --lightmap-uv 0 --dds --view rear-iso --size 1024 --out out/comet-station
 ```
 
-Import `out/comet-station/model.glb` directly into Godot 4. Patina generates the paint atlas in UV0 and places each part’s Sculta unwrap in Godot UV2. The storefront faces +Z in Godot. For the custom DDS mip chains, follow the [Godot import steps](../../README.md#export-to-godot-4). The studio image shows the baked model rendered in Godot.
+Import `out/comet-station/model.glb` directly into Godot 4. Patina generates the paint atlas in UV0 and places each part’s Sculta unwrap in Godot UV2. The storefront faces +Z in Godot. For the custom DDS mip chains, follow the [Godot import steps](../../REFERENCE.md#export-to-godot-4). The studio image shows the baked model rendered in Godot.
 
 ### Game asset with one 4K texture
 

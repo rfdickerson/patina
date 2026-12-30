@@ -34,7 +34,7 @@ To iterate on HK-08, edit the rescue target in `pipeline.json` and run `patina b
 
 ## Move the lift cuff
 
-In the [geometry-aware material demo](../../docs/index.html#joint), compare the greased piston with clean steel and inspect the contact mask. The [joint ZIP](../../docs/demos/keeper-joint.zip) includes the HK-07 finish with [three edits](joint.txt) already applied. The rod extends 140 mm to expose the joint. The orange cuff controls the grease on the piston through a [proximity mask](../../README.md#make-grease-follow-a-joint).
+In the [geometry-aware material demo](../../docs/index.html#joint), compare the greased piston with clean steel and inspect the contact mask. The [joint ZIP](../../docs/demos/keeper-joint.zip) includes the HK-07 finish with [three edits](joint.txt) already applied. The rod extends 140 mm to expose the joint. The orange cuff controls the grease on the piston through a [proximity mask](../../REFERENCE.md#make-grease-follow-a-joint).
 
 To reproduce the five bakes, set `_cuff_mm` to the same value in `game.sculta` and `keeper.sculta`. Use 261, 291, 321, 351 or 381. Keep `recipe.json` unchanged and run the command below for each pose. The exported GLB is static.
 

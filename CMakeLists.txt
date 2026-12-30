@@ -89,7 +89,7 @@ file(GENERATE OUTPUT "$<TARGET_FILE_DIR:patina>/patina-mcp.json" CONTENT
 ")
 
 install(TARGETS patina RUNTIME DESTINATION .)
-install(FILES README.md ROADMAP.md AGENT_GUIDE.md RELEASING.md LICENSE ASSETS.md RUNTIME.md
+install(FILES README.md REFERENCE.md ROADMAP.md AGENT_GUIDE.md RELEASING.md LICENSE ASSETS.md RUNTIME.md
         vcpkg.json register_mcp.py DESTINATION .)
 install(DIRECTORY tests scripts DESTINATION . FILES_MATCHING PATTERN "*.py" PATTERN "*.gd"
         PATTERN "__pycache__" EXCLUDE)

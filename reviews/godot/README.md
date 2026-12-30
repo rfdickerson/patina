@@ -4,7 +4,7 @@
 
 ## P0 retest after implementation
 
-All four fixes passed on Linux with Blender 5.3.1 and Godot 4.8. The new [Godot preset](../../README.md#export-to-godot-4) is opt-in. Tangent repair and projection diagnostics apply to ordinary exports too.
+All four fixes passed on Linux with Blender 5.3.1 and Godot 4.8. The new [Godot preset](../../REFERENCE.md#export-to-godot-4) is opt-in. Tangent repair and projection diagnostics apply to ordinary exports too.
 
 | Check | Baseline | Retest |
 | --- | --- | --- |
