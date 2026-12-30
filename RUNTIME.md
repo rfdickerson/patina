@@ -4,7 +4,7 @@ Use this build to texture your own static, untextured GLBs with Codex or Claude 
 
 ## Connect your client
 
-Extract the ZIP to a permanent location. Open a terminal in the extracted directory. The helper uses Python 3.11+ with the standard library. On Windows, substitute `py -3` for `python3`. Choose an existing project directory for your input files and outputs.
+Extract the ZIP to a permanent location. Open a terminal in the extracted directory. The Windows x64 build includes the C++ runtime. The Linux x86-64 build is tested on Ubuntu 24.04. The helper uses Python 3.11+ with the standard library. On Windows, substitute `py -3` for `python3`. Choose an existing project directory for your input files and outputs.
 
 ```bash
 python3 register_mcp.py --check

@@ -21,6 +21,8 @@ target_include_directories(patina SYSTEM PRIVATE third_party)
 set_source_files_properties(third_party/bc7enc/bc7enc.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 target_precompile_headers(patina PRIVATE src/patina.hpp)
 if(MSVC)
+  # Both release ZIPs ship a single executable. Do not rely on an installed VC++ redist.
+  set_property(TARGET patina PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   target_compile_options(patina PRIVATE /utf-8 /W4)
   target_compile_definitions(patina PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()

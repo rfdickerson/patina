@@ -15,6 +15,14 @@ if not defined deps (
 )
 cmake -S . -B build/patina -G Ninja -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release "%deps%" || goto fail
 cmake --build build/patina || goto fail
+rem The build machine has Visual Studio, but the target machine may have no VC++ runtime.
+dumpbin /nologo /dependents build\patina\patina.exe > build\patina\dependencies.txt || goto fail
+type build\patina\dependencies.txt
+findstr /i "MSVCP VCRUNTIME" build\patina\dependencies.txt >nul
+if not errorlevel 1 (
+    echo Unexpected Visual C++ runtime DLL dependency.
+    goto fail
+)
 ctest --test-dir build/patina --output-on-failure -j 3 || goto fail
 popd
 exit /b 0
