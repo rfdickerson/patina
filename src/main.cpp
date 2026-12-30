@@ -1,6 +1,7 @@
 #include "assist.hpp"
 #include "discovery.hpp"
 #include "finish.hpp"
+#include "pipeline.hpp"
 #include <iostream>
 #include <charconv>
 #ifdef _WIN32
@@ -39,11 +40,6 @@ Json catalog(bool discovery = false, bool compact = false) {
     };
     Json part = {{"type", "string"}, {"minLength", 1}, {"maxLength", 512}};
     auto add = [&](std::string name, std::string desc, Json props, Json required = Json::array()) {
-        if (compact && props.contains("select"))
-            props["select"] = {
-                {"type", "object"},
-                {"description",
-                 "Combine part, group, path, material, surface globs and emissive boolean."}};
         list.push_back({{"name", name},
                         {"description", desc},
                         {"inputSchema",
@@ -52,38 +48,21 @@ Json catalog(bool discovery = false, bool compact = false) {
                           {"properties", std::move(props)},
                           {"required", required}}}});
     };
-    Json edit = {{"source", path}, {"recipe_file", path}, {"resolution", integer(256, 4096)}};
-    edit.update(uvSchema());
-    edit["high_source"] = path;
-    edit["high_source"]["description"] =
-        "Aligned high-poly .glb or .sculta for normal transfer. source is the low mesh.";
-    edit["cage_m"] = {{"type", "number"},
-                      {"minimum", .000001},
-                      {"maximum", 10000},
-                      {"description", "Outward and inward projection range in metres, default 0.02"}};
-    edit["mesh_maps"] = flag;
-    edit["mesh_maps"]["description"] = "Bake all six raw mesh maps as PNGs in a package.";
-    edit["match_parts"] = flag;
-    edit["match_parts"]["description"] = "Only project between identical full part paths.";
-    edit["max_projection_miss"] = {
-        {"type", "number"},
-        {"minimum", 0},
-        {"maximum", 1},
-        {"description", "Maximum fraction of missed rays per low part. Requires high_source. "
-                        "Use 0 for no misses or 1 to clear the limit."}};
+    const Json fields = bakeFields();
+    Json edit = fields;
+    for (auto key : {"godot", "lightmap_uv", "dds", "view", "size"})
+        edit.erase(key);
+    for (auto key : {"source", "recipe_file", "high_source"})
+        edit[key] = path;
+    edit["high_source"]["description"] = "Aligned high-poly .glb or .sculta for normal and displacement "
+                                         "transfer. source is the low mesh.";
     auto godotOptions = [&](Json &schema) {
-        schema["godot"] = flag;
-        schema["godot"]["description"] =
-            "Godot 4 GLB with mip filtering and lightmap UV2. Bake with dds for an import script.";
-        schema["lightmap_uv"] = integer(0, INT32_MAX);
-        schema["lightmap_uv"]["description"] =
-            "Source TEXCOORD index for Godot UV2. Defaults to set 1 when available.";
+        for (auto key : {"godot", "lightmap_uv"})
+            schema[key] = fields.at(key);
     };
     Json shot = edit;
-    shot["view"] = {
-        {"type", "string"},
-        {"enum", {"iso", "low-iso", "rear-iso", "front", "back", "top", "left", "right", "quad"}}};
-    shot["size"] = integer(64, 2048);
+    shot["view"] = fields.at("view");
+    shot["size"] = fields.at("size");
     shot["mip"] = integer(0, 12);
     shot["mip"]["description"] = "Render this decoded DDS level. Zero is full resolution.";
     shot["skybox"] = {{"type", "string"},
@@ -115,8 +94,8 @@ Json catalog(bool discovery = false, bool compact = false) {
                          {"description", "Preview a named recipe mask or export it to .mask.png"}};
     shot["channel"] = {{"type", "string"},
                        {"enum",
-                        {"shaded", "base", "occlusion", "roughness", "metallic", "normal", "relief",
-                         "coverage", "issues", "uv"}}};
+                        {"shaded", "base", "occlusion", "roughness", "metallic", "normal",
+                         "displacement", "relief", "coverage", "issues", "uv", "wireframe"}}};
     for (auto name : meshNames)
         shot["channel"]["enum"].push_back(std::string(name));
     Json render = shot;
@@ -167,7 +146,8 @@ Json catalog(bool discovery = false, bool compact = false) {
     save["out"] = path;
     add("export",
         "Write path or paths[] (legacy out string). .glb full scene, .json recipe with artwork, "
-        ".base.png .orm.png .normal.png and mesh channel suffixes like .curvature.png export raw maps, "
+        ".base.png .orm.png .normal.png .displacement.png (high_source) and mesh suffixes like "
+        ".curvature.png export raw maps, "
         ".base.dds .orm.dds .normal.dds .emissive.dds "
         "compressed mip chains, other .png rendered. part or select isolates renders "
         "only. "
@@ -192,12 +172,21 @@ Json catalog(bool discovery = false, bool compact = false) {
          {"image", path},
          {"axis", {{"type", "string"}, {"enum", {"x", "y", "z", "-x", "-y", "-z"}}}},
          {"mode", {{"type", "string"}, {"enum", {"decal", "height"}}}}});
+    add("build",
+        "Bake targets from a versioned pipeline JSON without changing the active session. "
+        "Pass dry_run=true to check all maps in memory or out for a fresh directory. "
+        "Optional target selects one package. See inspect(topic='pipeline').",
+        {{"pipeline_file", path},
+         {"target", {{"type", "string"}, {"minLength", 1}, {"maxLength", 64}}},
+         {"out", path},
+         {"dry_run", flag}},
+        {"pipeline_file"});
     if (compact)
         return list;
     render["out"] = path;
     add("preview", "Render an inline PNG, optionally saving out. Isolate with part or select.", render);
     shot["out"] = path;
-    shot["dds"] = flag;
+    shot["dds"] = fields.at("dds");
     godotOptions(shot);
     godotOptions(edit);
     add("bake",
@@ -209,7 +198,7 @@ Json catalog(bool discovery = false, bool compact = false) {
 }
 
 Json failureReport(const std::string &tool, const std::string &message) {
-    std::string topic = "code";
+    std::string topic = tool == "build" ? "pipeline" : "code";
     if (message.contains("godot") || message.contains("Godot") || message.contains("lightmap_uv"))
         topic = "godot";
     else if (message.contains("projection") || message.contains("high_source") ||
@@ -220,7 +209,7 @@ Json failureReport(const std::string &tool, const std::string &message) {
     else if (message.contains("uv_") || message.contains("TEXCOORD") || message.contains("UV ") ||
              message.contains("texels_per_meter"))
         topic = "uv";
-    else if (message.contains("mask") || message.contains("Mask") || message.contains("near_part"))
+    else if (message.contains("mask") || message.contains("Mask") || message.contains("near_"))
         topic = "masks";
     else if (message.contains("preset") || message.contains("substrate"))
         topic = "materials";
@@ -314,6 +303,8 @@ void condense(const std::string &tool, Json &report) {
         projection.erase("byPart"); // The full breakdown is available from inspect(lint=true).
         report["projection"] = std::move(projection);
     }
+    if (atlas.contains("displacement"))
+        report["displacement"] = std::move(atlas.at("displacement"));
     report.erase("atlas");
 }
 
@@ -338,12 +329,17 @@ class Server {
             return error(nullptr, -32600, "Expected string or integer id");
         if (!params.is_object())
             return error(id, -32602, "Expected params object");
+        // Clients probe for stateless MCP before falling back to the initialize handshake.
+        // This server keeps a single working recipe and history per stdio process.
+        if (method == "server/discover")
+            return error(id, -32601, "Use initialize for Patina's session-based MCP server");
         if (method == "initialize") {
-            if (params.contains("protocolVersion") && !params.at("protocolVersion").is_string())
+            if (!params.contains("protocolVersion") || !params.at("protocolVersion").is_string())
                 return error(id, -32602, "Expected string protocolVersion");
-            protocol = params.value("protocolVersion", "");
-            if (protocol != "2024-11-05" && protocol != "2025-03-26" && protocol != "2025-11-25")
-                protocol = "2025-06-18";
+            constexpr std::array versions{"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"};
+            protocol = params.at("protocolVersion");
+            if (std::ranges::find(versions, protocol) == versions.end())
+                protocol = versions.back();
             result = {
                 {"protocolVersion", protocol},
                 {"capabilities",
@@ -355,7 +351,12 @@ class Server {
                  "Use root-relative paths. Start with inspect(topic='quickstart') or "
                  "inspect(source=...,part='*'). "
                  "Omit source after opening. eval(code=...,preview=true) edits and renders, tx undoes. "
-                 "Use export(paths=[...]) for GLB, maps and portable JSON."}};
+                 "Use export(paths=[...]) for GLB, maps and portable JSON. "
+                 "Use build(pipeline_file=...,dry_run=true) to check game asset pipelines."}};
+            if (lean)
+                result.at("instructions").get_ref<std::string &>() +=
+                    " In compact mode use eval(strict=true,dry_run=true) for validation and "
+                    "inspect(lint=true) for full diagnostics on the active finish.";
         } else if (method == "ping")
             result = Json::object();
         else if (protocol.empty())
@@ -382,6 +383,8 @@ class Server {
         else if (method == "tools/call") {
             if (!params.contains("name") || !params.at("name").is_string())
                 return error(id, -32602, "Expected tool name");
+            if (params.contains("arguments") && !params.at("arguments").is_object())
+                return error(id, -32602, "Expected tool arguments object");
             const std::string tool = params.at("name");
             if (!std::ranges::any_of(known, [&](const Json &item) { return item.at("name") == tool; }))
                 return error(id, -32602, "Unknown tool " + tool);
@@ -398,6 +401,8 @@ class Server {
                     result["structuredContent"] = std::move(output.report);
             } catch (const std::exception &e) {
                 Json failure = failureReport(tool, e.what());
+                if (auto build = dynamic_cast<const BuildFailure *>(&e))
+                    failure.update(build->details);
                 result = {{"isError", true},
                           {"content",
                            Json::array({{{"type", "text"},
@@ -442,7 +447,7 @@ int serve(const Path &root, bool compact) {
 
 constexpr auto usage = "Patina " PATINA_VERSION R"(  |  procedural finishes for GLB and Sculta
   patina --version
-  patina inspect  --topic quickstart|code|selectors|materials|masks|decals|review|normals|imagegen|export|tx|limits|schema|uv|dds|godot
+  patina inspect  --topic quickstart|code|selectors|materials|masks|decals|review|normals|imagegen|export|tx|limits|schema|uv|dds|godot|pipeline
   patina inspect  MODEL [--details] [--select JSON | --part GLOB] [--features] [--lint]
   patina imagegen MODEL --select JSON [--subject TEXT] [--mode decal|height] [--axis x|y|z] [--image FILE.png]
   patina eval     MODEL [--recipe FILE] [--code TEXT] [--strict] [--dry-run] [--out PATH ...]
@@ -450,17 +455,19 @@ constexpr auto usage = "Patina " PATINA_VERSION R"(  |  procedural finishes for 
   patina preview  MODEL [options] [--select JSON] [--channel CHANNEL] --out FILE.png
   patina export   MODEL [options] --out FILE.glb
   patina bake     MODEL [options] [--dds] --out DIRECTORY
+  patina build    PIPELINE.json [--target NAME] (--dry-run | --out DIRECTORY)
   patina mcp [--root DIRECTORY] [--compact]
-  patina schema
+  patina schema [pipeline]
 
 MODEL is a .sculta source or a static untextured .glb.
 Smart materials: inspect --topic materials lists presets and defaults.
-Normal transfer: --high-source MODEL [--cage-m 0.02] [--match-parts] [--max-projection-miss 0..1]
+Normal and displacement transfer: --high-source MODEL [--cage-m 0.02] [--match-parts] [--max-projection-miss 0..1]
+Raw atlases: *.base.png, *.orm.png, *.normal.png, *.displacement.png (16-bit, requires --high-source)
 Godot 4: --godot [--lightmap-uv INDEX] on validate, eval, export and bake. Add --dds to bake for an import script.
 Options: --mesh-maps --recipe FILE.json --resolution 256..4096
 UV atlas: --uv-mode smart|legacy|preserve --uv-padding 1..32 --texels-per-meter NUMBER
 Preview and bake: --size 64..2048 --view iso|low-iso|rear-iso|quad|front|back|left|right|top
-Preview channels: shaded|base|occlusion|roughness|metallic|normal|relief|coverage|issues|uv
+Preview channels: shaded|base|occlusion|roughness|metallic|normal|displacement|relief|coverage|issues|uv|wireframe
 Named masks: --mask-view NAME for a rendered preview or .mask.png atlas
 Mesh channels and .NAME.png exports: curvature|cavity|world_normal|position|ao|material_id
 Inspection: --zoom 1..16 --focus [0.5,0.5] --compare source|decals|dds
@@ -481,7 +488,9 @@ int cli(const std::vector<std::string> &args) {
         return 0;
     }
     if (name == "schema") {
-        std::cout << recipeSchema().dump(2) << '\n';
+        if (args.size() > 3 || (args.size() == 3 && args[2] != "pipeline"))
+            throw invalid_argument("Usage: patina schema [pipeline]");
+        std::cout << (args.size() == 3 ? pipelineSchema() : recipeSchema()).dump(2) << '\n';
         return 0;
     }
     if (name == "mcp") {
@@ -502,7 +511,7 @@ int cli(const std::vector<std::string> &args) {
     if (args.size() < 3 || name == "tx")
         throw invalid_argument(usage);
     bool topic = name == "inspect" && args[2] == "--topic";
-    Json opts = topic ? Json::object() : Json{{"source", args[2]}};
+    Json opts = topic ? Json::object() : Json{{name == "build" ? "pipeline_file" : "source", args[2]}};
     for (size_t i = topic ? 2 : 3; i < args.size(); ++i) {
         auto key = args[i];
         if (!key.starts_with("--"))
@@ -568,8 +577,9 @@ int main(int argc, char **argv) try {
 #endif
     return patina::cli(args);
 } catch (const std::exception &e) {
-    std::cerr << nlohmann::json{{"error", e.what()}}.dump(-1, ' ', false,
-                                                          nlohmann::json::error_handler_t::replace)
-              << '\n';
+    nlohmann::json report{{"error", e.what()}};
+    if (auto build = dynamic_cast<const patina::BuildFailure *>(&e))
+        report.update(build->details);
+    std::cerr << report.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) << '\n';
     return 1;
 }

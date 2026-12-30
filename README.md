@@ -1,17 +1,27 @@
 # Patina 1.0.0
 
-**Local PBR texturing for AI game development.** Give an agent an untextured static GLB or Sculta model and a finish brief. Through MCP, the agent can inspect geometry, layer materials, preview individual masks and bake engine textures. Run the same recipe from the CLI for repeatable builds on Linux and Windows.
+**Local PBR texturing for Codex and Claude Code.** Give an agent an untextured static GLB or Sculta model and a finish brief. Through MCP, the agent can inspect geometry, layer materials, preview individual masks and bake engine textures. Run the same recipe from the CLI for repeatable builds on Linux and Windows.
 
 [Agent quickstart](AGENT_GUIDE.md) · [Product page source](docs/index.html) · [Interactive demos](docs/index.html#demos) · [Connect MCP](#connect-an-mcp-client) · [Build on Linux](#build-on-linux) · [Build on Windows](#build-on-windows) · [Roadmap](ROADMAP.md)
+
+Use the [runtime ZIP](RUNTIME.md) with your own models or try the bundled examples in the full candidate. The original Patina code uses the [MIT license](LICENSE). Redistribution of the [example assets](ASSETS.md) remains under review.
 
 | Peregrine · spacecraft | Comet · service station | Rook 12 · robot |
 | --- | --- | --- |
 | ![Peregrine](docs/peregrine-finish.png) | ![Comet with a starburst gas sign, three pumps and twin service bays](docs/comet-finish.png) | ![Rook](docs/rook-finish.png) |
 | [Rescue finish](examples/rescue.json) | [Weather a 1950s gas station](examples/comet/README.md) | [High-to-low workflow](examples/rook-12/README.md) |
 
-Open `docs/index.html` in a browser and [try four smart materials](docs/index.html#presets) on Rook and Peregrine. Download the recipe for any of the eight views. Under **Demos**, inspect the [Coast 88 radio](examples/radio/README.md) channels, rotate the hangar light around Peregrine, toggle the [service panel](examples/service-panel.json) decals or tour Comet’s workshop. In [Normal maps](docs/index.html#normals), move a light over the vent and switch the map off to see the flat panel underneath. All six demos work offline.
+**[Field Notes · From greyscale mesh to PBR](docs/index.html#field-notes)** · Drag the comparison slider over a twin-lens camera, a portable typewriter and a motor scooter under matching studio lights. Read the Patina code alongside each model or browse the [Sculta sources and recipes](examples/field-notes/README.md).
 
-**New in 1.0** · [Reusable smart materials](#smart-materials), [Godot 4 delivery](#export-to-godot-4), regenerated tangents when UVs change, and [per-part normal transfer checks](#bake-high-poly-normals-onto-a-low-poly-model). Existing recipes retain their original material defaults. See the [release notes](RELEASING.md).
+**[Watch Codex build a rescue robot](docs/index.html#workflow)** · Follow a recorded Patina MCP session as Codex edits Harbor Keeper’s finish, checks the markings, fixes a failed bake and exports [HK-08](docs/demos/hk-08.glb). The [recipe ZIP](docs/demos/hk-08-recipe.zip) includes both finishes and the session record.
+
+Open `docs/index.html` in a browser and [try twelve smart materials](docs/index.html#presets) on Rook and Peregrine. Each of the 24 views has a downloadable recipe. Under **Demos**, inspect [Harbor Keeper](docs/index.html#harbor-keeper) across five channels, rotate the hangar light around Peregrine or toggle the [service panel](examples/service-panel.json) decals. In [Normal maps](docs/index.html#normals), move a light over the vent and switch the map off to see the flat panel underneath. The demos work offline.
+
+**[Weather the Breakwater shield](docs/index.html#breakwater)** · Adjust the rust amount and color on the iron rim and boss. The browser blends 16 Patina previews. Choose **Save recipe** to keep your settings. Extract the [source ZIP](docs/demos/breakwater-recipe.zip), put `breakwater.json` beside `shield.glb`, and run `patina bake shield.glb --recipe breakwater.json --view back --out game` there. The [2K GLB](docs/demos/breakwater.glb) uses the default finish.
+
+**[Try the high-to-low bake](docs/index.html#bake)** · One [Harbor Keeper design](examples/harbor-keeper/README.md) produces a 121,448-triangle reference and a 23,796-triangle game mesh. Compare the wireframes and inspect the screw slots before and after transfer. Download the [GLB](docs/demos/harbor-keeper.glb), [2K normal map](docs/demos/harbor-keeper.normal.png), [16-bit displacement map](docs/demos/harbor-keeper.displacement.png) or [both Sculta sources and the Patina recipe](docs/demos/harbor-keeper-recipe.zip).
+
+**New in 1.0** · [Game asset pipelines](#declarative-game-asset-pipelines), [reusable smart materials](#smart-materials), [Godot 4 delivery](#export-to-godot-4), regenerated tangents when UVs change, and [per-part normal transfer checks](#bake-high-poly-normals-onto-a-low-poly-model). Existing recipes retain their original material defaults. See the [release notes](RELEASING.md).
 
 ## First bake
 
@@ -23,6 +33,39 @@ After building, run from the repo root. Use a fresh output directory. This examp
 
 On Windows use `./build/patina/patina.exe`. In a binary package use `./patina` or `./patina.exe`. Open `out/relay/preview.png` and import `model.glb` into the engine. The package contains [mesh maps](#bake-mesh-maps), [GPU textures](#export-gpu-textures), a portable recipe and diagnostics.
 
+## Declarative game asset pipelines
+
+A recipe describes a finish. A pipeline pairs it with source meshes, names the packages to build and sets checks for delivery. Keep the JSON alongside the inputs so an agent and CI can run the same build. Try the [Relay pipeline](examples/relay.pipeline.json) without Sculta.
+
+```bash
+./build/patina/patina build examples/relay.pipeline.json --target review --dry-run
+./build/patina/patina build examples/relay.pipeline.json --out out/relay-build
+```
+
+A dry run bakes the selected targets in memory and checks actual texel coverage. Omit `--target` to run every target. With `--out`, choose a new or empty directory. Each target gets a [bake package](#read-a-bake) under its name, such as `out/relay-build/game/model.glb`. Patina stages the packages together. If a target fails, it publishes none of them. Use the final `build.json` as the completion marker for the whole build. It contains the same JSON report as stdout.
+
+For a high-to-low example, extract the [Harbor Keeper ZIP](docs/demos/harbor-keeper-recipe.zip). With Sculta and Patina on PATH, run `patina build pipeline.json --out robots` in that folder to build both `harbor` and `rescue`. A minimal pipeline for just the base finish uses these same inputs.
+
+```json
+{
+  "version": 1,
+  "source": "game.sculta",
+  "high_source": "keeper.sculta",
+  "recipe_file": "recipe.json",
+  "bake": {"match_parts": true, "cage_m": 0.01, "max_projection_miss": 0},
+  "checks": {"max_triangles": 24000, "require_normal": true, "require_displacement": true},
+  "targets": [{"name": "harbor", "bake": {"godot": true}}]
+}
+```
+
+- Set `version` to `1` and give `targets` one to eight entries. Each `name` starts with an ASCII letter or digit and can contain letters, digits, `_` and `-` up to 64 characters. Avoid Windows device names. Names must be unique ignoring case.
+- Each target needs a `source` of its own or one inherited from the pipeline. `high_source`, `recipe_file` and [Patina edits](#edit-by-name) in `code` are optional. Resolve inputs and images named in `code` relative to the pipeline file. Artwork inside a recipe stays relative to that recipe.
+- Target fields override shared defaults. A target's `code` replaces shared edits. Patina loads the recipe, applies the edits and then applies bake options. Targets can override individual keys in `bake` and `checks`.
+- Set atlas options (`resolution`, `uv_mode`, `uv_padding`, `texels_per_meter`), preview options (`view`, `size`), projection options (`cage_m`, `match_parts`, `max_projection_miss`) and delivery options (`mesh_maps`, `dds`, `godot`, `lightmap_uv`) under `bake`.
+- Under `checks`, `max_triangles` limits the game mesh and `max_warnings` limits the number of `lint` entries. One entry can cover many texels. Set `require_normal` or `require_displacement` to demand those maps. For a per-part limit on missed rays use `bake.max_projection_miss`.
+
+Run `patina schema pipeline` for the JSON Schema or `patina inspect --topic pipeline` for help. Both MCP profiles support the [build workflow](AGENT_GUIDE.md#build-a-pipeline).
+
 ## Smart materials
 
 Try the same chipped enamel on a [spacecraft](examples/materials/peregrine.json) and a [robot](examples/materials/rook.json). Both recipes paint a layer called `shell` with the same orange tint, wear and seed. They select different source materials and adjust the grain and edge widths to fit each machine. The ship runs directly from the included GLB. The robot requires Sculta.
@@ -33,12 +76,22 @@ Try the same chipped enamel on a [spacecraft](examples/materials/peregrine.json)
 ./build/patina/patina preview examples/rook-12/rook-12.sculta --recipe examples/materials/rook.json --view low-iso --out out/enamel-rook.png
 ```
 
+Choose a finish from the [comparison](docs/index.html#presets) or [download the library](docs/demos/smart-materials.zip) with both source models, the preset defaults and all 24 recipes. Each effect strength accepts a value from 0 to 1. You can also use any of these controls directly on a paint layer.
+
 | Layer preset | What to look for | Adjustable effect |
 | --- | --- | --- |
 | `chipped_enamel` | Broken paint reveals the substrate near raised edges. | `chips` scales flaking with `wear`. |
+| `salt_stained_paint` | Pale mineral crusts trace drying marks on teal enamel. | `salt` |
 | `oxidized_aluminum` | Rough, pale oxidation gives way to polished metal along worn edges. | `oxide` |
+| `rusted_iron` | Rough orange pits cluster in recesses on dark iron. | `rust` |
+| `aged_brass` | Blue-green corrosion gathers in recesses while edges stay bright. | `verdigris` |
 | `greased_steel` | A dark, glossy oil film pools in recesses. | `grease` |
+| `brushed_steel` | Fine parallel lines give steel a satin finish. | `brushing` |
+| `heat_tinted_titanium` | Heat shifts the metal from gold through violet to blue along the chosen axis. | `heat` |
 | `muddy_rubber` | Damp earth collects near the ground and in the tread. Scuffs remain dielectric. | `mud` |
+| `weathered_wood` | Irregular growth rings and pores follow the grain axis. | `wood` |
+| `carbon_fiber` | Dark fiber bundles cross in a two-over, two-under twill. | `weave` |
+| `worn_leather` | Dark creases mark the pebbled hide and scuffs lighten raised edges. | `leather` |
 
 In MCP, use `inspect(topic="materials")` or read `patina://spec/materials` for the exact defaults. Try this `eval` request on a fresh source.
 
@@ -46,9 +99,30 @@ In MCP, use `inspect(topic="materials")` or read `patina://spec/materials` for t
 {"source":"examples/peregrine.glb","code":"paint shell material=\"06 Ceramic\" preset=chipped_enamel color=#FF7028 scale_m=.32 width_m=.07 wear=.97 seed=126","view":"low-iso","preview":true}
 ```
 
-Use `set shell wear=.3` to reduce edge wear. Try `set shell preset=greased_steel color=null` to remove the orange override and use the new preset’s pigment. With JSON, put `"preset": "greased_steel"` alongside the layer’s `select` object. The portable recipe stores the preset name and your overrides.
+To compare finishes, send this second `eval` request in the same session. It clears the orange tint, keeps the original wear and seed, and runs the brush lines across the ship.
 
-Presets apply to unmasked layers. Each replaces the paint fields, pattern scale and wear width with the listed defaults, then applies the fields you supplied. It preserves the axis, relief settings and seed unless you change them. Apply a mask in a subsequent layer to localize any of the four effects. These effects act before decals. Use `dirt` for deposits over lettering.
+```json
+{"code":"set shell preset=brushed_steel color=null brushing=.82 axis=x","compare":"previous","view":"low-iso","preview":true}
+```
+
+Use `set shell brushing=.35` to soften the lines or `set shell brushing=null` to restore the preset strength. When switching presets, remove any effect overrides you no longer want. In JSON, put `"preset": "brushed_steel"` alongside the layer’s `select` object. The portable recipe stores the preset name and your overrides.
+
+On an unmasked layer, a preset replaces the paint fields, pattern scale and wear width with its defaults, then applies your overrides. With `mask` or `use_mask`, Patina blends the preset’s paint fields and your paint overrides at each texel. Set scale, width, axis, relief and seed on an unmasked layer. These effects act before decals. Use `dirt` for deposits over lettering.
+
+### Make grease follow a joint
+
+[Slide the cuff in the offline demo](docs/index.html#joint) or [download the two Sculta models and full recipe](docs/demos/keeper-joint.zip). Compare the grease, bare steel, base color and mask at five positions. Patina recomputes the mask at bake time.
+
+On [Harbor Keeper](examples/harbor-keeper/keeper.sculta), `near_path` identifies the cuff and `path` limits the grease to its piston. The mask is strongest within 4 mm of the cuff and fades to zero at 42 mm. Move the cuff in Sculta and rebake to move the grease with it.
+
+```text
+mask contact op=proximity path=Keeper/Lift/lift_piston near_path=Keeper/Lift/lift_cuff mask_range=[.042,.004]
+paint oil all=true use_mask=contact preset=greased_steel color=#402213 roughness=.17
+```
+
+For either `mask=proximity` or `op=proximity`, combine one or more of `near_path`, `near_part`, `near_group`, `near_material`, `near_surface` and `near_emissive`. All must match the same anchor geometry. A named proximity mask can also restrict its receiving triangles with ordinary selectors. In JSON, nest those selectors in `select` and keep the `near_*` fields alongside `op`. Even with `invert=true`, unselected triangles stay at zero.
+
+Inspect `mask_view="contact"` and check `atlas.proximity.contact` after a full bake. `texels` counts nonzero mask samples before layer opacity and overrides. `byPart` groups them by path for the first 4,096 primitives. `unreportedTexels` counts hits beyond that limit. When both meshes change, pass `{"rebind":true,"source":"game.sculta","high_source":"keeper.sculta"}` to `eval` to refresh both in the active session.
 
 ## Export to Godot 4
 
@@ -143,6 +217,16 @@ The included [Hangar Interior](https://polyhaven.com/a/hangar_interior) panorama
 
 ## Smart UV mapping
 
+[Compare Meshy UV Unwrap and Patina Smart UV](docs/index.html#uv) on three Field Notes models. Both layouts use the geometry returned by Meshy. Vera and Lido use lighter copies to fit the 40,000-face upload limit. Stretch measures the percentage of 3D surface above a 1.25× ratio. Atlas usage excludes padding and counts overlapping areas once.
+
+| Study | Matched triangles | Stretch, Meshy / Patina | Atlas used, Meshy / Patina | Layouts and measurements |
+| --- | ---: | ---: | ---: | --- |
+| [Vera 66](docs/index.html#uv-vera) | 38,002 | 22.32% / 4.24% | 62.39% / 76.55% | [Camera ZIP](docs/demos/uv-study/vera/vera-uv.zip) |
+| [Linea](docs/index.html#uv-linea) | 31,678 | 20.46% / 3.69% | 66.05% / 82.45% | [Typewriter ZIP](docs/demos/uv-study/linea-uv.zip) |
+| [Lido 125](docs/index.html#uv-lido) | 38,686 | 5.07% / 16.38% | 45.01% / 55.34% | [Scooter ZIP](docs/demos/uv-study/lido/lido-uv.zip) |
+
+Meshy has lower stretch on Lido. Its Lido export contains 30 overlapping UV triangle pairs, so strict validation stops. The site labels both Lido sampling counts as diagnostics. See [how to replay the tests](examples/field-notes/uv-study.md).
+
 New bakes use `uv_mode=smart` by default, including recipes that omit the setting. Patina unfolds smooth connected strips along shared edges. It opens regular rings into ribbons when the fit stays within the distortion limit. Branching or folded patches use checked planar projections. The packer tests three orientations for the set of islands, protects narrow triangles and probes small adjustments inside the reserved rectangles to improve sampling. Decal filtering follows each face's actual UV scale.
 
 From the extracted package, inspect the checker and run an exact coverage check with the same settings.
@@ -212,7 +296,19 @@ The equivalent MCP `bake` arguments are
 - To enforce a budget, add e.g. `--max-projection-miss 0.02` (MCP `max_projection_miss`). This runs the full texel check and rejects any part over 2% missed rays before publishing files. With part matching, an absent donor also fails. Use 0 to require every ray to hit, or 1 to clear the limit. Without a limit, partial misses produce warnings. In MCP this limit follows the high source through edits and undo.
 - MCP retains the loaded detail mesh across edits, undo and rebind. Pass `high_source` again to refresh it. Opening a fresh `source` clears the pairing. The bake manifest records the pairing. Supply it again when replaying a finish recipe in a new session.
 
-The [Rook example](examples/rook-12/README.md) generates both meshes from one Sculta design.
+### Export geometric displacement
+
+With a high source, `bake` also writes `displacement.png` on the game mesh’s UV0. Each texel stores the distance from the low surface to the same hit used for normal transfer, along the interpolated low normal. Outward is positive. The normal map also includes the recipe’s grain, panel relief and height stamps. Those finish details leave the geometry offsets unchanged.
+
+```bash
+patina export low.glb --high-source high.sculta --cage-m 0.02 --out asset.displacement.png
+patina preview low.glb --high-source high.sculta --channel displacement --out offsets.png
+patina preview low.glb --channel wireframe --out topology.png
+```
+
+Use the linear grayscale16 PNG in a displacement shader. Decode the unsigned sample with `metres = (code - 32768) * cage_m / 32767`. For a normalized texture sample, use `code = sample * 65535`. A miss or unused pixel starts at neutral gray. Padding extends neighboring samples into the gutters. The manifest’s `atlas.displacement` records the zero code, metres per code and measured minimum and maximum. The preview displays an 8-bit view on the mesh. The raw 16-bit texture is separate from the GLB and DDS set.
+
+The [Harbor Keeper recipe](examples/harbor-keeper/README.md) shows a complete matched bake. The [Rook example](examples/rook-12/README.md) shows how to inspect missed rays.
 
 ## Bake mesh maps
 
@@ -241,22 +337,33 @@ Read `atlas.meshMaps` in the report or manifest for channel names, position boun
 
 ## Connect an MCP client
 
-Launch `patina mcp --root ABSOLUTE_WORKSPACE_DIRECTORY` over stdio, using `patina.exe` on Windows. The server reads one JSON-RPC message per line. Use relative source, recipe and output paths under that root. A repository build generates `build/patina/patina-mcp.toml` with the actual local paths. Copy that section into a compatible MCP client configuration to register the server. For clients using JSON, the corresponding entry looks like this.
+### Codex and Claude Code
 
-```json
-{
-  "mcpServers": {
-    "patina": {
-      "command": "C:/work/Patina/patina.exe",
-      "args": ["mcp", "--root", "C:/work/Patina"]
-    }
-  }
-}
+Start in the checkout after building, or inside the extracted ZIP. With Python 3.11+, run the local check and **one** install command for the client you use. On Windows use `py -3` in place of `python3`.
+
+```bash
+python3 register_mcp.py --check
+python3 register_mcp.py --install --client codex
 ```
+
+For Claude Code, use this install command instead.
+
+```bash
+python3 register_mcp.py --install --client claude
+```
+
+The helper defaults to the directory containing the script. Add `--root "/path/to/project"` to work on your own models or when using the [runtime-only ZIP](RUNTIME.md). The root is fixed even if you launch the client elsewhere. Use paths relative to that root for inputs and outputs. Restart the client session after installing or upgrading. Check `/mcp` and try the [first agent brief](AGENT_GUIDE.md#give-your-agent-a-brief).
+
+- `--check` starts Patina over stdio without reading or writing client settings. With the bundled examples it also selects a part, paints a raised decal and verifies the inline PNG and normal map. For other roots it checks discovery without opening project assets.
+- `--install --client codex` adds a user entry to `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). A new entry gives tools 600 seconds for multi-target bakes. Existing entries are preserved. Check the path with `codex mcp get patina`.
+- `--install --client claude` uses the installed Claude Code CLI with local scope in the selected project. In that directory, run `claude mcp get patina` to check the connection.
+- Replace `--install` with `--print` to inspect or copy the TOML or JSON. Use `--server /absolute/path/to/patina` for a custom build directory. A standard checkout build also generates `build/patina/patina-mcp.toml` and `build/patina/patina-mcp.json`. These contain local paths and stay out of the ZIPs.
+
+Without Python, launch the absolute path to `patina` (`patina.exe` on Windows) with arguments `["mcp","--root","/absolute/path/to/project"]`. Patina reads one JSON-RPC message per line. See the [native client commands and troubleshooting](AGENT_GUIDE.md#connect).
 
 ### Choose an agent interface
 
-The default server offers eight tools. Start it with `mcp --compact --root DIRECTORY` for five tools and smaller replies. This profile keeps `eval`, `inspect`, `export`, `tx` and `imagegen`. Use `eval(preview=true)` to render, `eval(dry_run=true,strict=true)` to validate and `export(paths=[...])` to save several products. Compact edits return counts, changed matches, texel density and warnings. Use `inspect(lint=true)` for full diagnostics or `inspect()` for the recipe. The default profile adds standalone `preview`, `validate` and `bake` tools and includes full match reports. Both use the same recipe and baker.
+The default server offers nine tools. Start it with `mcp --compact --root DIRECTORY` for six tools and smaller replies. This profile keeps `eval`, `inspect`, `export`, `tx`, `imagegen` and `build`. Use `eval(preview=true)` to render, `eval(dry_run=true,strict=true)` to validate and `export(paths=[...])` to save several products. Compact edits return counts, changed matches, texel density and warnings. Use `inspect(lint=true)` for full diagnostics or `inspect()` for the recipe. The default profile adds standalone `preview`, `validate` and `bake` tools and includes full match reports. Both use the same recipe and baker.
 
 Clients can discover four optional MCP prompts. Start with `game-asset` for a game art brief. Use `finish-sculta` for a complete finish, `imagegen-decal` to fit artwork or relief and `surface-review` to evaluate an existing design. Each accepts optional `part` and `brief` strings. Prompts give the host a workflow and leave execution to the agent.
 
@@ -285,7 +392,7 @@ The loop prints only the text report. An image-capable client can show the `imag
 
 ### Discover parts and commands
 
-Call `inspect` with `{"topic":"quickstart"}` even before loading a model. The available topics are `quickstart`, `code`, `selectors`, `materials`, `masks`, `decals`, `review`, `uv`, `normals`, `imagegen`, `dds`, `godot`, `export`, `tx`, `limits` and `schema`. The last returns the full recipe schema. Use `patina schema` on the CLI.
+Call `inspect` with `{"topic":"quickstart"}` even before loading a model. The available topics are `quickstart`, `code`, `selectors`, `materials`, `masks`, `decals`, `review`, `uv`, `normals`, `imagegen`, `dds`, `godot`, `export`, `pipeline`, `tx`, `limits` and `schema`. The last returns the full recipe schema. Use `patina schema` on the CLI.
 
 **By default, supplying `source` starts a fresh recipe.** Omit it on later calls. The examples below use the extracted package or source checkout as the server root.
 
@@ -346,8 +453,9 @@ Use `tx` with `{"action":"checkpoint","tag":"clean"}` before a larger revision a
 - `export` accepts `{"path":"results/ship.glb"}`, the previous `{"out":"results/ship.glb"}` form or a `paths` array. The model always contains the full scene. To edit and export in one call, use `eval` with `"out":["results/ship.glb","results/ship.png"]`. On the CLI repeat `--out` for `eval`.
 - Request `.json` for a portable recipe with artwork alongside it. Use `.base.png`, `.orm.png` and, with relief enabled, `.normal.png` for raw texture atlases. Any other `.png` renders the requested view and channel. `part` and `select` isolate the rendered view only.
 - `bake` with `{"out":"results/courier"}` creates a complete package including the manifest and a four-view preview. Choose a new or empty directory. Replay recipes against the original untextured model.
+- `build` with `{"pipeline_file":"examples/relay.pipeline.json","out":"results/relay"}` builds every target from disk and leaves the active finish and history intact.
 
-Groups of up to twelve paths are staged together. Patina publishes each file without overwriting existing files and rolls back its own files on handled failures. A process crash can leave an incomplete group. For automated ingestion use `bake` and check for `manifest.json`, which is published last.
+Groups of up to twelve paths are staged together. Patina publishes each file without overwriting existing files and rolls back its own files on handled failures. A process crash can leave an incomplete group. For automated ingestion check for `manifest.json` after a single bake or `build.json` after a pipeline.
 
 ## Generate artwork with an agent
 
@@ -400,11 +508,12 @@ The starting values come from the Sculta material. Later layers override only th
 | `seed` | Unsigned integer from 0 to 4294967295 on an unmasked layer. Overrides the recipe seed for paint, deposits and bump on selected triangles. Named mask noise still uses the recipe and mask seeds. |
 | `color`, `substrate` | sRGB `#RRGGBB` paint and exposed surface |
 | `substrate_metallic`, `substrate_roughness` | Response of worn and scratched areas, from 0 to 1. Defaults without a preset are 0.93 and 0.40. Set substrate metallic to 0 for rubber or plastic. |
-| `chips`, `oxide`, `grease`, `mud` | Maskable weathering strengths, from 0 to 1. Each defaults to zero without a preset. |
+| `chips`, `oxide`, `grease`, `mud`, `rust`, `verdigris`, `salt` | Maskable weathering strengths from 0 to 1. Each defaults to zero without a preset. |
+| `brushing`, `wood`, `weave`, `leather` | Maskable surface pattern strengths from 0 to 1. Each defaults to zero without a preset. See [Smart materials](#smart-materials). |
 | `metallic`, `roughness` | Linear PBR factors from 0 to 1 |
 | `grain`, `wear`, `grime`, `dirt`, `scratches`, `heat` | Strengths from 0 to 1. Wear follows convex edges. Grime collects in concavities. Dirt settles over markings. Heat progresses along the selected axis. |
 | `width_m`, `scale_m` | Wear band width and pattern scale in metres, default 0.015 and 0.2 |
-| `axis` | Signed glTF direction for scratches and heat, one of `x`, `y`, `z`, `-x`, `-y`, `-z`. Default `z` points aft on the Peregrine. |
+| `axis` | Signed glTF direction for brushing, wood grain, weave, scratches, streaks and heat. Choose `x`, `y`, `z`, `-x`, `-y` or `-z`. Default `z` points aft on the Peregrine. |
 
 Resolution ranges from 256 to 4096. Preview sizes range from 64 to 2048. The available views are `iso`, `low-iso`, `rear-iso`, `front`, `back`, `left`, `right`, `top` and `quad`. The CLI accepts `--select` followed by a JSON selector on `inspect` and `preview`. The latter isolates parts after baking the entire scene. Set `ao_radius_m` above zero to enable CPU ray-traced ambient occlusion. `ao_samples` accepts 1 to 64. For quick changes start at 512 with AO off.
 
@@ -466,10 +575,12 @@ paint scuff part=skin mask=curvature mask_range=[.05,.8] wear=.92
 | `height` | World position along `mask_axis` in metres from the origin |
 | `facing` | Interpolated surface normal dotted with `mask_axis`, from −1 to 1 |
 | `curvature` | Signed crease strength near the edges used by wear and grime. Positive is convex. Negative is concave. Set the falloff with `width_m` on an unmasked layer |
-| `proximity` | Shortest distance to the triangles matching the required `near_part` name or glob. Defaults to [0.2,0] metres. A surface can match itself |
+| `proximity` | Shortest distance to triangles matching the [anchor selectors](#make-grease-follow-a-joint). Defaults to [0.2,0] metres. A surface can match itself |
 | `exposure` | Ambient visibility from 0 to 1 before material shading. Requires positive `ao_radius_m` and shares the AO samples |
 
-Masks blend `color`, `substrate`, `roughness`, `metallic`, `substrate_roughness`, `substrate_metallic`, `wear`, `grime`, `dirt`, `scratches`, `heat`, `grain`, `chips`, `oxide`, `grease` and `mud` in layer order before procedural shading. Color blends in linear light. Set pattern dimensions, relief and direction on ordinary layers. A later uniform layer replaces the fields it supplies. Part summaries show the uniform values before masks. A strict bake reports nonzero mask samples by zero-based layer index in `atlas.maskTexels`. An empty mask raises a warning, including when later uniform edits replaced all its fields. The baker allows eight million masked triangle references and two million proximity target triangles across distinct globs.
+Masks blend `color`, `substrate`, `roughness`, `metallic`, `substrate_roughness`, `substrate_metallic`, `wear`, `grime`, `dirt`, `scratches`, `grain` and every [smart material effect](#smart-materials) in layer order before procedural shading. Color blends in linear light. Set pattern dimensions, relief and direction on ordinary layers. A later uniform layer replaces the fields it supplies. Part summaries show the uniform values before masks.
+
+A strict bake reports nonzero mask samples by zero-based layer index in `atlas.maskTexels`. An empty mask raises a warning, including when later uniform edits replaced all its fields. The baker allows eight million masked triangle references and two million proximity target triangles across distinct anchor selections.
 
 ## Decals and relief
 
@@ -538,6 +649,7 @@ All rendered previews accept `zoom` from 1 to 16 and `focus=[u,v]` in the origin
 | `model.glb` | Atlas textures use UV set 0. Generated layouts shift existing UVs up one index by default. The [Godot preset](#export-to-godot-4) reserves UV2 for lightmaps. Preserved layouts keep the original set numbering. Changing UV0 rebuilds imported tangents even for paint-only exports. Positions, normals, vertex colors, transforms, material names, emission and Sculta extras survive export. Instances can split into separate meshes for different finishes. |
 | `baseColor.png` and `orm.png` | Base color uses sRGB. Linear ORM packs occlusion in red, roughness in green and metallic in blue. The default GLB requests bilinear filtering without cross-island mipmaps. |
 | `normal.png` | Optional linear RGB8 glTF tangent-space normals (+Y). The exporter generates tangents for the atlas. Relief affects lighting while mesh silhouettes and collision shapes stay unchanged. |
+| `displacement.png` | Linear grayscale16 geometric offsets for high-to-low bakes. Use the scale in `atlas.displacement` and the exported GLB’s UV0. |
 | `preview.png` | Four views with studio lighting by default. An optional HDR skybox lights the shaded channel. The preview and AO treat all geometry as opaque, including glass. |
 | `recipe.json` | Effective settings, layers and decals. Keep the referenced PNGs with this file to replay it against the source. |
 | `manifest.json` | Source diagnostics, matches, atlas coverage and crease counts. Check `atlas.decalTexels` for stamp coverage in order. |
@@ -558,8 +670,9 @@ Install a C++23 compiler, CMake 3.25+, Ninja, nlohmann-json and stb development 
 cmake -S . -B build/patina -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/patina
 ctest --test-dir build/patina --output-on-failure
-codex mcp add patina -- "$PWD/build/patina/patina" mcp --root "$PWD"
 ```
+
+Then [connect Codex or Claude Code](#connect-an-mcp-client).
 
 Use an output filesystem that supports unnamed temporary files (`O_TMPFILE`), such as Btrfs or ext4. Install Sculta in `~/.local/bin` or on `PATH` to enable direct `.sculta` imports. The integration test also looks for `sculta-mcp` on `PATH`.
 

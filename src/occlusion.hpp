@@ -6,6 +6,7 @@ namespace patina {
 struct NormalHit {
     Vec3 normal{};
     int part = -1;
+    float displacement{}; // Metres along the low surface normal, positive outwards.
 };
 class NormalProjector {
   public:

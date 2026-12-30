@@ -1,4 +1,5 @@
 #include "assist.hpp"
+#include "pipeline.hpp"
 
 #include <numeric>
 #include <set>
@@ -213,9 +214,9 @@ Json features(const Model &model, const Json &selector, const Recipe &recipe, si
 }
 
 const Json &helpTopics() {
-    static const Json topics = {"quickstart", "code",   "selectors", "materials", "decals", "normals",
-                                "imagegen",   "export", "tx",        "limits",    "schema", "masks",
-                                "review",     "uv",     "dds",       "godot"};
+    static const Json topics = {"quickstart", "code",   "selectors", "materials", "decals",  "normals",
+                                "imagegen",   "export", "tx",        "limits",    "schema",  "masks",
+                                "review",     "uv",     "dds",       "godot",     "pipeline"};
     return topics;
 }
 
@@ -238,6 +239,18 @@ Json topicHelp(const std::string &topic) {
                       {"view", "top"},
                       {"size", 512}});
         call("inspect", {{"topic", "code"}});
+    } else if (topic == "pipeline") {
+        usage = "Use build with a version 1 JSON file. Give each named target a source or inherit "
+                "one from the root. Paths in the file are relative to it. Recipe artwork stays "
+                "relative to the recipe. Target fields replace shared settings, merging bake and "
+                "checks by key. Patina applies recipe_file, code, then bake settings. "
+                "dry_run checks actual packages without writes. Supply out instead to publish "
+                "all selected packages together under out/<name>/ and finish with build.json. "
+                "The active session is unchanged.";
+        call("build", {{"pipeline_file", "examples/relay.pipeline.json"},
+                       {"target", "review"},
+                       {"dry_run", true}});
+        call("build", {{"pipeline_file", "examples/relay.pipeline.json"}, {"out", "out/relay-build"}});
     } else if (topic == "code") {
         usage =
             "Separate commands by newline or semicolon. Use bare values or JSON quotes. settings edits "
@@ -265,21 +278,27 @@ move badge 0)"},
         call("inspect", {{"part", "*"}, {"limit", 4}});
         call("inspect", {{"features", true}, {"select", {{"surface", "plane"}, {"emissive", false}}}});
     } else if (topic == "materials") {
-        usage = "Start with source material factors. On an unmasked layer, preset applies all fields "
-                "listed in presets before your overrides. Other layers change only the fields you set. "
-                "Layer seed overrides the recipe seed for this surface's paint, dirt and bump. "
-                "Use sRGB #RRGGBB for color and substrate. Values for metallic, roughness, grain, wear, "
-                "grime, dirt, scratches, heat, chips, oxide, grease and mud range from 0 to 1. "
-                "Use substrate_metallic and substrate_roughness for exposed areas. "
-                "width_m controls edge wear, scale_m "
-                "controls "
-                "grain and dust. Grime collects in creases under paint markings. Dirt adds deposits "
-                "over decals, "
-                "seams and rivets. axis directs heat, streaks and scratches. Set ao_radius_m above zero "
-                "for contact shading.";
+        usage =
+            "Pick a name from presets and paint a named layer. Try aged_brass for blue-green "
+            "verdigris in recesses, rusted_iron for rough orange pits or salt_stained_paint for "
+            "pale deposits on enamel. Unmasked presets set the finish defaults before your edits. "
+            "Use set to tune the layer. Explicit overrides persist when "
+            "switching presets. Remove an override with null. "
+            "Use sRGB #RRGGBB for color and substrate. Metallic, roughness and effect strengths "
+            "range from 0 to 1. Set substrate_metallic and substrate_roughness for exposed areas. "
+            "width_m controls edge wear and scale_m sets pattern size. axis directs brushing, "
+            "wood grain, weave, heat, streaks and scratches. Layer seed overrides the recipe seed "
+            "for this surface's paint, dirt and bump. Grime collects under markings. Dirt adds "
+            "deposits over decals, seams and rivets. Set ao_radius_m above zero for contact shading. "
+            "With mask or use_mask, blend only the preset's paint fields and your paint overrides. "
+            "Set scale_m, width_m, seed, axis and relief on an unmasked layer. See topic masks to "
+            "apply a preset near a joint.";
         call("eval", {{"source", "examples/peregrine.glb"},
                       {"code", "paint hull material=\"06 Ceramic\" preset=chipped_enamel "
                                "color=#158D91 scale_m=.28 wear=.8 seed=42"},
+                      {"preview", true}});
+        call("eval", {{"code", "set hull preset=brushed_steel color=null brushing=.82 axis=x"},
+                      {"compare", "previous"},
                       {"preview", true}});
         call("eval",
              {{"source", "examples/service-panel.glb"},
@@ -288,20 +307,27 @@ move badge 0)"},
                "substrate=#B4C0BC metallic=.25 roughness=.44 grain=.22 wear=.65 grime=.28 dirt=.35 "
                "width_m=.012"}});
     } else if (topic == "masks") {
-        usage = "Use mask=facing (signed normal), height (metres), curvature (signed crease), "
-                "proximity (distance to near_part in metres), or exposure (visibility with positive "
-                "ao_radius_m). Mesh masks also accept cavity, world_normal (facing), position "
-                "(normalized XYZ), ao (exposure) and material_id with material_index. "
-                "mask_range=[zero,full] ramps smoothly. Reverse for the inverse. mask_axis defaults to "
-                "y for facing, world_normal, height and position. "
-                "Mask color, substrate, roughness, metallic, substrate_roughness, substrate_metallic, "
-                "wear, grime, dirt, scratches, heat, grain, chips, oxide, grease or mud with optional opacity. "
-                "Keep dimensions, axis and relief settings on unmasked layers. Check atlas.maskTexels "
-                "by layer index. Define up to 64 named masks in order. op accepts the same inputs, "
-                "select with a selector, noise with scale_m and seed, copy with a, or multiply, add, "
-                "subtract, min, max and mix with earlier names a and b. mix accepts weight. "
-                "Use threshold with optional falloff or mask_range, then invert=true. Paint with "
-                "use_mask=NAME. Preview mask_view=NAME or write .mask.png. See atlas.namedMaskTexels.";
+        usage =
+            "Use mask=facing (signed normal), height (metres), curvature (signed crease), "
+            "proximity (distance to anchor triangles in metres), or exposure (visibility with positive "
+            "ao_radius_m). Mesh masks also accept cavity, world_normal (facing), position "
+            "(normalized XYZ), ao (exposure) and material_id with material_index. "
+            "mask_range=[zero,full] ramps smoothly. Reverse for the inverse. mask_axis defaults to "
+            "y for facing, world_normal, height and position. "
+            "Mask color, substrate, roughness, metallic, substrate_roughness, substrate_metallic, "
+            "wear, grime, dirt, scratches, heat, grain, chips, oxide, grease, mud, rust, verdigris, "
+            "brushing, wood, weave, leather or salt with optional opacity. "
+            "Keep dimensions, axis and relief settings on unmasked layers. Check atlas.maskTexels "
+            "by layer index. Define up to 64 named masks in order. op accepts the same inputs, "
+            "select with a selector, noise with scale_m and seed, copy with a, or multiply, add, "
+            "subtract, min, max and mix with earlier names a and b. mix accepts weight. "
+            "Use threshold with optional falloff or mask_range, then invert=true. Paint with "
+            "use_mask=NAME. Preview mask_view=NAME or write .mask.png. See atlas.namedMaskTexels. "
+            "Proximity requires one or more of near_path, near_part, near_group, near_material, "
+            "near_surface and near_emissive. All must match the anchor. Use mask_range for "
+            "distance. Ordinary selectors on a named proximity mask restrict the receiving "
+            "surface even with invert=true. Check atlas.proximity[NAME].texels, .byPart and "
+            ".unreportedTexels for coverage.";
         call("eval",
              {{"code",
                "mask rim op=curvature mask_range=[.05,.6]\nmask chips op=noise scale_m=.04 seed=2\nmask "
@@ -313,6 +339,14 @@ move badge 0)"},
                       {"preview", true},
                       {"channel", "coverage"},
                       {"view", "top"}});
+        call("eval", {{"source", "examples/harbor-keeper/keeper.sculta"},
+                      {"code", "mask contact op=proximity path=Keeper/Lift/lift_piston "
+                               "near_path=Keeper/Lift/lift_cuff mask_range=[.042,.004]\n"
+                               "paint oil all=true use_mask=contact preset=greased_steel "
+                               "color=#402213 roughness=.17"},
+                      {"part", "lift_*"},
+                      {"mask_view", "contact"},
+                      {"preview", true}});
     } else if (topic == "uv") {
         usage = "uv_mode=smart unfolds strips, packs islands and protects small faces. Use legacy "
                 "for the 0.4 projection or preserve for non-overlapping TEXCOORD_0 in [0,1]. "
@@ -364,7 +398,11 @@ move badge 0)"},
                       {"view", "right"}});
     } else if (topic == "normals") {
         usage =
-            "Pass source=low.glb and high_source=high.sculta for high-to-low normal baking. "
+            "Pass source=low.glb and high_source=high.sculta for high-to-low normal and displacement "
+            "baking. Compare topology with channel=wireframe. The displacement channel shows signed "
+            "geometry offsets. Bake writes displacement.png as linear grayscale16. Decode metres "
+            "as (code - 32768) * cage_m / 32767. Positive is outward. Misses are neutral. "
+            "Bump, panel and decal height affect normals only. "
             "cage_m sets the range on either side in metres (default 0.02). "
             "match_parts=true restricts hits to identical part paths. Check atlas.projection.byPart "
             "and unmatchedParts. max_projection_miss limits the missed fraction per part, including "
@@ -394,18 +432,22 @@ move badge 0)"},
         args["image"] = "examples/falcon.png";
         call("imagegen", args);
     } else if (topic == "godot") {
-        usage = "Pass godot=true on validate, eval, export or bake for this request. The GLB uses "
+        usage = "Pass godot=true on eval or export for this request. The GLB uses "
                 "clamp and linear mip filtering. Generated UVs put source TEXCOORD_1 in Godot UV2 "
                 "when present. Set lightmap_uv to require a specific source set. Preserve mode keeps "
                 "UV numbering. Check godot.uvLayouts and missingLightmapParts before export. "
-                "For custom mips, bake with dds=true. Copy the GLB, DDS files and patina_import.gd "
-                "together into the project. Set the GLB's Import Script to patina_import.gd and "
-                "reimport with built-in StandardMaterial3D materials.";
-        call("validate", {{"source", "examples/service-panel.glb"}, {"godot", true}});
-        call("bake", {{"godot", true},
-                      {"dds", true},
+                "For custom mips use build with a pipeline target setting godot=true and dds=true "
+                "under bake. The full profile also accepts godot on validate and bake. Copy the GLB, "
+                "DDS files and patina_import.gd together into the project. Set the GLB's Import "
+                "Script to patina_import.gd and reimport with built-in StandardMaterial3D materials.";
+        call("eval", {{"source", "examples/service-panel.glb"},
                       {"recipe_file", "examples/service-panel.json"},
-                      {"out", "results/godot-panel"}});
+                      {"godot", true},
+                      {"dry_run", true}});
+        call("export", {{"source", "examples/service-panel.glb"},
+                        {"recipe_file", "examples/service-panel.json"},
+                        {"godot", true},
+                        {"path", "results/godot-panel.glb"}});
     } else if (topic == "dds") {
         usage = "Export .base.dds and .emissive.dds as sRGB BC7, .orm.dds as linear BC7 and .normal.dds "
                 "as +Y BC5. "
@@ -421,6 +463,7 @@ move badge 0)"},
         usage =
             "Use path or paths with export, or an out array with eval. A .glb embeds the full scene. "
             "A .json saves a recipe with PNGs. Request .base.png .orm.png .normal.png for raw atlases. "
+            "With high_source add .displacement.png for signed geometry offsets. See topic normals. "
             "See topic dds for BC7/BC5 textures and mip previews or godot for the Godot 4 preset. "
             "Mesh suffixes .curvature.png .cavity.png .world_normal.png .position.png .ao.png "
             ".material_id.png also work as preview channels without dots or png. Set mesh_maps=true "
@@ -454,6 +497,8 @@ move badge 0)"},
         report["topics"] = topics;
     if (topic == "materials")
         report["presets"] = materialPresets();
+    if (topic == "pipeline")
+        report["schema"] = pipelineSchema();
     return report;
 }
 } // namespace patina

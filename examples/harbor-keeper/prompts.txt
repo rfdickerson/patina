@@ -1,0 +1,9 @@
+spray.png (built-in Imagegen, opaque)
+Use case: scientific-educational
+Asset type: square grayscale PBR height map texture for a game asset, raw data.
+Create an orthographic scalar height field of scattered rain beads on a vertical painted marine surface, across a 50 centimeter square. Entire background is pure solid black, zero height. Each raised droplet is a clean smooth radial grayscale gradient from pure black at the rim to near white at its center, brightest at the thickest point. Scatter around 180 varied individual convex drops with organic irregular spacing, most about 10 to 22 pixels across in a 1024 image. Include a few larger 32 px drops with short thin tapering trails extending upward from them where they rolled down. Natural sparse distribution and plenty of empty black. Keep outermost 3 percent margin black. Pure grayscale height values only. No lighting, no outlines, no specular spots, no shadows, no perspective, no frame, no text.
+
+spall.png (built-in Imagegen, transparent)
+Use case: stylized-concept
+Asset type: transparent RGBA game texture decal for worn painted metal.
+A flat scan of JUST the tiny scattered chips where marine enamel has flaked off an old metal robot, isolated on a transparent background. Thin irregular islands of exposed scratched, slightly dark steel WITHIN ragged borders of dull red oxide primer and a hairline dark weathered edge. Each chip should be a single opaque shape. Arrange in a natural uneven trailing diagonal cluster across the middle half of a square canvas. Two medium chips, several small nicks, and a few hairline scrape marks. Largest chip about one quarter of the canvas width. Keep 15 percent clear margin on all four sides. All intact paint areas must be entirely transparent. Flat orthographic albedo detail at real scale. No white or colored ground, no wall, no panel, no frame, no surrounding intact paint, no bevel shading, no light, no shadow, no text.

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "source": "relay.glb",
+  "recipe_file": "relay.json",
+  "checks": {
+    "max_triangles": 3000,
+    "require_normal": true
+  },
+  "targets": [
+    {
+      "name": "review",
+      "bake": {
+        "resolution": 512,
+        "size": 512,
+        "view": "iso"
+      }
+    },
+    {
+      "name": "game",
+      "bake": {
+        "resolution": 2048,
+        "godot": true,
+        "dds": true
+      },
+      "checks": {
+        "max_warnings": 0
+      }
+    }
+  ]
+}

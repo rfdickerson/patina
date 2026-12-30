@@ -4,12 +4,14 @@
 #include <optional>
 
 namespace patina {
+class Outputs;
 enum class Product {
     Scene,
     RecipeFile,
     Base,
     Orm,
     Normal,
+    Displacement,
     Render,
     Mesh,
     RawMask,
@@ -30,7 +32,8 @@ struct Delivery {
 
     void add(const Path &path, bool previewOnly = false);
     void configureGodot(const Model &model, const UvSettings &uv, const Json &args, Json &report);
-    void publish(const Source &source, const Json &recipe, const ArtworkFiles &art, const Maps &maps,
-                 const Json &args, const Json &selector, Result &result, const Maps *before) const;
+    void stage(Outputs &outputs, const Source &source, const Json &recipe, const ArtworkFiles &art,
+               const Maps &maps, const Json &args, const Json &selector, Result &result,
+               const Maps *before) const;
 };
 } // namespace patina

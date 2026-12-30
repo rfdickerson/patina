@@ -1,0 +1,3 @@
+paint collar path=Keeper/Lift/lift_cuff preset=chipped_enamel color=#E96924 wear=.76 grain=.24 roughness=.34 scale_m=.033 width_m=.006
+mask contact op=proximity path=Keeper/Lift/lift_piston near_path=Keeper/Lift/lift_cuff mask_range=[.042,.004]
+paint oil all=true use_mask=contact preset=greased_steel color=#402213 roughness=.17

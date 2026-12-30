@@ -107,8 +107,9 @@ struct Pipe {
         if (token == "null")
             return nullptr;
         // Numeric-looking hull numbers and selector globs must keep leading zeroes.
+        auto filter = key.starts_with("near_") ? key.substr(5) : key;
         if (key == "a" || key == "b" || key == "use_mask" || key == "text" || key == "image" ||
-            key == "name" || (selector(key) && key != "emissive"))
+            key == "name" || (selector(filter) && filter != "emissive"))
             return token;
         if (token == "true" || token == "false")
             return token == "true";

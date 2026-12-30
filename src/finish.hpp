@@ -11,6 +11,7 @@ struct Finish {
     float substrateMetallic = .93f, substrateRoughness = .4f;
     float grain{}, wear{}, grime{}, scratches{}, heat{}, dirt{};
     float chips{}, oxide{}, grease{}, mud{};
+    float rust{}, verdigris{}, brushing{}, wood{}, weave{}, leather{}, salt{};
     uint32_t seed{};
     float width = .015f, scale = .2f;
     float panel_m{}, seam_m = .008f, recess_m = .002f, rivet_m{}, rivet_height_m = .002f, bump_m{};
@@ -44,17 +45,19 @@ struct Mask {
     float scale = .1f, weight = .5f;
     uint32_t seed{};
     bool invert = false, remap = true, threshold = false;
+    bool scoped = false; // Only evaluate this proximity node on its selected receivers.
     Vec3 axis{0, 1, 0};
     float low{}, high{1}, opacity{1};
     Finish target;
     std::shared_ptr<const DistanceField> near;
 };
 inline constexpr size_t maxMasks = 64;
+using PaintFields = uint32_t;
 struct MaskStep {
     uint8_t layer;
-    uint16_t fields;
+    PaintFields fields;
 };
-void blendFinish(Finish &f, const Finish &target, uint16_t fields, float weight);
+void blendFinish(Finish &f, const Finish &target, PaintFields fields, float weight);
 struct DecalSet;
 struct Artwork;
 using ArtworkFiles = std::map<std::string, std::shared_ptr<const Artwork>>;
@@ -119,6 +122,7 @@ struct Result {
     Json report;
     Bytes png;
 };
+struct BuildTarget;
 class Session {
     struct State {
         std::shared_ptr<Source> source;
@@ -140,11 +144,13 @@ class Session {
         Json atlas;
     } lastBake;
     std::vector<State> history, future;
-    void edit(State &state, const Json &args) const;
+    void edit(State &state, const Json &args, const Path &base) const;
     std::map<std::string, State> bookmarks;
-    Path resolve(const std::string &name) const;
+    Path resolve(const std::string &name, const Path &base = {}) const;
     void set(State next);
     Result transaction(const Json &args);
+    Result build(const Json &args) const;
+    Result execute(const std::string &name, const Json &args, const BuildTarget *target);
 
   public:
     explicit Session(Path base = {}) : root(std::move(base)) {}

@@ -1,0 +1,53 @@
+settings resolution=2048 seed=68 uv_mode=smart uv_padding=3 ao_radius_m=.085 ao_samples=16
+paint eggshell material=Porcelain preset=chipped_enamel color=#E7DBBF substrate=#80462E wear=.72 chips=.84 grain=.29 grime=.4 roughness=.31 scratches=.24 width_m=.009 scale_m=.044 bump_m=.00059
+paint enamel material=Hull preset=chipped_enamel color=#175F64 substrate=#864732 wear=.74 grain=.24 grime=.4 roughness=.32 scratches=.31 width_m=.008 scale_m=.041 bump_m=.00061
+paint trim material=Bronze color=#DEA656 substrate=#FFE6AC metallic=.92 roughness=.245 grain=.33 wear=.61 grime=.62 scratches=.49 grease=.18 width_m=.006 scale_m=.032 bump_m=.00036
+paint alloy material=Steel preset=greased_steel color=#909598 substrate=#D9DACE roughness=.35 grease=.38 wear=.64 scratches=.48 width_m=.011 scale_m=.037 bump_m=.00051
+paint core material=Casting preset=greased_steel color=#495057 roughness=.42 grease=.44 metallic=.78 scratches=.29 wear=.52 width_m=.012 scale_m=.041 bump_m=.00065
+paint seals material=Nitrile color=#171D25 substrate=#454643 substrate_metallic=0 wear=.35 grain=.56 grime=.4 roughness=.47 width_m=.004 scale_m=.033 bump_m=.0004
+paint rams material=Chrome color=#D5DFEA metallic=.97 roughness=.13 grease=.25 scratches=.25 width_m=.011 scale_m=.03
+paint recesses material=Carbon color=#090E14 metallic=.15 roughness=.55
+paint dome material=Lens color=#152D4E metallic=.69 roughness=.095
+paint shutter part=iris_leaves color=#374663 roughness=.14 metallic=.68 wear=.32 substrate=#9C957E grime=.14 grease=0 width_m=.003 grain=.09 bump_m=.00006 scratches=.04
+paint pupil part=sensor color=#08101C metallic=.51 roughness=.06
+paint coating part=objective color=#164045 roughness=.07
+paint glint part=objective_rim color=#6791AB
+paint studs part=port_screws color=#BBBDC1 roughness=.28
+paint hand part=fingers wear=.93 grain=.65 scratches=.9 oxide=.38
+paint pinch part=thumbs wear=.93 grain=.65 scratches=.9 oxide=.38
+paint steps part=treads preset=muddy_rubber color=#231E1C mud=.48 scale_m=.041 width_m=.011
+paint lamps material=Pilot color=#FFBD53 roughness=.2
+mask ceramic op=select material=Porcelain
+mask teal op=select material=Hull
+mask painted op=max a=ceramic b=teal
+mask fleck op=noise seed=52 threshold=.655 falloff=.09 scale_m=.031
+mask edge op=curvature mask_range=[.04,.45]
+mask break op=multiply a=edge b=fleck
+mask abrasion op=multiply a=break b=painted
+paint bare all=true use_mask=abrasion color=#847468 roughness=.48 metallic=.81
+mask dark op=ao mask_range=[.78,.36]
+mask dirt op=noise scale_m=.045 seed=2 mask_range=[.29,.72]
+mask sheltered op=multiply a=dark b=dirt
+paint buildup all=true use_mask=sheltered color=#432919 roughness=.62 opacity=.36
+mask bloom op=noise scale_m=.018 seed=281 threshold=.69 falloff=.12
+mask verdigris op=multiply a=dark b=bloom
+paint salt material=Bronze use_mask=verdigris color=#519B8C metallic=.24 roughness=.69 opacity=.73
+mask low op=height mask_axis=y mask_range=[.21,.04]
+mask grit op=multiply a=low b=dirt
+paint tide all=true use_mask=grit color=#4D3F2F roughness=.75 opacity=.61
+decal plate part=door_id kind=text axis=-z text="HK-07" size_m=[.112,.032] height_m=-.0018 color=#1F2A29 roughness=.53
+decal stripe part=battery_cover kind=stripe axis=z size=[.97,.13] color=#EDD9AF height_m=.00085
+decal id part=battery_cover kind=text axis=z text="07" center=[.5,.86] size_m=[.079,.051] color=#EDD9AF height_m=.0012
+decal impact part=crown kind=image image=examples/harbor-keeper/spall.png axis=-z size_m=[.196,.131] center=[.24,.53] height_m=-.0021 metallic=.67 roughness=.48 angle=3
+decal keel part=chin kind=image image=examples/harbor-keeper/spall.png axis=-z size_m=[.145,.108] center=[.39,.67] height_m=-.0016 metallic=.6 roughness=.58 angle=160
+decal dent part=crown kind=image image=examples/harbor-keeper/spall.png axis=x size_m=[.115,.075] center=[.57,.28] height_m=-.0016 metallic=.6 roughness=.57 angle=-37
+decal dent_aft part=chin kind=image image=examples/harbor-keeper/spall.png axis=z size_m=[.18,.081] center=[.68,.51] height_m=-.0016 metallic=.58 roughness=.51 angle=-56
+decal nick part=ram_housings kind=image image=examples/harbor-keeper/spall.png axis=-z size_m=[.119,.104] center=[.912,.151] height_m=-.0014 metallic=.55 roughness=.48 angle=-42
+decal hatch part=door kind=image image=examples/harbor-keeper/spall.png axis=-z size_m=[.095,.065] center=[.15,.82] height_m=-.0013 metallic=.42 angle=201
+decal spray group=Head kind=height image=examples/harbor-keeper/spray.png axis=-z size=[1,1] height_m=.0065
+decal wet_back group=Head kind=height image=examples/harbor-keeper/spray.png axis=z size=[1,1] height_m=.0052
+decal wet_top group=Head kind=height image=examples/harbor-keeper/spray.png axis=y size=[1,1] height_m=.0048 min_facing=.65
+decal wet_port group=Head kind=height image=examples/harbor-keeper/spray.png axis=x size=[1,1] height_m=.005 min_facing=.58
+decal wet_starboard group=Head kind=height image=examples/harbor-keeper/spray.png axis=-x size=[1,1] height_m=.005 min_facing=.58
+decal wet_hatch part=door kind=height image=examples/harbor-keeper/spray.png axis=-z size_m=[.45,.45] height_m=.0045
+decal wet_arm part=ram_housings kind=height image=examples/harbor-keeper/spray.png axis=-z size_m=[.45,.45] center=[.88,.15] height_m=.0046

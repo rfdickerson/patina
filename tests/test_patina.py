@@ -33,8 +33,8 @@ def command(*args, success=True):
     return json.loads(r.stderr)["error"]
 
 
-def pixels(path):
-    """Read RGB8 rows from the generated PNG independently of Patina."""
+def pixels(path, bytes_per_pixel=3):
+    """Read unfiltered PNG byte rows (RGB8 by default) independently of Patina."""
     png = path.read_bytes()
     n, h = struct.unpack_from(">II", png, 16)
     pos, stream = 8, bytearray()
@@ -44,12 +44,16 @@ def pixels(path):
             stream.extend(png[pos + 8:pos + 8 + length])
         pos += length + 12
     rows = iter(zlib.decompress(stream))
-    last = bytearray(n * 3)
+    stride = n * bytes_per_pixel
+    last = bytearray(stride)
     for _ in range(h):
         mode = next(rows)
-        row = bytearray(n * 3)
-        for i in range(n * 3):
-            left, above, corner = row[i - 3], last[i], last[i - 3] if i >= 3 else 0
+        row = bytearray(stride)
+        for i in range(stride):
+            prev = i - bytes_per_pixel
+            left = row[prev] if prev >= 0 else 0
+            above = last[i]
+            corner = last[prev] if prev >= 0 else 0
             diff = left + above - corner
             predict = min((left, above, corner), key=lambda x: abs(diff - x))
             add = [0, left, above, (left + above) // 2, predict][mode]
@@ -685,7 +689,7 @@ paint layer all=true use_mask=result metallic=1
                 request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}})
                 request("notifications/initialized", notify=True)
                 self.assertEqual({t["name"] for t in request("tools/list")["tools"]},
-                                 {"inspect", "eval", "validate", "preview", "bake", "export", "tx", "imagegen"})
+                                 {"inspect", "eval", "validate", "preview", "bake", "build", "export", "tx", "imagegen"})
                 call("inspect", source="ship.glb")
                 recipe = {"resolution": 256, "layers": [{"select": {"group": "Wings"}, "wear": 0.54}]}
                 call("eval", recipe=recipe)

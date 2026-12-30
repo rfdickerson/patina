@@ -1,0 +1,247 @@
+# Harbor Keeper | Quayside maintenance automaton
+# Millimetres, Z up, +Y forward. Each joint has a local frame.
+units("mm")
+
+# Switch to 1 for the game mesh. Each assembly and named surface keeps
+# its transform and material so the same Patina finish works at both LODs.
+_low = 0
+# For the joint study, extend the rod 140 mm and slide the cuff along
+# its local axis. Keep both settings identical on the two meshes.
+_extension_mm = 0
+_cuff_mm = 321
+def segments(n) = max(8,n//2)
+def rings(n) = segments(n)*(1 if _low else 4)
+def rounds() = 2 if _low else 8
+
+# Unpainted castings. The Patina recipe assigns the marine finishes.
+def ivory(p) = p | mat("Porcelain",color=(.60,.64,.65))
+def teal(p) = p | mat("Hull",color=(.35,.41,.44))
+def gold(p) = p | mat("Bronze",color=(.59,.57,.51),metallic=.5)
+def steel(p) = p | mat("Steel",color=(.45,.50,.52),metallic=.75)
+def piston(p) = p | mat("Chrome",color=(.74,.78,.80),metallic=.9)
+def iron(p) = p | mat("Casting",color=(.28,.32,.35),metallic=.55)
+def seal(p) = p | mat("Nitrile",color=(.11,.13,.15),roughness=.72)
+def black(p) = p | mat("Carbon",color=(.035,.045,.06))
+def optic(p) = p | mat("Lens",color=(.04,.06,.09),metallic=.22,roughness=.16)
+def lamp(p) = p | mat("Pilot",color=(.78,.76,.56),emissive=(.98,.33,.045),emissive_strength=1.2)
+def roll(profile,n=32) = revolve(profile,segs=rings(n)) | smooth(46)
+# A single chamfer receives the rounded shoulder and turned lip of the high mesh.
+def return_arc(r,d,b) = [(r,d/2-b),(r-b,d/2)] if _low else [(r-b+b*cos(i*pi/8),d/2-b+b*sin(i*pi/8)) for i in range(5)]
+def disk(r,d,b=2,n=24) = roll([(0,-d/2),(r,-d/2)]+return_arc(r,d,b)+[(0,d/2)],n)
+# Size the coarse bore by its apothem so rays from the flat back stay over metal.
+def bore(r,n) = r if _low else r*cos(pi/segments(n))
+def band(r,t,d,b=2,n=40) = roll([(bore(r-t,n),-d/2),(r,-d/2)]+return_arc(r,d,b)+[(bore(r-t,n)+b,d/2),(bore(r-t,n),d/2-b)],n)
+def front(p,d=0) = p | rot(-90,0,0) | move(0,d,0)
+def cutout(w,h,d,r) = extrude2d(rect2d(w,h,r=r,segs=rounds()),-d/2,d/2) | smooth(46)
+def cast(w,h,d,r,b) = cutout(w,h,d,r) | bevel(outer_rim,b,segs=1 if _low else 4) | smooth(48)
+def spindle(r,h,n=16) = cyl(r,h,segs=6 if n==6 else rings(n)) | smooth(45)
+# The deep, tapered driver slots exist on the high casting only.
+def slot(r) = extrude2d([(-1,0),(1,0),(5,5),(-5,5)],-r-1,r+1,plane="yz")
+def screw(r=10) = disk(r,6,2,12) if _low else disk(r,6,2,12) | cut(slot(r)) | smooth(43)
+def circle(p,r,n,phase=0) = union([p | move(0,r,0) | rot(0,0,phase+360*i/n) for i in range(n)])
+
+# A tapered diving helmet. The horizontal paint break wraps around the back.
+# The flat front seat is hidden under the port's compression ring.
+_tilt = (-4,-10,26)
+_origin = (14,5,1106)
+def head(p) = p | rot(_tilt[0],_tilt[1],_tilt[2]) | move(_origin[0],_origin[1],_origin[2]) | group("Keeper/Head",pivot=_origin)
+# Hose control points need the same X, Y, Z rotation as the head solids.
+def pitch(p,a) = (p[0],p[1]*cos(a)-p[2]*sin(a),p[1]*sin(a)+p[2]*cos(a))
+def bank(p,a) = (p[0]*cos(a)+p[2]*sin(a),p[1],p[2]*cos(a)-p[0]*sin(a))
+def yaw(p,a) = (p[0]*cos(a)-p[1]*sin(a),p[0]*sin(a)+p[1]*cos(a),p[2])
+def world(p) = (p[0]+_origin[0],p[1]+_origin[1],p[2]+_origin[2])
+def head_point(p) = world(yaw(bank(pitch(p,rad(_tilt[0])),rad(_tilt[1])),rad(_tilt[2])))
+def bonnet(profile) = revolve(profile,segs=48) | scale(1,.936,1) | cut(cyl(207,180,axis=y,segs=40,at=(0,237,0))) | smooth(42)
+# The narrow seam on the crown is cut into the high shell, around the plug.
+_seam = [] if _low else [(76,234),(71,231),(66,232),(61,236)]
+crown = head(ivory(bonnet([(0,-36),(273,-36),(273,25),(268,65),(255,108),(235,146),(206,178),(175,201),(137,220),(90,233)]+_seam+[(45,238),(0,240)])))
+pinstripe = head(teal(bonnet([(0,-46),(273,-46),(273,-36),(0,-36)])))
+waterline = head(ivory(bonnet([(0,-59),(272,-59),(273,-46),(0,-46)])))
+chin = head(teal(bonnet([(0,-228),(91,-228),(137,-215),(174,-198),(209,-174),(237,-146),(255,-117),(266,-87),(272,-59),(0,-59)])))
+crown_plug = head(steel(disk(38,9,3) | move(0,-15,239)))
+crown_cap = head(teal(disk(29,7) | move(0,-15,245)))
+
+# Brass porthole, twelve slotted screws, a rubber gasket and concentric lens cells.
+def port(p,d) = head(front(p,d))
+boot = port(seal(disk(211,65,8,64)),131)
+# Turn a pair of shallow grooves into the brass casting.
+_flange = [(206,5.5),(202,9.5)] if _low else return_arc(206,19,4)+[(199,9.5),(196,7),(193,9.5),(183,9.5),(180,7),(177,9.5)]
+port_flange = port(gold(roll([(bore(167,64),-9.5),(206,-9.5)]+_flange+[(171,9.5),(bore(167,64),5.5)],64)),170)
+lip = port(gold(band(173,10,12,3,52)),180)
+packing = port(black(band(166,11,11,2,64)),180)
+washers = port(iron(circle(spindle(13,3,14),188,12,15)),180)
+port_screws = port(steel(circle(screw(10) | rot(0,0,54),188,12,15)),182)
+lens_cell = port(optic(roll([(0,-10),(158,-10),(158,2),(149,9),(137,14),(120,18),(0,18)],64)),178)
+retainer = port(iron(band(131,11,8,2,56)),196)
+focus_ring = port(gold(band(123,8,8,2.3,48)),198)
+iris_bed = port(black(roll([(0,-4),(118,-4),(118,3),(104,10),(85,17),(63,23),(46,26),(0,27)],48)),196)
+# Each curved leaf ends at the leading edge of its neighbour. Small gaps
+# between the leaves show the dark shutter bed underneath.
+def meridian(r,a) = (r*cos(a*pi/180),r*sin(a*pi/180),30-r*r/495)
+def row(r,a) = [meridian(r,a+i*8.5) for i in range(5)]
+_leaf = sheet([row(45,0),row(55,23),row(69,36),row(85,46),row(101,52),row(115,56)],t=5) | smooth(38)
+iris_leaves = port(iron(union([_leaf | rot(0,0,36*i) for i in range(10)])),198)
+iris_pins = port(gold(circle(spindle(4,6,8),108,10,4)),206)
+objective = port(optic(roll([(0,0),(46,0),(46,5),(42,11),(33,18),(22,22),(11,24),(0,25)],40)),220)
+objective_rim = port(steel(band(50,8,10,2.5,32)),225)
+sensor = port(black(roll([(0,0),(21,0),(21,2),(15,5),(0,6)],24)),241)
+
+# Twin screened intakes and corrugated pressure lines.
+_ear = (263,1,-18)
+def ear_pair(p) = head(p | move(_ear[0],_ear[1],_ear[2]) | mirror(x))
+def ear(p) = ear_pair(p | rot(0,90,0))
+intake_mounts = ear(seal(disk(82,32,5,36)))
+intake_rims = ear(gold(band(73,14,18,3,36) | move(0,0,23)))
+intake_mesh = ear(black(disk(60,6,2,32) | move(0,0,18)))
+fins = ear(iron(union([box(2*sqrt(60*60-22*22*i*i),9,11) | move(0,22*i,25) for i in range(3)] + [box(2*sqrt(60*60-22*22*i*i),9,11) | move(0,-22*i,25) for i in range(1,3)])))
+intake_studs = ear(steel(circle(spindle(5,5,8),66,6,0) | move(0,0,32)))
+# The hex bases sit under the screens. Angle the ferrules away from the chin.
+_outlet = (8,0,-92)
+_flare = 24
+def outlet(p) = ear_pair(p | rot(0,-_flare,0) | move(_outlet[0],_outlet[1],_outlet[2]))
+outlet_bases = outlet(iron(spindle(38,30,6) | rot(0,0,30) | move(0,0,3)))
+outlet_rings = outlet(gold(band(35,14,22,3,20) | rot(180,0,0) | move(0,0,-21)))
+def aft(p) = head(p | rot(90,0,0) | move(0,-251,7))
+rear_plug = aft(iron(disk(107,44,4,36) | move(0,0,-16)))
+rear_seal = aft(gold(band(97,9,8,2,36) | move(0,0,9)))
+rear_cap = aft(teal(disk(88,12,4,36) | move(0,0,8)))
+rear_louvers = aft(black(cutout(107,8,5,3) | array(6,(0,17,0)) | move(0,-42,14)))
+
+# Neck bellows and rotating pedestal. Chamfered returns catch light on the rim.
+def body(p) = p | group("Keeper/Engine")
+def lathe(profile) = body(roll(profile,36))
+neck = steel(lathe([(0,770),(105,770),(105,815),(80,823),(80,903),(104,910),(104,924),(0,924)]))
+bellows = body(seal(band(94,17,12,2,28) | array(4,(0,0,20)) | move(0,0,832)))
+thrust_ring = body(gold(band(115,20,17,3) | move(0,0,807)))
+hood = ivory(lathe([(0,665),(223,665),(223,707),(217,732),(204,754),(178,774),(147,784),(117,790),(117,798),(0,798)]))
+shoulder_stripe = teal(lathe([(0,641),(224,641),(223,665),(0,665)]))
+chassis = ivory(lathe([(0,455),(178,455),(192,468),(215,569),(223,626),(224,641),(0,641)]))
+waist = teal(lathe([(0,401),(172,401),(183,411),(190,430),(191,457),(0,457)]))
+waist_belt = body(seal(band(196,13,22,3) | move(0,0,456)))
+waist_lip = body(gold(band(199,11,8,2) | move(0,0,466)))
+pelvis = body(iron(cast(336,228,105,77,17) | move(0,-10,377)))
+
+# The front inspection hatch rides above the curved hull.
+def chest(p,d,z) = body(front(p,d) | move(0,0,z))
+door_gasket = chest(seal(cast(284,250,79,54,9)),180,612)
+door = chest(ivory(cast(267,235,65,48,12)),199,612)
+door_rim = chest(teal(cast(238,127,14,29,5)),234,645)
+door_slot = chest(black(cutout(219,104,10,22)),241,645)
+louvers = chest(iron(box(191,11,15) | rot(25,0,0) | array(4,(0,22,0)) | move(0,-33,8)),242,645)
+door_studs = chest(steel(screw(9) | move(106,86,0) | mirror(x) | mirror(y)),232,612)
+door_id = chest(gold(cast(140,52,10,8,3)),233,541)
+indicator_sockets = chest(iron(disk(14,7,2,14) | move(90,0,0) | mirror(x)),232,542)
+indicators = chest(lamp(disk(10,9,3,14) | move(90,0,0) | mirror(x)),236,542)
+def aft_pack(p,d) = body(front(p) | rot(0,0,180) | move(0,-d,590))
+battery = aft_pack(iron(cast(260,286,120,44,12)),203)
+battery_cover = aft_pack(teal(cast(248,273,46,37,9)),257)
+battery_rails = aft_pack(steel(cutout(16,220,23,7) | move(98,0,0) | mirror(x)),281)
+battery_fins = aft_pack(black(cutout(135,14,6,6) | array(7,(0,24,0)) | move(0,-72,0)),281)
+
+# Ribbed hoses run from the ear manifolds to brass compression fittings.
+# Keep the two end collars in both meshes. The low tube between them
+# is smooth and receives the ribs from the projected high surface.
+def line(path) = sweep(circle2d(23,segs=8 if _low else 32),path,scales=[1 if (_low and i>1 and i<37) or i%2==0 else 1.25 for i in range(39)]) | smooth(82 if _low else 32)
+# Keep two straight segments inside each fitting. The curved run leaves
+# along the helmet outlet axis and enters the shoulder vertically.
+def socket(s,d) = head_point((s*(_ear[0]+_outlet[0]+d*sin(rad(_flare))),_ear[1]+_outlet[1],_ear[2]+_outlet[2]-d*cos(rad(_flare))))
+_shoulder = (227,80)
+def inlet(s,h) = (s*_shoulder[0],s*_shoulder[1],h)
+def hose_arc(s,start,bow,end) = bezier([socket(s,30),socket(s,start),bow,inlet(s,end),inlet(s,776)],segs=34)
+def pressure_line(s,start,bow,end) = body(seal(line([socket(s,12),socket(s,21)]+hose_arc(s,start,bow,end)+[inlet(s,765),inlet(s,753)])))
+feed = pressure_line(1,97,(342,140,916),856)
+return_line = pressure_line(-1,78,(-277,-114,850),823)
+def coupler(p) = body(p | move(_shoulder[0],_shoulder[1],0) | radial(2,r=0,axis=z))
+unions = coupler(gold(band(36,15,30,4,20) | move(0,0,763)))
+feed_glands = coupler(iron(spindle(43,43,12) | move(0,0,732)))
+assert clearance(outlet_bases,intake_mounts) < .01, "Detached head fitting"
+assert clearance(outlet_bases,fins) > 0, "Head fitting blocks the intake"
+assert clearance(feed,outlet_rings) < .01, "Unseated feed outlet"
+assert clearance(return_line,outlet_rings) < .01, "Unseated return outlet"
+assert clearance(feed,unions) < .01, "Unseated feed inlet"
+assert clearance(return_line,unions) < .01, "Unseated return inlet"
+assert clearance(feed,chin) > 0, "Feed hose clips the helmet"
+assert clearance(return_line,chin) > 0, "Return hose clips the helmet"
+
+# Paired hips, rams and saltwater boots. Toe and heel share a continuous tread.
+def legs(p) = p | move(120,0,0) | mirror(x) | group("Keeper/Legs")
+def axle(p) = p | rot(0,90,0)
+upper_legs = legs(iron(spindle(61,135,20) | move(0,0,294)))
+knee_yokes = legs(steel(axle(disk(69,146,5)) | move(0,0,256)))
+knee_ends = legs(gold(axle(disk(52,13,4)) | move(76,0,256)))
+knee_caps = legs(teal(front(cast(138,117,53,39,9),49) | move(0,0,256)))
+knee_bolts = legs(steel(front(screw(10),76) | move(43,0,258) | mirror(x)))
+ankles = legs(piston(spindle(41,147,20) | move(0,0,155)))
+ankle_glands = legs(iron(disk(64,40,5) | move(0,0,137)))
+ankle_cuffs = legs(gold(band(60,21,17,3,24) | move(0,0,161)))
+def boots(p) = legs(p | rot(0,0,-9))
+boot_shells = boots(ivory(cast(183,284,99,58,20) | move(0,28,85)))
+toes = boots(teal(cast(181,126,94,41,13) | move(0,115,81)))
+soles = boots(seal(cast(199,321,39,49,7) | move(0,25,31)))
+treads = boots(seal(cutout(175,33,17,9) | array(6,(0,50,0)) | move(0,-100,8.5)))
+assert grounded(treads)
+
+# The raised and folded arms use the same machined parts in a fixed pose.
+def lift(p) = p | move(-254,0,660) | group("Keeper/Lift",pivot=(-254,0,660))
+def joints(p) = body(p | move(254,0,660) | mirror(x))
+shoulder_bearings = joints(iron(axle(disk(98,144,8,28))))
+shoulder_plates = joints(ivory(front(disk(87,75,9,28),68)))
+shoulder_collars = joints(teal(front(band(76,18,14,3,28),105)))
+shoulder_shafts = joints(steel(front(disk(55,18,4),109)))
+shoulder_hubs = joints(gold(front(disk(36,13,3,20),120)))
+shoulder_keys = joints(iron(front(spindle(19,14,6),126)))
+
+def upper(p) = p | rot(0,-99,0)
+def lower(p) = p | rot(0,151,0)
+def link(p) = union([upper(p),lower(p) | move(508,0,0)])
+long_bones = lift(iron(link(spindle(51,195) | move(0,0,98))))
+long_shells = lift(ivory(link(disk(63,86,9) | move(0,0,104))))
+long_caps = lift(teal(link(band(64,17,16,3,20) | move(0,0,145))))
+long_rings = lift(gold(link(band(58,11,10,2,20) | move(0,0,160))))
+def elbows(p) = union([p | move(-444,0,630),p | move(348,0,491)])
+elbow_cores = body(iron(elbows(front(disk(75,140,6)))))
+elbow_rims = body(gold(elbows(front(band(66,18,21,3,24),80))))
+elbow_caps = body(teal(elbows(front(disk(48,19,4),89))))
+elbow_nuts = body(steel(elbows(front(spindle(26,14,6),101))))
+elbow_slits = body(black(elbows(front(box(35,5,4) | rot(0,0,28),108))))
+
+# The chrome rod emerges above a double seal. The outer return line joins
+# the back of the cylinder and remains clear of the wrist.
+def high_ram(p) = p | rot(-13,-29,0) | move(-444,0,630)
+def low_ram(p) = p | rot(-152,-14,0) | move(348,0,491)
+def rams(p) = body(union([high_ram(p),low_ram(p)]))
+ram_housings = rams(ivory(disk(70,135,11) | move(0,0,110)))
+ram_stripes = rams(teal(band(71,7,26,2,24) | move(0,0,106)))
+ram_boots = rams(iron(band(63,22,33,4,24) | move(0,0,178)))
+ram_glands = rams(gold(band(56,21,16,3,24) | move(0,0,199)))
+ram_seals = rams(seal(band(46,14,10,2,20) | move(0,0,209)))
+ram_lines = rams(seal(tube(bezier([(32,-47,143),(68,-90,172),(57,-76,242),(19,-20,248)],segs=10),r=10,segs=8) | smooth(48)))
+lift_piston = high_ram(piston(spindle(35,185+_extension_mm,20) | move(0,0,273+_extension_mm/2))) | group("Keeper/Lift")
+rest_piston = low_ram(piston(spindle(35,94,20) | move(0,0,222))) | group("Keeper/Rest")
+lift_cuff = high_ram(steel(disk(53,47,6) | move(0,0,_cuff_mm))) | group("Keeper/Lift")
+rest_cuff = low_ram(steel(disk(53,38,5) | move(0,0,238))) | group("Keeper/Rest")
+
+# Three curved gripping fingers have stepped inner faces and replaceable pads.
+# Translate the gripper along the rotated ram's local Z axis.
+_reach = _extension_mm*cos(13*pi/180)
+def working(p) = p | scale(1.23,1.23,1.23) | rot(-22,6,39) | move(-609-_reach*sin(29*pi/180),79+_extension_mm*sin(13*pi/180),928+_reach*cos(29*pi/180))
+def hanging(p) = p | rot(-5,-62,-20) | move(404,110,280)
+def claws(p) = body(union([working(p),hanging(p)]))
+def forg(profile,t,b) = extrude2d(profile,-t/2,t/2) | bevel(outer_rim,b,segs=1 if _low else 4) | smooth(40) | rot(90,0,0)
+_palm = fillet2d([(-103,31,22),(-6,42,31),(39,24,16),(55,-39,17),(4,-74,15),(-86,-25,17)],segs=3)
+_tip = [(-75,31),(-140,24),(-184,-6),(-208,-51),(-209,-103),(-200,-115),(-178,-99),(-165,-61),(-141,-45),(-115,-43),(-90,-34),(-60,2)]
+_thumb = [(-20,0),(16,-11),(32,-54),(19,-104),(-17,-137),(-61,-150),(-78,-144),(-67,-122),(-34,-103),(-26,-82),(-31,-46)]
+wrists = claws(iron(forg(_palm,108,4)))
+wrist_seats = claws(gold(front(disk(41,119,4,20))))
+wrist_caps = claws(steel(front(disk(30,130,4,20))))
+wrist_keys = claws(iron(front(spindle(17,139,6))))
+fingers = claws(steel(forg(_tip,40,4) | move(0,37,0) | mirror(y)))
+thumbs = claws(steel(forg(_thumb,56,6) | move(0,77,0)))
+finger_pads = claws(seal(forg([(-180,-84),(-163,-55),(-137,-37),(-119,-38),(-119,-51),(-153,-68),(-169,-91)],32,3) | move(0,37,0) | mirror(y)))
+thumb_pads = claws(seal(forg([(-63,-127),(-29,-104),(-18,-87),(-25,-59),(-37,-64),(-39,-96),(-70,-117)],43,3) | move(0,77,0)))
+finger_hinges = claws(iron(front(disk(28,125,3,18)) | move(-85,0,0)))
+finger_pins = claws(gold(front(spindle(18,136,14)) | move(-85,0,0)))
+finger_bolts = claws(steel(front(screw(13),69) | move(-85,0,0)))
+thumb_hinges = claws(iron(front(disk(28,72,3,18),78) | move(3,0,-42)))
+thumb_pins = claws(gold(front(disk(18,15,2,16),115) | move(3,0,-42)))
+thumb_bolts = claws(steel(front(screw(12) | rot(0,0,-36),122) | move(3,0,-42)))

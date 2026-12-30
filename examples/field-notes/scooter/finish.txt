@@ -1,0 +1,35 @@
+settings resolution=4096 seed=1958 uv_mode=smart uv_padding=3 ao_radius_m=.073 ao_samples=6
+paint body material=Lagoon color=#329E95 substrate=#85503A roughness=.244 metallic=.11 grain=.17 wear=.31 grime=.3 scratches=.24 width_m=.007 scale_m=.032 bump_m=.00021
+paint panel material=Almond color=#FFEDC8 substrate=#BC8E60 roughness=.32 wear=.27 grain=.26 grime=.32 width_m=.007 scale_m=.032 bump_m=.00016
+paint metal material=Nickel color=#D8E1E4 substrate=#8D9D9D metallic=.966 roughness=.155 grain=.15 scratches=.24 wear=.28 grime=.39 width_m=.006 scale_m=.022 bump_m=.00009
+paint tooling material=Alloy color=#848A8B metallic=.84 roughness=.325 grain=.42 scratches=.32 wear=.55 grime=.36 width_m=.008 scale_m=.028 bump_m=.0003
+paint black material=Black color=#18242B metallic=.37 roughness=.41 grain=.21 grime=.41 wear=.29 width_m=.005 scale_m=.024
+paint tires material=Rubber color=#1D1B1E substrate=#413932 substrate_metallic=0 roughness=.58 grime=.33 wear=.29 grain=.66 width_m=.006 scale_m=.021 bump_m=.0004
+paint trim material=Brass color=#E9AA4E substrate=#FFE39A roughness=.26 metallic=.84 scratches=.34 grain=.33 grime=.44 wear=.51 width_m=.007 scale_m=.023 bump_m=.00016
+paint leather material=Saddle color=#663020 substrate=#AC6033 substrate_metallic=0 roughness=.405 grain=.72 wear=.66 grime=.23 scratches=.32 width_m=.009 scale_m=.021 bump_m=.00049
+paint case material=Case color=#C37931 substrate=#E9AF6B substrate_metallic=0 roughness=.53 grain=.68 wear=.61 grime=.36 scratches=.36 width_m=.015 scale_m=.021 bump_m=.00055
+paint binding material=Belt color=#47251B substrate=#AD6940 substrate_metallic=0 roughness=.41 wear=.61 grain=.68 grime=.45 width_m=.006 scale_m=.021 bump_m=.00039
+paint lens material=Optic color=#FFF4D5 roughness=.133 metallic=.53
+paint glass material=Red color=#BC1610 roughness=.17 metallic=.24
+paint refraction part=flutes color=#D6E0DA roughness=.14 metallic=.44
+paint emblem part=medal color=#103A51 roughness=.22
+mask fleck op=noise seed=707 threshold=.633 falloff=.125 scale_m=.022
+mask lip op=curvature mask_range=[.095,.42]
+mask chip op=multiply a=lip b=fleck
+paint nicks material=Lagoon use_mask=chip color=#93745C roughness=.58 metallic=.53 opacity=.9
+mask shielded op=ao mask_range=[.95,.39]
+mask dust op=noise seed=81 scale_m=.037 mask_range=[.21,.64]
+mask soiled op=multiply a=shielded b=dust
+paint film all=true use_mask=soiled color=#462C21 roughness=.63 opacity=.39
+mask road op=height mask_axis=y mask_range=[.35,.059]
+mask soil op=multiply a=road b=dust
+paint silt all=true use_mask=soil color=#64442B roughness=.72 opacity=.39
+decal genova part=licence kind=text axis=z text="GE" size_m=[.057,.034] center=[.5,.26] color=#FFF8DB
+decal serial part=licence kind=text axis=z text="1958" size_m=[.138,.05] center=[.5,.69] color=#FFF8DB
+decal side_id part=side_flash kind=text axis=x text="125" size_m=[.076,.03] center=[.5,.51] thickness=.2 angle=4 color=#164548 mirror=x
+decal stamp part=valise kind=stripe axis=x center=[.48,.62] size_m=[.13,.064] color=#FBE9BA angle=-12 mirror=x
+decal stamp_b part=valise kind=stripe axis=x center=[.48,.62] size_m=[.12,.054] color=#AA281F angle=-12 mirror=x
+decal ticket part=valise kind=text axis=x text="ROMA" center=[.48,.62] size_m=[.103,.036] thickness=.18 color=#FFF4D9 angle=-12 mirror=x
+decal top_tag part=valise kind=stripe axis=y center=[.51,.53] size_m=[.147,.087] color=#FFF1CB angle=157
+decal top_ink part=valise kind=stripe axis=y center=[.51,.53] size_m=[.136,.076] color=#193455 angle=157
+decal top_port part=valise kind=text axis=y text="GENOVA" center=[.51,.53] size_m=[.118,.031] color=#FFF1CB angle=157

@@ -1,0 +1,26 @@
+settings resolution=2048 seed=66 uv_mode=smart uv_padding=2 ao_radius_m=.006 ao_samples=6
+paint pebbled material=Hide color=#251F21 roughness=.52 grain=.73 scale_m=.0049 bump_m=.00019 substrate=#76533C substrate_metallic=0 wear=.57 width_m=.0012 grime=.22 scratches=.12
+paint chestnut material=Morocco color=#6F251F roughness=.45 grain=.58 scale_m=.0048 bump_m=.00016 substrate=#B46C32 substrate_metallic=0 wear=.56 width_m=.0013 grime=.24 scratches=.18
+paint body material=Lacquer color=#141B22 metallic=.22 roughness=.28 grain=.15 scratches=.15 scale_m=.0047 width_m=.00078 wear=.18 substrate=#8D643E substrate_metallic=.88 grime=.38
+paint graphite material=Black color=#10141B roughness=.39 metallic=.24 scratches=.16 wear=.21 substrate=#62564E width_m=.0008 scale_m=.005
+paint silver material=Nickel color=#E2DDD4 metallic=.94 roughness=.21 grain=.18 scratches=.34 wear=.31 substrate=#ECC996 width_m=.0007 scale_m=.005 grime=.24
+paint warm material=Brass color=#ECAC52 metallic=.89 roughness=.29 grain=.33 scratches=.41 wear=.32 substrate=#FADAA1 width_m=.00065 scale_m=.005 grime=.27
+paint satin material=Satin color=#D0D0CF metallic=.83 roughness=.34 grain=.29 scratches=.34 wear=.47 substrate=#DDCEAF width_m=.0009 scale_m=.0048 grime=.35
+paint fluorite material=Optic color=#153C52 metallic=.63 roughness=.085
+paint lining material=Ivory color=#FCE9C7 metallic=.14 roughness=.35
+paint red material=Vermilion color=#F23B13 roughness=.21
+paint pupils part=pupil color=#050D1D metallic=.43 roughness=.048
+paint frosted part=screen color=#B7CBC8 roughness=.39 metallic=.41 grain=.35 scale_m=.006 bump_m=.00005
+paint stamp part=logotype color=#FFF2CE metallic=.57 roughness=.25
+paint film part=index_face color=#FFEAC1 roughness=.31
+paint seat part=door_insert color=#491C16
+decal number part=serial axis=-x kind=text text="V 53128" size_m=[.023,.0042] color=#211916 height_m=-.00016
+decal counter part=index_face axis=-x kind=text text="08" size_m=[.008,.0053] color=#140D0B
+decal speed part=film_speed axis=x kind=text text="100" size_m=[.014,.006] center=[.5,.56] color=#FFE6B4
+decal asa part=film_speed axis=x kind=text text="ASA" size_m=[.009,.003] center=[.5,.29] color=#EDC072
+decal contact part=memo axis=z kind=text text="120" size_m=[.017,.007] center=[.5,.4] color=#FBE2B7
+decal six part=memo axis=z kind=text text="6 X 6" size_m=[.015,.004] center=[.5,.68] color=#EDBA6F
+decal top part=cell axis=-z kind=text text="LUMAR" size_m=[.016,.0034] center=[.5,.04] color=#FAEBC8
+decal angle part=cell axis=-z kind=text text="75 MM" size_m=[.014,.0031] center=[.5,.414] color=#FAEBC8
+decal bottom part=cell axis=-z kind=text text="LUMAR" size_m=[.016,.0034] center=[.5,.587] color=#FAEBC8
+decal stop part=cell axis=-z kind=text text="F 2.8" size_m=[.014,.0032] center=[.5,.959] color=#FAEBC8

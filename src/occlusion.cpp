@@ -163,10 +163,9 @@ class BVH : public DistanceField {
     }
 };
 
-// A conservative texel can land exactly on an edge. Once rounded to a float world
-// position it may be outside both adjacent faces. Retry misses in the donor's
-// coordinate frame, reconstructing the point from the original barycentric weights.
-double preciseHit(const Triangle &low, Vec3 w, const Triangle &high, Vec3 direction, Vec3 &weights) {
+// Solve in the donor's coordinate frame to keep the 16-bit height accurate even
+// far from the origin. On an edge retry, also check containment and return weights.
+double preciseHit(const Triangle &low, Vec3 w, const Triangle &high, Vec3 direction, Vec3 *weights) {
     using Point = std::array<double, 3>;
     auto local = [&](Vec3 v) -> Point {
         auto a = high.p[0];
@@ -186,11 +185,13 @@ double preciseHit(const Triangle &low, Vec3 w, const Triangle &high, Vec3 direct
     double sum = double(w.x) + w.y + w.z;
     for (int i = 0; i < 3; ++i)
         p[i] = (p[i] * w.x + q[i] * w.y + r[i] * w.z) / sum;
-    double u = det(p, d, b) / denom, v = det(d, p, a) / denom;
-    constexpr double epsilon = 1e-10; // Barycentric roundoff, independent of model scale.
-    if (u < -epsilon || v < -epsilon || u + v > 1 + epsilon)
-        return std::numeric_limits<double>::infinity();
-    weights = {float(1 - u - v), float(u), float(v)};
+    if (weights) {
+        double u = det(p, d, b) / denom, v = det(d, p, a) / denom;
+        constexpr double epsilon = 1e-10; // Barycentric roundoff, independent of model scale.
+        if (u < -epsilon || v < -epsilon || u + v > 1 + epsilon)
+            return std::numeric_limits<double>::infinity();
+        *weights = {float(1 - u - v), float(u), float(v)};
+    }
     return det(b, p, a) / denom;
 }
 
@@ -219,14 +220,16 @@ class Projector final : public NormalProjector {
         Vec3 origin = position + normal * distance;
         Vec3 direction = normal * -1;
         NormalHit result;
+        const Triangle *donor = nullptr;
         auto matches = [&](const Triangle &t) {
             return lowKeys.empty() || lowKeys[face.part] == highKeys[t.part];
         };
-        auto accept = [&](const Triangle &t, Vec3 w) {
+        auto accept = [&](const Triangle &t, Vec3 w, float displacement) {
             auto n = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
             if (dot(n, normal) <= 0)
                 return false;
-            result = {n, t.part};
+            donor = &t;
+            result = {n, t.part, displacement};
             return true;
         };
         tree.trace(origin, direction, distance * 2, [&](const Facet &f, float limit) {
@@ -235,9 +238,14 @@ class Projector final : public NormalProjector {
                 return limit;
             Vec3 w;
             float hit = f.hit(origin, direction, limit, &w);
-            return hit < limit && accept(t, w) ? hit : limit;
+            return hit < limit && accept(t, w, distance - hit) ? hit : limit;
         });
-        if (result.part < 0) {
+        if (donor) {
+            // Refine only the winning hit, without altering donor selection or normals.
+            double hit = preciseHit(face, weights, *donor, direction, nullptr);
+            if (std::abs(hit) < distance)
+                result.displacement = float(-hit);
+        } else {
             // Pad only the broad-phase boxes. The signed distance from the
             // low surface must still be strictly inside the original cage.
             float pad = 8 * std::numeric_limits<float>::epsilon() * (length(position) + distance);
@@ -248,8 +256,9 @@ class Projector final : public NormalProjector {
                            if (!matches(t))
                                return limit;
                            Vec3 w;
-                           double hit = preciseHit(face, weights, t, direction, w);
-                           if (hit > -distance && hit < best && accept(t, w))
+                           double hit = preciseHit(face, weights, t, direction, &w);
+                           // preciseHit already measures from the low surface, along -normal.
+                           if (hit > -distance && hit < best && accept(t, w, float(-hit)))
                                best = hit;
                            return limit;
                        },

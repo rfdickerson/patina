@@ -3,26 +3,38 @@
 #include "decals.hpp"
 #include "delivery.hpp"
 #include "pipe.hpp"
+#include "pipeline.hpp"
 
 #include <fstream>
 #include <set>
 
 namespace patina {
 namespace fs = std::filesystem;
-namespace {
 using std::invalid_argument;
 
-Json loadRecipe(const Path &p) {
+Json readDocument(const Path &p, const std::string &kind) {
     if (!fs::is_regular_file(p) || fs::file_size(p) > 1024 * 1024 ||
         asciiLower(p.extension().u8string()) != u8".json")
-        throw invalid_argument("Expected a .json recipe up to 1 MiB");
+        throw invalid_argument("Expected a .json " + kind + " up to 1 MiB");
     std::ifstream file(p);
-    return Json::parse(file, [](int depth, Json::parse_event_t, Json &) {
+    std::vector<std::set<std::string>> fields;
+    return Json::parse(file, [&](int depth, Json::parse_event_t event, Json &value) {
         if (depth > 40)
-            throw invalid_argument("Recipe nesting too deep");
+            throw invalid_argument(kind + " nesting too deep");
+        // Reject ambiguous overrides before the JSON parser silently keeps the last value.
+        if (kind == "pipeline") {
+            if (event == Json::parse_event_t::object_start)
+                fields.emplace_back();
+            else if (event == Json::parse_event_t::object_end)
+                fields.pop_back();
+            else if (event == Json::parse_event_t::key &&
+                     !fields.back().insert(value.get_ref<const std::string &>()).second)
+                throw invalid_argument("Duplicate pipeline field " + value.dump());
+        }
         return true;
     });
 }
+namespace {
 Json summary(const Source &source) {
     auto &model = source.model;
     Json report = {{"parts", model.parts.size()}, {"triangles", model.triangles.size()}};
@@ -177,9 +189,13 @@ void checkProjectionLimit(const Json &rays, double limit) {
         }
     }
     if (worst != parts.end())
-        throw invalid_argument("Projection miss fraction " + Json(largest).dump() + " for '" +
-                               worst.key() + "' exceeds max_projection_miss " + Json(limit).dump() +
-                               ". Inspect channel=issues and check alignment or cage_m.");
+        throw BuildFailure("Projection miss fraction " + Json(largest).dump() + " for '" + worst.key() +
+                               "' exceeds max_projection_miss " + Json(limit).dump() +
+                               ". Inspect channel=issues and check alignment or cage_m.",
+                           {{"check", "max_projection_miss"},
+                            {"actual", largest},
+                            {"expected", limit},
+                            {"part", worst.key()}});
 }
 
 void prepare(Source &source, const Recipe &recipe, bool writeScene = false) {
@@ -205,13 +221,15 @@ Json Session::snapshot() const {
     return report;
 }
 
-Path Session::resolve(const std::string &name) const {
+Path Session::resolve(const std::string &name, const Path &base) const {
     Path p(std::u8string(name.begin(), name.end()));
+    if (!base.empty() && p.has_root_path())
+        throw invalid_argument("Use relative paths for pipeline inputs and recipe artwork");
     if (root.empty())
-        return fs::absolute(p);
+        return fs::absolute(base / p);
     if (p.has_root_path() || name.find(':') != name.npos)
         throw invalid_argument("Use paths relative to the MCP root");
-    auto target = fs::weakly_canonical(root / p);
+    auto target = fs::weakly_canonical((base.empty() ? root : base) / p);
     auto relative = target.lexically_relative(root);
     if (relative.empty() || *relative.begin() == ".." || relative == ".")
         throw invalid_argument("Path outside MCP root");
@@ -275,7 +293,7 @@ Result Session::transaction(const Json &args) {
     return {std::move(report), {}};
 }
 
-void Session::edit(State &state, const Json &args) const {
+void Session::edit(State &state, const Json &args, const Path &base) const {
     const bool file = args.contains("recipe_file"), append = args.value("append", false);
     if (file && args.contains("recipe"))
         throw invalid_argument("Choose recipe or recipe_file");
@@ -286,12 +304,27 @@ void Session::edit(State &state, const Json &args) const {
     if (file || args.contains("recipe")) {
         Json incoming;
         if (file) {
-            auto path = resolve(args.at("recipe_file"));
-            incoming = loadRecipe(path);
-            folder = root.empty() ? path.parent_path() : path.parent_path().lexically_relative(root);
+            auto path = resolve(args.at("recipe_file"), base);
+            incoming = readDocument(path, "recipe");
+            folder = path.parent_path();
         } else
             incoming = args.at("recipe");
         checkSchema(recipeSchema(), incoming, "recipe");
+        // Pipeline edits resolve artwork beside the pipeline. Give images in a nested
+        // recipe their own path before applying edits so two "mark.png" files stay distinct.
+        if (!base.empty() && file && folder != base && incoming.contains("decals")) {
+            for (auto &decal : incoming.at("decals")) {
+                if (!decal.contains("image"))
+                    continue;
+                const auto &key = decal.at("image").get_ref<const std::string &>();
+                Path image(std::u8string(key.begin(), key.end()));
+                if (image.has_root_path())
+                    throw invalid_argument("A recipe image must use a relative path");
+                auto path = (folder.lexically_relative(base) / image).generic_u8string();
+                decal["image"] = std::string(path.begin(), path.end());
+            }
+            folder = base;
+        }
         incomingImages = images(incoming);
         if (append) {
             for (auto key : {"layers", "decals", "masks"})
@@ -319,14 +352,7 @@ void Session::edit(State &state, const Json &args) const {
         // Decode only new assets. Snapshots keep their PNGs even after files on disk change.
         bool supplied = incomingImages.contains(key);
         if (supplied || !state.art.contains(key)) {
-            Path image(std::u8string(key.begin(), key.end()));
-            if (file && supplied) {
-                if (image.has_root_path())
-                    throw invalid_argument("A recipe image must use a relative path");
-                image = folder / image;
-            }
-            auto path = image.generic_u8string();
-            auto art = readArtwork(resolve(std::string(path.begin(), path.end())));
+            auto art = readArtwork(resolve(key, file && supplied ? folder : base));
             if (state.art.contains(key)) {
                 if (state.art.at(key)->original != art->original)
                     throw invalid_argument(
@@ -344,6 +370,10 @@ void Session::edit(State &state, const Json &args) const {
 }
 
 Result Session::call(const std::string &name, const Json &args) {
+    return name == "build" ? build(args) : execute(name, args, nullptr);
+}
+
+Result Session::execute(const std::string &name, const Json &args, const BuildTarget *target) {
     if (name == "tx")
         return transaction(args);
     if (args.contains("topic")) {
@@ -365,19 +395,20 @@ Result Session::call(const std::string &name, const Json &args) {
         !args.value("append", false))
         throw invalid_argument(
             "rebind retains the current recipe. Use code to patch it or append=true to extend it.");
+    const Path base = target ? target->base : Path{};
     State state = active;
     if (rebind || args.contains("source")) {
         if (!rebind)
             state = {};
         state.filename = args.value("source", active.filename);
-        state.source = std::make_shared<Source>(loadSource(resolve(state.filename)));
+        state.source = std::make_shared<Source>(loadSource(resolve(state.filename, base)));
     }
     if (!state.source)
         throw invalid_argument("Pass source to open a .sculta or .glb, or inspect topic='quickstart'");
     auto &projection = state.projection;
     if (args.contains("high_source")) {
         projection.filename = args.at("high_source");
-        auto high = loadSource(resolve(projection.filename));
+        auto high = loadSource(resolve(projection.filename, base));
         // Only world geometry is needed after import.
         high.model.doc = nullptr;
         high.model.bin = Bytes{};
@@ -437,13 +468,14 @@ Result Session::call(const std::string &name, const Json &args) {
             return result;
         }
     } else
-        edit(state, args);
+        edit(state, args, base);
 
     auto recipe = compile(model, state.recipe, state.art);
     recipe.projection = projection;
     recipe.normals |= bool(projection.high);
     report["layers"] = recipe.matches;
     report["normalMap"] = recipe.normals;
+    report["displacementMap"] = bool(projection.high);
     if (recipe.decals)
         report["decals"] = recipe.decals->matches;
     report["resolution"] = recipe.resolution;
@@ -457,8 +489,9 @@ Result Session::call(const std::string &name, const Json &args) {
     }
     if (name == "bake") {
         report["out"] = args.at("out");
-        plan.package = resolve(args.at("out"));
-        if (fs::exists(plan.package) && !(fs::is_directory(plan.package) && fs::is_empty(plan.package)))
+        plan.package = target ? target->package : resolve(args.at("out")).lexically_normal();
+        if (!target && fs::exists(plan.package) &&
+            !(fs::is_directory(plan.package) && fs::is_empty(plan.package)))
             throw invalid_argument("Output exists. Choose an empty bake directory");
         plan.render = true;
     } else {
@@ -477,6 +510,11 @@ Result Session::call(const std::string &name, const Json &args) {
                 plan.add(resolve(value), name == "preview");
         }
     }
+    if (!projection.high && (args.value("channel", "") == "displacement" ||
+                             std::ranges::any_of(plan.files, [](const auto &file) {
+                                 return file.second == Product::Displacement;
+                             })))
+        throw invalid_argument("Displacement requires an aligned high_source");
     if (!args.contains("skybox") &&
         (args.contains("sky_rotation") || args.contains("sky_exposure") || args.contains("backdrop")))
         throw invalid_argument("sky_rotation, sky_exposure and backdrop require a skybox");
@@ -532,7 +570,8 @@ Result Session::call(const std::string &name, const Json &args) {
         if ((recipe.resolution >> args.value("mip", 0)) == 0)
             throw invalid_argument("DDS mip out of range for this resolution");
         auto channel = args.value("channel", "shaded");
-        if (previewMap < MeshCount || channel == "issues" || channel == "uv" || channel == "coverage")
+        if (previewMap < MeshCount || channel == "issues" || channel == "uv" || channel == "wireframe" ||
+            channel == "displacement" || channel == "coverage")
             throw invalid_argument("DDS mip previews require a material channel");
     }
     if (args.contains("compare") && !compareDds) {
@@ -606,11 +645,17 @@ Result Session::call(const std::string &name, const Json &args) {
     report["checked"] = full ? "texels" : "layout";
     report["lint"] = warnings(source, atlas);
     report["atlas"] = std::move(atlas);
-    if (plan.render || !plan.files.empty())
-        plan.publish(source, state.recipe, state.art, lastBake.maps, args, sel, result,
-                     args.contains("compare") && !compareDds ? &before : nullptr);
+    if (target)
+        target->verify(report);
+    if (plan.render || !plan.files.empty()) {
+        Outputs outputs;
+        plan.stage(target ? target->outputs : outputs, source, state.recipe, state.art, lastBake.maps,
+                   args, sel, result, args.contains("compare") && !compareDds ? &before : nullptr);
+        if (!target)
+            outputs.commit();
+    }
     // No mutation of the user-visible stack until every command, render and file has succeeded.
-    if (!dry)
+    if (!dry && !target)
         set(std::move(state));
     return result;
 }

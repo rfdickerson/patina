@@ -1,0 +1,105 @@
+{
+  "ao_radius_m": 0.25,
+  "ao_samples": 6,
+  "decals": [
+    {
+      "axis": "x",
+      "center": [
+        0.495,
+        0.634
+      ],
+      "color": "#FFF4D7",
+      "depth_m": 0.49,
+      "kind": "text",
+      "mirror": "x",
+      "select": {
+        "part": "fore_plates"
+      },
+      "size_m": [
+        1.68,
+        0.31
+      ],
+      "text": "RESCUE"
+    },
+    {
+      "axis": "z",
+      "center": [
+        0.5,
+        0.15
+      ],
+      "color": "#FFE7B5",
+      "kind": "stripe",
+      "mirror": "x",
+      "origin_m": [
+        2.65,
+        0.02,
+        0
+      ],
+      "projection": "cylinder",
+      "radius_m": 0.98,
+      "select": {
+        "part": "inlet_cowl"
+      },
+      "size": [
+        1,
+        0.14
+      ]
+    },
+    {
+      "auto_place": true,
+      "axis": "x",
+      "color": "#FFF0D0",
+      "depth_m": 0.54,
+      "kind": "text",
+      "mirror": "x",
+      "select": {
+        "part": "turtleback"
+      },
+      "text": "07",
+      "thickness": 0.16
+    }
+  ],
+  "layers": [
+    {
+      "bump_m": 0.001,
+      "name": "shell",
+      "preset": "salt_stained_paint",
+      "scale_m": 0.32,
+      "seed": 126,
+      "select": {
+        "material": "06 Ceramic"
+      },
+      "wear": 0.97,
+      "width_m": 0.07
+    },
+    {
+      "color": "#164959",
+      "name": "trim",
+      "roughness": 0.34,
+      "select": {
+        "material": "11 Signal"
+      }
+    },
+    {
+      "name": "rim",
+      "oxide": 0.52,
+      "preset": "oxidized_aluminum",
+      "scale_m": 0.16,
+      "select": {
+        "part": "intake_rim"
+      },
+      "width_m": 0.021
+    },
+    {
+      "heat": 0.65,
+      "name": "drive",
+      "preset": "greased_steel",
+      "scale_m": 0.26,
+      "select": {
+        "emissive": false,
+        "group": "Exhaust"
+      }
+    }
+  ],
+  "resolution": 2048
+}

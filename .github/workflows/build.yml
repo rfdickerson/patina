@@ -12,14 +12,20 @@ jobs:
       - run: cmake --build build/patina --parallel 3
       - run: ctest --test-dir build/patina --output-on-failure
       - run: python3 register_mcp.py --check
-      - run: node --check docs/patina.js
+      - run: find docs -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - run: python3 tests/check_site.py
       - run: cmake --build build/patina --target package
-      - run: python3 tests/check_package.py build/patina/*.zip
+      - run: python3 tests/check_package.py build/patina/Patina-*-Linux.zip
+      - run: python3 scripts/package_runtime.py build/patina/Patina-*-Linux.zip
       - uses: actions/upload-artifact@v4
         with:
           name: patina-linux
-          path: build/patina/Patina-*.zip*
+          path: build/patina/Patina-*-Linux.zip*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patina-linux-runtime
+          path: build/patina/Patina-*-Linux-runtime.zip*
           if-no-files-found: error
   windows:
     runs-on: windows-2022
@@ -31,9 +37,15 @@ jobs:
           call build.cmd
       - run: python register_mcp.py --check
       - run: cpack --config build/patina/CPackConfig.cmake -B build/patina
-      - run: python tests/check_package.py (Get-Item build/patina/Patina-*.zip).FullName
+      - run: python tests/check_package.py (Get-Item build/patina/Patina-*-win64.zip).FullName
+      - run: python scripts/package_runtime.py (Get-Item build/patina/Patina-*-win64.zip).FullName
       - uses: actions/upload-artifact@v4
         with:
           name: patina-win64
-          path: build/patina/Patina-*.zip*
+          path: build/patina/Patina-*-win64.zip*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patina-win64-runtime
+          path: build/patina/Patina-*-win64-runtime.zip*
           if-no-files-found: error

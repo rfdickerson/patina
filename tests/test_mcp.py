@@ -19,6 +19,60 @@ PANEL = "examples/service-panel.glb"
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
+class Handshake(unittest.TestCase):
+    def exchange(self, messages):
+        stream = "".join(json.dumps(dict(jsonrpc="2.0", **msg)) + "\n" for msg in messages)
+        child = subprocess.run([EXE, "mcp", "--root", EXAMPLES.parent], input=stream, check=True,
+                               capture_output=True, timeout=15, encoding="utf8")
+        replies = [json.loads(line) for line in child.stdout.splitlines()]
+        self.assertEqual([r["id"] for r in replies], [m["id"] for m in messages if "id" in m])
+        return replies
+
+    def test_client_discovery_probes(self):
+        # Both clients probe for stateless MCP before opening a session on the same process.
+        for name, version, probe_id in (("codex-mcp-client", "2025-06-18", 0),
+                                        ("claude-code", "2025-11-25", "server-discover-probe-1")):
+            with self.subTest(client=name):
+                info = {"name": name, "version": "test"}
+                meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                        "io.modelcontextprotocol/clientInfo": info,
+                        "io.modelcontextprotocol/clientCapabilities": {}}
+                probe, hello, tools, part, finish = self.exchange([
+                    dict(id=probe_id, method="server/discover", params={"_meta": meta}),
+                    dict(id=1, method="initialize", params={"protocolVersion": version,
+                         "clientInfo": info, "capabilities": {}}),
+                    dict(method="notifications/initialized"),
+                    dict(id=2, method="tools/list"),
+                    dict(id=3, method="tools/call", params={"name": "inspect",
+                         "arguments": {"source": PANEL, "part": "skin"}, "_meta": {"progressToken": 0}}),
+                    dict(id=4, method="tools/call", params={"name": "eval", "arguments": {
+                         "code": "settings resolution=256; paint coat part=skin color=#123456",
+                         "preview": True, "size": 128}}),
+                ])
+                self.assertEqual(probe["error"]["code"], -32601)
+                self.assertEqual(hello["result"]["protocolVersion"], version)
+                self.assertIn("eval", {tool["name"] for tool in tools["result"]["tools"]})
+                self.assertEqual(part["result"]["structuredContent"]["features"]["total"], 1)
+                self.assertEqual(finish["result"]["structuredContent"]["source"], PANEL)
+                self.assertEqual(finish["result"]["content"][1]["mimeType"], "image/png")
+
+    def test_version_fallback_and_invalid_calls(self):
+        missing, hello, malformed, invalid, after = self.exchange([
+            dict(id=0, method="initialize", params={}),
+            dict(id=1, method="initialize", params={"protocolVersion": "2099-01-01"}),
+            dict(method="notifications/initialized"),
+            dict(id=2, method="tools/call", params={"name": "inspect", "arguments": []}),
+            dict(id=3, method="tools/call", params={"name": "inspect", "arguments": {"limit": 0}}),
+            dict(id=4, method="ping"),
+        ])
+        self.assertEqual(missing["error"]["code"], -32602)
+        self.assertEqual(hello["result"]["protocolVersion"], "2025-11-25")
+        self.assertEqual(malformed["error"]["code"], -32602)
+        self.assertTrue(invalid["result"]["isError"])
+        self.assertIn("limit", invalid["result"]["structuredContent"]["error"])
+        self.assertEqual(after["result"], {})
+
+
 class MCP(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="mcp panel ", dir=EXE.parent)
@@ -127,6 +181,36 @@ paint metal all=true use_mask=exposed metallic=1 roughness=.31
         self.call("eval", source=PANEL, recipe_file="portable.json")
         self.assertEqual(export("replay"), original)
 
+    def test_scoped_proximity_selectors(self):
+        code = """
+mask rim op=proximity part=skin near_part=bolts mask_range=[.3,.02]
+mask oil op=proximity path=Bay/Case/skin near_path=Bay/Hardware/* near_group=Hardware near_material=06* near_surface=plane near_emissive=false mask_range=[.3,.02]
+mask outside op=proximity part=skin near_part=bolts mask_range=[.3,.02] invert=true
+paint finish all=true preset=greased_steel use_mask=oil
+"""
+        report = self.call("eval", source=PANEL, resolution=256, code=code, strict=True)
+        atlas = report["atlas"]
+        for name in ("rim", "oil", "outside"):
+            with self.subTest(name=name):
+                count = atlas["namedMaskTexels"][name]
+                self.assertGreater(count, 0)
+                self.assertEqual(atlas["proximity"][name]["texels"], count)
+                self.assertEqual(atlas["proximity"][name]["byPart"], {"Bay/Case/skin": count})
+                self.assertEqual(atlas["proximity"][name]["unreportedTexels"], 0)
+        self.assertEqual(atlas["maskTexels"]["0"], atlas["namedMaskTexels"]["oil"])
+        for name in ("rim", "oil"):
+            self.call("export", mask_view=name, path=name+".mask.png")
+        self.assertEqual((self.root/"rim.mask.png").read_bytes(), (self.root/"oil.mask.png").read_bytes())
+
+        # Every anchor constraint must apply even when another mask already uses the same part.
+        for condition in ("near_path=Bay/Case/*", "near_group=Case", "near_material=07*",
+                          "near_surface=cyl", "near_emissive=true", "path=missing"):
+            with self.subTest(condition=condition):
+                self.call("eval", code=f"set rim {condition}", fail=True)
+        self.call("eval", code="set finish near_part=bolts", fail=True)
+        self.call("eval", code="set finish width_m=.01", fail=True)
+        self.assertEqual(self.call("eval", strict=True)["atlas"]["proximity"], atlas["proximity"])
+
     def test_mesh_maps(self):
         names = ["curvature", "cavity", "world_normal", "position", "ao", "material_id"]
         self.call("eval", source=PANEL, resolution=256, strict=True)
@@ -162,14 +246,21 @@ paint e all=true mask=cavity grime=.5
         self.call("eval", cage_m=.03, fail=True)
         first = self.call("eval", high_source=PANEL, match_parts=True, strict=True)
         self.assertFalse(first["cacheHit"])
+        self.assertTrue(first["displacementMap"])
         self.assertGreater(first["atlas"]["projection"]["hitTexels"], 0)
         self.call("eval", cage_m=.04, dry_run=True, strict=True)
         self.assertAlmostEqual(self.call("inspect")["cage_m"], .02)
         self.call("tx", action="undo")
         self.assertFalse(self.call("eval", strict=True)["normalMap"])
+        self.call("export", path="missing.displacement.png", fail=True)
         self.call("tx", action="redo")
         self.assertTrue(self.call("eval", strict=True)["normalMap"])
         self.assertTrue(self.call("export", path="transfer.normal.png")["cacheHit"])
+        self.assertTrue(self.call("export", path="transfer.displacement.png")["cacheHit"])
+        self.call("preview", channel="displacement", size=64, compare="source")
+        self.call("preview", channel="wireframe", size=64)
+        for channel in ("wireframe", "displacement"):
+            self.call("preview", channel=channel, mip=1, fail=True)
 
     def test_godot_delivery(self):
         self.call("eval", source=PANEL, resolution=256, code="paint plate part=skin bump_m=.001")
@@ -228,7 +319,7 @@ paint e all=true mask=cavity grime=.5
         tools = self.request("tools/list")["tools"]
         inputs = {t["name"]: t["inputSchema"]["properties"] for t in tools}
         self.assertEqual(len(inputs), len(tools))
-        self.assertTrue({"eval", "inspect", "export", "tx", "preview", "bake",
+        self.assertTrue({"eval", "inspect", "export", "tx", "preview", "bake", "build",
                          "validate", "imagegen"} <= inputs.keys())
         self.assertTrue({"code", "recipe", "preview", "strict", "dry_run", "out"} <= inputs["eval"].keys())
         self.assertEqual(inputs["export"]["paths"]["type"], "array")
@@ -414,6 +505,9 @@ paint tint part=skin color=#00A0B0
         self.assertEqual(self.call("tx", action="list")["undoDepth"], 0)
 
     def test_compact_profile_and_transport_errors(self):
+        pipeline = dict(version=1, source=PANEL, bake=dict(resolution=256, size=64),
+                        targets=[dict(name="game")])
+        (self.root/"build.json").write_text(json.dumps(pipeline), encoding="utf8")
         requests = [
             ("initialize", {"protocolVersion": "2025-11-25"}),
             ("tools/list", {}),
@@ -426,8 +520,11 @@ paint tint part=skin color=#00A0B0
             ("tools/call", {"name": "eval", "arguments": {
                 "code": "decal id part=skin kind=text text=07 auto_place=true height_m=.001", "strict": True}}),
             ("tools/call", {"name": "inspect", "arguments": {"lint": True}}),
-            ("ping", {})
+            ("ping", {}),
+            ("tools/call", {"name": "build", "arguments": {"pipeline_file": "build.json", "dry_run": True}})
         ]
+        topics = self.call("inspect", topic="quickstart")["topics"]
+        requests += [("tools/call", {"name": "inspect", "arguments": {"topic": t}}) for t in topics]
         lines = [json.dumps(dict(jsonrpc="2.0", id=str(i), method=m, params=p))
                  for i, (m, p) in enumerate(requests)]
         lines.insert(1, '{"jsonrpc":"2.0","method":"notifications/initialized"}')
@@ -438,8 +535,19 @@ paint tint part=skin color=#00A0B0
         self.assertEqual(invalid["error"]["code"], -32700)
         self.assertEqual([v["id"] for v in answers], [str(i) for i in range(len(requests))])
         self.assertEqual(answers[0]["result"]["protocolVersion"], "2025-11-25")
-        self.assertEqual({t["name"] for t in answers[1]["result"]["tools"]},
-                         {"eval", "export", "tx", "inspect", "imagegen"})
+        compact = {t["name"]: t["inputSchema"] for t in answers[1]["result"]["tools"]}
+        self.assertEqual(set(compact), {"eval", "export", "tx", "inspect", "imagegen", "build"})
+        full = {t["name"]: t["inputSchema"] for t in self.request("tools/list")["tools"]}
+        for name, schema in compact.items():
+            self.assertEqual(schema, full[name], name)
+        for topic, answer in zip(topics, answers[11:], strict=True):
+            help_page = answer["result"]["structuredContent"]
+            self.assertEqual(help_page["topic"], topic)
+            for example in help_page.get("examples", []):
+                self.assertIn(example["name"], compact, topic)
+                schema = compact[example["name"]]
+                self.assertTrue(set(schema["required"]) <= example["arguments"].keys()
+                                <= schema["properties"].keys(), topic)
         self.assertEqual([answers[i]["error"]["code"] for i in (2, 3, 6)], [-32002, -32602, -32602])
         report = answers[4]["result"]["structuredContent"]
         self.assertEqual(report["layersChanged"][0]["name"], "hull")
@@ -452,6 +560,62 @@ paint tint part=skin color=#00A0B0
         self.assertTrue(lint["cacheHit"])
         self.assertEqual(lint["atlas"]["decalTexels"][0], edit["decalsChanged"][0]["texels"])
         self.assertEqual(answers[9]["result"], {})
+        self.assertEqual(answers[10]["result"]["structuredContent"]["targets"][0]["name"], "game")
+
+    def test_build_keeps_the_edit_session_and_resolves_nested_inputs(self):
+        self.call("eval", source=PANEL, code="paint live part=skin color=#114466", resolution=256)
+        self.call("tx", action="checkpoint", tag="working")
+        self.call("eval", code="set live wear=.25")
+        self.call("tx", action="undo")
+        history = self.call("tx", action="list")
+        recipe = self.call("inspect")["recipe"]
+
+        # The pipeline, recipe artwork and output directory have different base paths.
+        path = self.root/"jobs/panel.json"
+        path.parent.mkdir()
+        plan = dict(version=1, source="../examples/service-panel.glb",
+                    recipe_file="../examples/service-panel.json", bake=dict(resolution=256, size=64),
+                    targets=[dict(name="game"), dict(name="large", bake=dict(resolution=512))])
+        path.write_text(json.dumps(plan), encoding="utf8")
+        args = dict(pipeline_file="jobs/panel.json", target="game")
+        trial, = self.call("build", **args, dry_run=True, png=False)["targets"]
+        self.assertTrue(trial["normalMap"])
+        report = self.call("build", **args, out="result", png=False)
+        self.assertEqual(json.loads((self.root/"result/build.json").read_bytes()), report)
+        self.assertFalse((self.root/"result/large").exists())
+        output = self.root/"result/game"
+        self.assertEqual((output/"art-1.png").read_bytes(), (self.root/"examples/falcon.png").read_bytes())
+        self.assertEqual((output/"art-2.png").read_bytes(), (self.root/"examples/hatch.png").read_bytes())
+
+        # A new decal in the pipeline shares a basename with a different recipe image.
+        plan_edit = dict(plan, code="decal extra part=skin kind=image image=falcon.png")
+        path.write_text(json.dumps(plan_edit), encoding="utf8")
+        self.call("build", **args, dry_run=True, fail=True)
+        shutil.copyfile(self.root/"examples/hatch.png", self.root/"jobs/falcon.png")
+        self.call("build", **args, out="edited")
+        folder = self.root/"edited/game"
+        decals = json.loads((folder/"recipe.json").read_bytes())["decals"]
+        self.assertEqual(decals[-1]["name"], "extra")
+        self.assertEqual((folder/decals[-1]["image"]).read_bytes(), (self.root/"jobs/falcon.png").read_bytes())
+        self.assertEqual(len(list(folder.glob("art-*.png"))), 3)
+
+        path.write_text(json.dumps(dict(plan, checks=dict(max_triangles=1))), encoding="utf8")
+        gate = self.call("build", **args, dry_run=True, fail=True)
+        self.assertEqual((gate["target"], gate["check"]), ("game", "max_triangles"))
+        self.assertEqual((gate["expected"], gate["actual"]), (1, trial["triangles"]))
+        path.write_text(json.dumps(plan), encoding="utf8")
+        self.call("build", **args, out=f"../{self.root.name}-outside", fail=True)
+        self.call("build", pipeline_file="../outside.json", dry_run=True, fail=True)
+        for key, value in [("source", "../../outside.glb"), ("recipe_file", "../../outside.json"),
+                           ("high_source", "../../outside.glb")]:
+            with self.subTest(key=key):
+                path.write_text(json.dumps({**plan, key: value}), encoding="utf8")
+                failed = self.call("build", **args, out="rejected", fail=True)
+                self.assertIn("root", failed["error"].lower())
+                self.assertFalse((self.root/"rejected").exists())
+        self.assertEqual(self.call("tx", action="list"), history)
+        self.assertEqual(self.call("inspect")["recipe"], recipe)
+        self.assertEqual(self.call("tx", action="redo")["recipe"]["layers"][0]["wear"], .25)
 
     def test_rebind_keeps_frozen_art_and_rolls_back_missing_parts(self):
         self.call("eval", rebind=True, fail=True)

@@ -98,16 +98,18 @@ struct Shadow {
     }
 };
 
+Vec3 bilinear(int width, int height, Vec2 uv, auto read) {
+    float x = std::clamp(width * uv.x - .5f, 0.f, float(width - 1));
+    float y = std::clamp(height * uv.y - .5f, 0.f, float(height - 1));
+    int x0 = int(x), y0 = int(y), x1 = std::min(x0 + 1, width - 1), y1 = std::min(y0 + 1, height - 1);
+    return mix(mix(read(x0, y0), read(x1, y0), x - x0), mix(read(x0, y1), read(x1, y1), x - x0), y - y0);
+}
+
 Vec3 sample(const Image &image, Vec2 uv, bool srgb) {
-    auto read = [&](int x, int y) {
+    return bilinear(image.width, image.height, uv, [&](int x, int y) {
         auto p = image.at(x, y);
         return srgb ? readSrgb(p) : Vec3{p[0] / 255.f, p[1] / 255.f, p[2] / 255.f};
-    };
-    float x = std::clamp(image.width * uv.x - .5f, 0.f, float(image.width - 1));
-    float y = std::clamp(image.height * uv.y - .5f, 0.f, float(image.height - 1));
-    int x0 = int(x), y0 = int(y), x1 = std::min(x0 + 1, image.width - 1),
-        y1 = std::min(y0 + 1, image.height - 1);
-    return mix(mix(read(x0, y0), read(x1, y0), x - x0), mix(read(x0, y1), read(x1, y1), x - x0), y - y0);
+    });
 }
 
 // Contact shadows between separate parts are absent from the individual material
@@ -169,21 +171,24 @@ Vec3 shade(const Model &model, const Maps &maps, const Contacts &contacts, const
     Vec3 p = t.p[0] * w + t.p[1] * h.u + t.p[2] * h.v;
     Vec3 n = normalize(t.n[0] * w + t.n[1] * h.u + t.n[2] * h.v);
     Vec2 uv = texcoord(h);
-    if (channel == "uv") {
-        if (maps.missed.at(t.sourceIndex))
+    if (channel == "uv" || channel == "wireframe") {
+        bool wire = channel == "wireframe";
+        if (!wire && maps.missed.at(t.sourceIndex))
             return {1, .015f, .01f};
-        // Checker size is fixed in UV space. Draw cuts in screen space so
-        // zooming in doesn't thicken the seam and obscure narrow faces.
-        const bool odd = (int(uv.x * 128) ^ int(uv.y * 128)) & 1;
-        float light = .32f + .68f * std::abs(dot(n, key.light.eye));
-        Vec3 color = (odd ? Vec3{.035f, .14f, .19f} : Vec3{.29f, .55f, .59f}) * light;
+        // Screen-space widths keep the edges readable at different zoom levels.
         float distance = 2;
         for (int k = 0; k < 3; ++k)
-            if (t.uvSeams & (1 << k)) {
+            if (wire || (t.uvSeams & (1 << k))) {
                 Vec3 a = camera.project(t.p[(k + 1) % 3]), b = camera.project(t.p[(k + 2) % 3]);
                 float d = std::abs((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x));
                 distance = std::min(distance, d / std::max(1.e-8f, std::hypot(b.x - a.x, b.y - a.y)));
             }
+        float light = .32f + .68f * std::abs(dot(n, key.light.eye));
+        if (wire)
+            return mix(Vec3{.12f, .27f, .32f}, Vec3{.8f, .96f, .94f}, sat(1.15f - distance)) *
+                   (.45f + .55f * light);
+        const bool odd = (int(uv.x * 128) ^ int(uv.y * 128)) & 1;
+        Vec3 color = (odd ? Vec3{.035f, .14f, .19f} : Vec3{.29f, .55f, .59f}) * light;
         return mix(color, {1, .33f, .045f}, sat(1.35f - distance));
     }
     if (auto i = meshIndex(channel); i < MeshCount) {
@@ -199,6 +204,10 @@ Vec3 shade(const Model &model, const Maps &maps, const Contacts &contacts, const
         return sample(maps.mask, uv, false);
     if (channel == "normal")
         return sample(maps.normal, uv, false);
+    if (channel == "displacement")
+        return bilinear(maps.normal.width, maps.normal.height, uv, [&](int col, int row) {
+            return white * (maps.displacement[row * maps.normal.width + col] / 65535.f);
+        });
     if (channel == "base")
         return sample(maps.base, uv, false);
     Vec3 orm = sample(maps.orm, uv, false);
@@ -392,6 +401,8 @@ Image preview(const Model &model, const Maps &maps, int size, const std::string 
     if (channel == "normal" && maps.normal.rgb.empty())
         throw std::invalid_argument(
             "Recipe has no normal map. Add panel_m, bump_m, or a raised or recessed decal.");
+    if (channel == "displacement" && maps.displacement.empty())
+        throw std::invalid_argument("Displacement requires an aligned high_source");
     if (size < 2 || size > 2048)
         throw std::runtime_error("preview size must be between 2 and 2048");
     Image output(size, size);

@@ -4,6 +4,9 @@
 #include "godot.hpp"
 #include "outputs.hpp"
 
+#include <memory>
+#include <span>
+
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
@@ -40,6 +43,51 @@ Bytes encode(const Image &image) {
                                 image.width * 3))
         throw std::runtime_error("PNG encoding failed");
     return bytes;
+}
+
+// stb's PNG writer accepts 8-bit channels only. Reuse its compressor and CRC
+// for a single unsigned 16-bit grayscale channel, with no color transform.
+Bytes encodeDisplacement(const Maps &maps) {
+    if (maps.displacement.empty())
+        throw invalid_argument("A .displacement.png export requires high_source");
+    const auto &image = maps.normal;
+    Bytes rows;
+    rows.reserve(2 * maps.displacement.size() + image.height);
+    for (int y = 0; y < image.height; ++y) {
+        rows.push_back(0); // Unfiltered scanline, big-endian samples.
+        for (int x = 0; x < image.width; ++x) {
+            auto code = maps.displacement[y * image.width + x];
+            rows.push_back(uint8_t(code >> 8));
+            rows.push_back(uint8_t(code));
+        }
+    }
+    int length = 0;
+    auto release = [](uint8_t *p) { STBIW_FREE(p); };
+    std::unique_ptr<uint8_t, decltype(release)> compressed(
+        stbi_zlib_compress(rows.data(), int(rows.size()), &length, stbi_write_png_compression_level));
+    if (!compressed)
+        throw std::runtime_error("Displacement PNG compression failed");
+
+    Bytes png{137, 80, 78, 71, 13, 10, 26, 10};
+    auto put32 = [](Bytes &bytes, uint32_t n) {
+        for (int shift : {24, 16, 8, 0})
+            bytes.push_back(uint8_t(n >> shift));
+    };
+    auto chunk = [&](std::string_view name, std::span<const uint8_t> data) {
+        put32(png, uint32_t(data.size()));
+        auto start = png.size();
+        png.insert(png.end(), name.begin(), name.end());
+        png.insert(png.end(), data.begin(), data.end());
+        put32(png, stbiw__crc32(png.data() + start, int(png.size() - start)));
+    };
+    Bytes header;
+    put32(header, image.width);
+    put32(header, image.height);
+    header.insert(header.end(), {16, 0, 0, 0, 0});
+    chunk("IHDR", header);
+    chunk("IDAT", {compressed.get(), size_t(length)});
+    chunk("IEND", {});
+    return png;
 }
 
 void portable(Outputs &outputs, const Path &target, const Json &recipe, const ArtworkFiles &art,
@@ -93,6 +141,8 @@ void Delivery::add(const Path &path, bool previewOnly) {
             kind = Orm;
         else if (filename.ends_with(u8".normal.png"))
             kind = Normal;
+        else if (filename.ends_with(u8".displacement.png"))
+            kind = Displacement;
         else
             kind = Render;
     } else if (previewOnly)
@@ -166,9 +216,9 @@ void Delivery::configureGodot(const Model &model, const UvSettings &uv, const Js
         profile["lightmapHint"] = "Check UV2 or generate lightmap UVs during Godot import.";
 }
 
-void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFiles &art,
-                       const Maps &maps, const Json &args, const Json &selector, Result &result,
-                       const Maps *before) const {
+void Delivery::stage(Outputs &outputs, const Source &source, const Json &recipe, const ArtworkFiles &art,
+                     const Maps &maps, const Json &args, const Json &selector, Result &result,
+                     const Maps *before) const {
     const auto &model = source.model;
     auto &report = result.report;
     const bool bundled = !package.empty();
@@ -205,11 +255,14 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
         auto zoom = args.value("zoom", 1.f);
         auto center = args.value("focus", std::array<float, 2>{.5f, .5f});
         auto renderView = [&](const Maps &textures) {
-            if (channel == "normal" && textures.normal.rgb.empty() && before && !compareDds) {
+            if (before && !compareDds &&
+                ((channel == "normal" && textures.normal.rgb.empty()) ||
+                 (channel == "displacement" && textures.displacement.empty()))) {
                 // Compare a flat baseline against newly added relief.
                 Maps flat;
                 flat.normal = Image(1, 1);
                 flat.normal.rgb = {128, 128, 255};
+                flat.displacement = {displacementZero};
                 return preview(selector.empty() ? model : subset, flat, size, view, channel, zoom,
                                {center[0], center[1]});
             }
@@ -232,9 +285,8 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
         report["focus"] = center;
         report.update({{"size", size}, {"channel", channel}, {"view", view}});
     }
-    Outputs outputs;
     // Share one encode per requested map across all destinations in this call.
-    Bytes base, orm, normal, scene;
+    Bytes base, orm, normal, displacement, scene;
     auto stage = [&](const Path &path, Product kind) {
         if (auto texture = ddsTexture(kind))
             return outputs.add(path, dds.files.at(*texture));
@@ -246,6 +298,11 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
             return portable(outputs, path, recipe, art, report, bundled);
         if (kind == Render)
             return outputs.add(path, result.png);
+        if (kind == Displacement) {
+            if (displacement.empty())
+                displacement = encodeDisplacement(maps);
+            return outputs.add(path, displacement);
+        }
         if (kind == Normal && !normals)
             throw invalid_argument(
                 "No normal map. Set bump_m, panel_m or decal height_m before exporting .normal.png");
@@ -269,6 +326,10 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
         if (normals) {
             stage(package / "normal.png", Normal);
             report["files"].push_back("normal.png");
+        }
+        if (!maps.displacement.empty()) {
+            stage(package / "displacement.png", Displacement);
+            report["files"].push_back("displacement.png");
         }
         if (recipe.value("mesh_maps", false))
             for (size_t i = 0; i < MeshCount; ++i) {
@@ -297,6 +358,5 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
         stage(path, kind);
     if (bundled || !args.value("inline", true))
         result.png.clear();
-    outputs.commit();
 }
 } // namespace patina

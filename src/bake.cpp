@@ -77,8 +77,8 @@ std::vector<Features> features(const Model &m, const Recipe &recipe) {
             out.bounds = box;
             const Finish &f = recipe.finishes[j];
             if (!recipe.graphEdges && !recipe.mesh[Curvature] && !recipe.mesh[Cavity] && !f.wear &&
-                !f.grime && !f.dirt && !f.oxide && !f.grease && !f.mud &&
-                (recipe.steps.empty() || recipe.steps[j].empty()))
+                !f.grime && !f.dirt && !f.oxide && !f.grease && !f.mud && !f.rust && !f.verdigris &&
+                !f.leather && !f.salt && (recipe.steps.empty() || recipe.steps[j].empty()))
                 continue;
             Region near;
             for (auto p : m.triangles[j].p)
@@ -160,10 +160,11 @@ struct Coverage {
     HitCounts decals{};
     std::array<uint32_t, maxMasks> nodes{};
     std::array<uint32_t, 128> layers{};
+    std::array<std::vector<uint32_t>, maxMasks> proximity;
 };
 void maskPaint(const Recipe &recipe, int id, Finish &f, Vec3 p, Vec3 n, Vec2 edges, float visibility,
-               Vec3 position, int material, uint8_t *review, Coverage &counts, uint8_t *output,
-               uint8_t *single) {
+               Vec3 position, int material, size_t part, uint8_t *review, Coverage &counts,
+               uint8_t *output, uint8_t *single) {
     std::array<float, maxMasks> values;
     auto evaluate = [&](const Mask &m, size_t node) {
         float t = 0;
@@ -214,6 +215,9 @@ void maskPaint(const Recipe &recipe, int id, Finish &f, Vec3 p, Vec3 n, Vec2 edg
             t = edges.x - edges.y;
             break;
         case MaskKind::Proximity:
+            // Limit the node itself, even for inverted distances and downstream masks.
+            if (m.scoped && !recipe.selected[id][node])
+                return 0.f;
             t = m.near->distance(p, std::max(m.low, m.high));
             break;
         case MaskKind::Exposure:
@@ -225,8 +229,11 @@ void maskPaint(const Recipe &recipe, int id, Finish &f, Vec3 p, Vec3 n, Vec2 edg
     };
     for (size_t i = 0; i < recipe.graph.size(); ++i) {
         values[i] = evaluate(recipe.graph[i], i);
-        if (values[i] > 0)
+        if (values[i] > 0) {
             ++counts.nodes[i];
+            if (part < counts.proximity[i].size())
+                ++counts.proximity[i][part];
+        }
         if (output)
             output[i] = byte(values[i]);
     }
@@ -247,11 +254,115 @@ void maskPaint(const Recipe &recipe, int id, Finish &f, Vec3 p, Vec3 n, Vec2 edg
     }
 }
 
-void paint(const Finish &f, const Features &region, Vec3 p, Vec2 edges, float elevation, uint8_t *base,
-           uint8_t *orm) {
+// Blend directional finishes in model space. On end caps the adjacent axis
+// supplies a consistent direction instead of collapsing the pattern to a line.
+template <class Sample> float planarGrain(Vec3 p, Vec3 n, Vec3 axis, Sample sample) {
+    Vec3 side = axis.y ? Vec3{1, 0, 0} : cross({0, 1, 0}, axis);
+    Vec3 up = cross(axis, side);
+    float x = dot(p, axis), y = dot(p, side), z = dot(p, up);
+    Vec3 w{dot(n, axis), dot(n, side), dot(n, up)};
+    w = w * w;
+    w = w * w;
+    float result = 0;
+    if (w.x > 0)
+        result += w.x * sample(y, z);
+    if (w.y > 0)
+        result += w.y * sample(x, z);
+    if (w.z > 0)
+        result += w.z * sample(x, y);
+    return result / std::max(w.x + w.y + w.z, 1e-8f);
+}
+
+float fract(float x) {
+    return x - std::floor(x);
+}
+
+// In a 2/2 twill each tow passes over two perpendicular tows, then under
+// two. Stagger the crossings by one cell per row to form the diagonal.
+float twill(float u, float v) {
+    bool over = fract((std::floor(u) - std::floor(v)) * .25f) < .5f;
+    float across = fract(over ? v : u);
+    float crown = 4 * across * (1 - across);
+    return (over ? .9f : .37f) * crown;
+}
+
+// The gap between the two nearest grains of hide narrows to zero at each
+// crease. A 3D cell field keeps the creases continuous around curved parts.
+float hideCrease(Vec3 p, uint32_t seed) {
+    Vec3 local{fract(p.x), fract(p.y), fract(p.z)};
+    auto cell = [](float x) { return uint32_t(int64_t(std::floor(x))); };
+    constexpr uint32_t X = 0x8da6b343u, Y = 0xd8163841u, Z = 0xcb1ab31fu;
+    uint32_t h = seed + cell(p.x) * X + cell(p.y) * Y + cell(p.z) * Z;
+    float first = 10, second = 10;
+    for (int z = -1; z <= 1; ++z)
+        for (int y = -1; y <= 1; ++y)
+            for (int x = -1; x <= 1; ++x) {
+                auto bits = hash32(h + x * X + y * Y + z * Z);
+                auto jitter = [](uint32_t v) { return .13f + (v & 255) * (.74f / 255); };
+                Vec3 d = Vec3{x + jitter(bits), y + jitter(bits >> 8), z + jitter(bits >> 16)} - local;
+                float d2 = dot(d, d);
+                second = std::min(second, std::max(first, d2));
+                first = std::min(first, d2);
+            }
+    return ramp(.19f, .018f, std::sqrt(second) - std::sqrt(first));
+}
+
+bool patterned(const Finish &f) {
+    return f.brushing || f.wood || f.weave || f.leather;
+}
+
+void pattern(const Finish &f, Vec3 q, Vec3 normal, float pixel, float medium, float fine, Vec2 edges,
+             Vec3 &color, float &rough) {
+    // Fade high frequencies to their mean as the pattern falls below atlas resolution.
+    auto detail = [&](float frequency) { return ramp(1.f, .32f, pixel * frequency); };
+    if (f.brushing) {
+        float lines = planarGrain(q, normal, f.axis, [&](float u, float v) {
+            float cut = noise({u * .53f, v * 8.5f, 0}, f.seed + 1613) - .5f;
+            float hair = noise({u * 1.4f, v * 26, 0}, f.seed + 1621) - .5f;
+            return cut * detail(8.5f) + hair * detail(26) * .53f;
+        });
+        color = color * (1 + f.brushing * (.76f * lines - .04f));
+        rough += f.brushing * (.04f - .44f * lines);
+    }
+    if (f.wood) {
+        // Cut through a warped cylinder of growth rings. The same coordinates
+        // yield long fibres on the sides and curved end grain on a cross cut.
+        Vec3 axial = f.axis * dot(q, f.axis), radial = q - axial;
+        float warp = noise(radial * .68f + axial * .23f, f.seed + 1733) - .5f;
+        float radius = length(radial) + .34f * warp + .055f * (medium - .5f);
+        float ring = fract(3.6f * radius + .08f * (fine - .5f));
+        float late = ramp(.56f, .90f, ring) * ramp(1.f, .94f, ring);
+        float pores = noise(radial * 17 + axial * 1.6f, f.seed + 1741) - .5f;
+        float band = (late - .23f) * detail(5) + .55f * pores * detail(17) + .38f * warp;
+        color = color * (1 - f.wood * (.08f + .68f * band));
+        rough += f.wood * (.06f + .27f * band);
+    }
+    if (f.weave) {
+        float phase = fract(float(hash32(f.seed) >> 8) / 16777216.f) * 4;
+        float strand = planarGrain(q, normal, f.axis, [&](float u, float v) {
+            float x = u * 4 + phase, y = v * 4;
+            float d = pixel; // quarter-texel offsets in the four-tows-per-scale grid
+            return .25f * (twill(x - d, y - d) + twill(x + d, y - d) + twill(x - d, y + d) +
+                           twill(x + d, y + d));
+        });
+        float sheen = (strand - .42f) * detail(4);
+        color = color * (1 + f.weave * (.34f + 2.75f * sheen));
+        rough += f.weave * (.055f - .43f * sheen);
+    }
+    if (f.leather) {
+        float crease = hideCrease(q * 6.3f + Vec3{.39f, .31f, .27f} * fine, f.seed + 1847);
+        float valley = sat(.26f + (crease - .26f) * detail(7) + .46f * edges.y - .24f * edges.x);
+        color = color * (1 + f.leather * (.13f - .62f * valley));
+        rough += f.leather * (.34f * valley - .13f);
+    }
+}
+
+void paint(const Finish &f, const Features &region, Vec3 p, Vec3 normal, float pitch, Vec2 edges,
+           float elevation, uint8_t *base, uint8_t *orm) {
     Vec3 color = f.color;
     float rough = f.roughness, metal = f.metallic, ao = 1;
-    if (f.grain || f.wear || f.grime || f.scratches || f.heat || f.oxide || f.grease || f.mud) {
+    if (f.grain || f.wear || f.grime || f.scratches || f.heat || f.oxide || f.grease || f.mud ||
+        f.rust || f.verdigris || f.salt || patterned(f)) {
         uint32_t seed = f.seed;
         Vec3 q = p / f.scale;
         float medium = noise(q, seed), fine = noise(q * 5.31f, seed + 97);
@@ -260,6 +371,8 @@ void paint(const Finish &f, const Features &region, Vec3 p, Vec2 edges, float el
         auto [convex, cavity] = edges;
         color = color * (1 + f.grain * (grain - .5f) * .94f);
         rough += f.grain * (grain - .5f) * .88f;
+        if (patterned(f))
+            pattern(f, q, normal, pitch / f.scale, medium, fine, edges, color, rough);
         if (f.heat) {
             float span = std::abs(dot(region.bounds.hi - region.bounds.lo, f.axis));
             float along = .5f + dot(p - (region.bounds.hi + region.bounds.lo) * .5f, f.axis) /
@@ -286,6 +399,24 @@ void paint(const Finish &f, const Features &region, Vec3 p, Vec2 edges, float el
         if (f.oxide) {
             float chalk = ramp(.38f, .68f, grain + .34f * cavity - .32f * convex);
             coat(f.oxide * chalk, Vec3{.63f, .68f, .65f} * (.66f + .46f * fleck), .87f);
+        }
+        if (f.rust) {
+            float corrosion = grain + .36f * cavity - .26f * convex;
+            float pits = ramp(.54f, .78f, corrosion + .31f * (fleck - .5f));
+            Vec3 oxide = mix({.52f, .117f, .023f}, {.082f, .022f, .011f}, pits);
+            coat(f.rust * ramp(.39f, .56f, corrosion), oxide * (.57f + .72f * fine), .79f + .18f * pits);
+        }
+        if (f.verdigris) {
+            float bloom = grain + .41f * cavity - .35f * convex;
+            Vec3 salts = mix({.012f, .12f, .097f}, {.15f, .55f, .45f}, ramp(.5f, .71f, bloom));
+            coat(f.verdigris * ramp(.46f, .63f, bloom), salts * (.57f + .84f * fleck), .83f);
+        }
+        if (f.salt) {
+            // A thin mineral rim remains at the perimeter of each dried patch.
+            float tide = .72f * medium + .22f * fine + .06f * fleck + .17f * cavity - .14f * convex;
+            float rim = ramp(.07f, .012f, std::abs(tide - .61f));
+            float crust = sat(.79f * rim + .35f * ramp(.57f, .71f, tide) + .47f * cavity);
+            coat(f.salt * crust, Vec3{.87f, .87f, .74f} * (.60f + .4f * fleck), .92f);
         }
         if (f.grease) {
             float pool = ramp(.5f, .73f, grain + .39f * cavity - .17f * convex);
@@ -393,6 +524,8 @@ void dilate(Maps &maps, std::vector<int> &owner, int n, int padding) {
                                     maps.maskValues.data() + stride * (y * n + x));
                     if (!maps.projectionIssues.empty())
                         maps.projectionIssues[y * n + x] = maps.projectionIssues[yy * n + xx];
+                    if (!maps.displacement.empty())
+                        maps.displacement[y * n + x] = maps.displacement[yy * n + xx];
                     cell = -step - 1;
                     break;
                 }
@@ -453,6 +586,12 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
     auto hood = features(model, recipe);
     int jobs = static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 1u, 8u));
     std::vector<Coverage> counts(jobs);
+    // Bound per-worker memory independently of the number of GLB instances.
+    const size_t trackedParts = std::min<size_t>(model.parts.size(), 4096);
+    for (size_t i = 0; i < recipe.graph.size(); ++i)
+        if (recipe.graph[i].kind == MaskKind::Proximity)
+            for (auto &job : counts)
+                job.proximity[i].resize(trackedParts);
     std::vector<float> heights;
     Bytes deposits;
     if (recipe.deposits && recipe.normals)
@@ -462,7 +601,8 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
     // Filtering must follow the actual chart size, including detail boosts
     // and nonuniformly scaled source UVs. Keep old recipes reproducible.
     std::vector<float> pitch;
-    if (recipe.decals) {
+    if (recipe.decals || std::ranges::any_of(recipe.finishes, patterned) ||
+        std::ranges::any_of(recipe.masks, [](const Mask &m) { return patterned(m.target); })) {
         pitch.resize(model.triangles.size(),
                      1.f / std::max(stats.at("texelsPerMeter").get<float>(), 1e-8f));
         if (recipe.uv.mode != "legacy")
@@ -493,12 +633,13 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
                 if (!recipe.graph.empty() || (!recipe.steps.empty() && !recipe.steps[index].empty())) {
                     maskPaint(recipe, index, f, p, normal, edges,
                               visibility.empty() ? 1 : visibility[y * n + x] / 255.f, position, material,
-                              maps.review.at(x, y), counts[start],
+                              t.part, maps.review.at(x, y), counts[start],
                               maps.maskStride ? maps.maskValues.data() + maps.maskStride * (y * n + x)
                                               : nullptr,
                               maps.mask.rgb.empty() ? nullptr : maps.mask.at(x, y));
                 }
-                paint(f, hood[index], p, edges, position.y, maps.base.at(x, y), maps.orm.at(x, y));
+                paint(f, hood[index], p, normal, pitch.empty() ? 0 : pitch[index], edges, position.y,
+                      maps.base.at(x, y), maps.orm.at(x, y));
                 if (recipe.decals && recipe.decals->masks[index]) {
                     float h = project(*recipe.decals, index, p, normal, pitch[index], maps.base.at(x, y),
                                       maps.orm.at(x, y), counts[start].decals, maps.review.at(x, y)[1]);
@@ -524,6 +665,20 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
         for (const auto &c : counts)
             hits += c.nodes[id];
         stats["namedMaskTexels"][name] = hits;
+        if (recipe.graph[id].kind == MaskKind::Proximity) {
+            std::map<std::string, size_t> byPart;
+            size_t reported = 0;
+            for (size_t i = 0; i < trackedParts; ++i) {
+                size_t count = 0;
+                for (const auto &job : counts)
+                    count += job.proximity[id][i];
+                if (count)
+                    byPart[model.parts[i].path] += count;
+                reported += count;
+            }
+            stats["proximity"][name] = {
+                {"texels", hits}, {"byPart", byPart}, {"unreportedTexels", hits - reported}};
+        }
     }
     for (size_t i = 0; i < recipe.matches.size(); ++i) {
         if (!recipe.matches[i].contains("mask"))

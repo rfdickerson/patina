@@ -4,6 +4,7 @@
 #include "occlusion.hpp"
 
 #include <charconv>
+#include <limits>
 #include <set>
 
 namespace patina {
@@ -80,6 +81,15 @@ bool matchesSurface(const Json &select, const Triangle &tri) {
                                                tri.surface.empty() ? "other" : tri.surface);
 }
 
+// Keep the anchor distinct from the receiver. Both use the same selector rules.
+Json proximityTarget(const Json &item) {
+    Json target = Json::object();
+    for (const auto &[key, value] : item.items())
+        if (key.starts_with("near_"))
+            target[key.substr(5)] = value;
+    return target;
+}
+
 // Each entry owns a bit in MaskStep::fields. The first two blend as linear RGB.
 struct PaintProperty {
     const char *key;
@@ -102,13 +112,23 @@ constexpr auto paintProperties = std::to_array<PaintProperty>({
     {"oxide", &Finish::oxide},
     {"grease", &Finish::grease},
     {"mud", &Finish::mud},
+    {"rust", &Finish::rust},
+    {"verdigris", &Finish::verdigris},
+    {"brushing", &Finish::brushing},
+    {"wood", &Finish::wood},
+    {"weave", &Finish::weave},
+    {"leather", &Finish::leather},
+    {"salt", &Finish::salt},
 });
-static_assert(paintProperties.size() <= 16);
-uint16_t paintFields(const Json &layer) {
-    uint16_t bits = 0;
+static_assert(paintProperties.size() <= std::numeric_limits<PaintFields>::digits);
+bool paintProperty(const std::string &key) {
+    return std::ranges::find(paintProperties, key, &PaintProperty::key) != paintProperties.end();
+}
+PaintFields paintFields(const Json &layer) {
+    PaintFields bits = 0;
     for (size_t k = 0; k < paintProperties.size(); ++k)
         if (layer.contains(paintProperties[k].key))
-            bits |= uint16_t(1u << k);
+            bits |= PaintFields{1} << k;
     return bits;
 }
 Vec3 direction(const std::string &a) {
@@ -149,13 +169,13 @@ void applyFinish(Finish &f, const Json &l, uint8_t layer) {
 }
 } // namespace
 
-void blendFinish(Finish &f, const Finish &target, uint16_t fields, float weight) {
+void blendFinish(Finish &f, const Finish &target, PaintFields fields, float weight) {
     if (fields & 1)
         f.color = mix(f.color, target.color, weight);
     if (fields & 2)
         f.substrate = mix(f.substrate, target.substrate, weight);
     for (size_t k = 2; k < paintProperties.size(); ++k)
-        if (fields & (1u << k)) {
+        if (fields & (PaintFields{1} << k)) {
             auto member = paintProperties[k].scalar;
             auto &v = f.*member;
             v += (target.*member - v) * weight;
@@ -268,7 +288,120 @@ const Json &materialPresets() {
                            {"scratches", .18},
                            {"grime", .24},
                            {"scale_m", .11},
-                           {"width_m", .024}}}};
+                           {"width_m", .024}}},
+                         {"rusted_iron",
+                          {{"color", "#585557"},
+                           {"metallic", .94},
+                           {"roughness", .52},
+                           {"substrate", "#A89E93"},
+                           {"substrate_metallic", .98},
+                           {"substrate_roughness", .34},
+                           {"grain", .42},
+                           {"wear", .76},
+                           {"rust", .98},
+                           {"grime", .38},
+                           {"scratches", .29},
+                           {"scale_m", .145},
+                           {"width_m", .018}}},
+                         {"aged_brass",
+                          {{"color", "#CA8F42"},
+                           {"metallic", .98},
+                           {"roughness", .35},
+                           {"substrate", "#F3C978"},
+                           {"substrate_metallic", 1},
+                           {"substrate_roughness", .22},
+                           {"grain", .22},
+                           {"wear", .85},
+                           {"verdigris", .96},
+                           {"grime", .23},
+                           {"scratches", .36},
+                           {"scale_m", .106},
+                           {"width_m", .015}}},
+                         {"brushed_steel",
+                          {{"color", "#A9B6C1"},
+                           {"metallic", .98},
+                           {"roughness", .34},
+                           {"substrate", "#DFE7EE"},
+                           {"substrate_metallic", 1},
+                           {"substrate_roughness", .21},
+                           {"grain", .08},
+                           {"wear", .68},
+                           {"brushing", .98},
+                           {"grime", .17},
+                           {"scratches", .15},
+                           {"scale_m", .081},
+                           {"width_m", .009}}},
+                         {"heat_tinted_titanium",
+                          {{"color", "#A9A6AD"},
+                           {"metallic", .96},
+                           {"roughness", .24},
+                           {"substrate", "#E1E1E9"},
+                           {"substrate_metallic", .99},
+                           {"substrate_roughness", .31},
+                           {"grain", .16},
+                           {"wear", .59},
+                           {"heat", .97},
+                           {"scratches", .25},
+                           {"grime", .13},
+                           {"scale_m", .14},
+                           {"width_m", .011}}},
+                         {"weathered_wood",
+                          {{"color", "#B9804F"},
+                           {"metallic", 0},
+                           {"roughness", .68},
+                           {"substrate", "#DDB887"},
+                           {"substrate_metallic", 0},
+                           {"substrate_roughness", .79},
+                           {"grain", .23},
+                           {"wear", .76},
+                           {"wood", 1},
+                           {"grime", .28},
+                           {"scratches", .3},
+                           {"scale_m", .17},
+                           {"width_m", .016}}},
+                         {"carbon_fiber",
+                          {{"color", "#242B37"},
+                           {"metallic", 0},
+                           {"roughness", .27},
+                           {"substrate", "#545F70"},
+                           {"substrate_metallic", 0},
+                           {"substrate_roughness", .56},
+                           {"grain", .07},
+                           {"wear", .48},
+                           {"weave", 1},
+                           {"grime", .12},
+                           {"scratches", .16},
+                           {"scale_m", .047},
+                           {"width_m", .005}}},
+                         {"worn_leather",
+                          {{"color", "#753321"},
+                           {"metallic", 0},
+                           {"roughness", .55},
+                           {"substrate", "#C07B4B"},
+                           {"substrate_metallic", 0},
+                           {"substrate_roughness", .75},
+                           {"grain", .25},
+                           {"wear", .85},
+                           {"leather", 1},
+                           {"grime", .28},
+                           {"scratches", .33},
+                           {"scale_m", .09},
+                           {"width_m", .012}}},
+                         {"salt_stained_paint",
+                          {{"color", "#117B8C"},
+                           {"metallic", 0},
+                           {"roughness", .32},
+                           {"substrate", "#615856"},
+                           {"substrate_metallic", .93},
+                           {"substrate_roughness", .49},
+                           {"grain", .21},
+                           {"wear", .77},
+                           {"salt", .96},
+                           {"chips", .51},
+                           {"scratches", .29},
+                           {"grime", .14},
+                           {"scale_m", .18},
+                           {"width_m", .023}}}};
         for (auto &preset : defaults)
             for (auto field : paintProperties)
                 if (field.scalar && !preset.contains(field.key))
@@ -292,7 +425,9 @@ Json recipeSchema() {
             fields[field.key] = number(0, 1);
     fields["preset"] = {
         {"type", "string"},
-        {"description", "Base finish for an unmasked layer. Explicit fields override its defaults."}};
+        {"description",
+         "Explicit fields override preset defaults. Masked presets blend paint and "
+         "weathering while keeping the underlying pattern scale, width, seed and relief."}};
     for (auto it = materialPresets().begin(); it != materialPresets().end(); ++it)
         fields["preset"]["enum"].push_back(it.key());
     Json seed = {{"type", "integer"}, {"minimum", 0}, {"maximum", 4294967295u}};
@@ -307,6 +442,14 @@ Json recipeSchema() {
     fields["oxide"]["description"] = "Chalky oxidation on exposed metal and in creases.";
     fields["grease"]["description"] = "Glossy dark oil that pools in creases.";
     fields["mud"]["description"] = "Earth deposits concentrated in recesses and low on the model.";
+    fields["rust"]["description"] = "Rough, pitted iron oxide concentrated in recesses.";
+    fields["verdigris"]["description"] = "Blue-green corrosion over copper alloys, polished off edges.";
+    fields["brushing"]["description"] = "Satin machining lines parallel to axis.";
+    fields["wood"]["description"] = "Warped growth rings and pores around the grain axis.";
+    fields["weave"]["description"] = "Two-over, two-under carbon twill oriented by axis.";
+    fields["leather"]["description"] = "Pebbled hide with dark creases and polished high points.";
+    fields["salt"]["description"] = "Pale mineral crust along drying fronts and in recesses.";
+    fields["heat"]["description"] = "Heat tint from gold to blue along each part's chosen axis.";
     fields["dirt"]["description"] = "Dust, flecks and streaks over paint and decals. Follows axis and "
                                     "accumulates in sheltered areas.";
     for (auto key : {"panel_m", "seam_m", "recess_m", "rivet_m", "rivet_height_m", "bump_m"})
@@ -325,13 +468,21 @@ Json recipeSchema() {
         {"items", number(-100000, 100000)},
         {"description", "Smooth transition from zero to full strength. Reverse to invert."}};
     fields["mask_axis"] = fields.at("axis");
-    fields["near_part"] = selectorSchema().at("properties").at("part");
     fields["opacity"] = number(0, 1);
     fields["use_mask"] = fields.at("name");
     Json nodeFields = Json::object();
-    for (auto key :
-         {"name", "select", "scale_m", "mask_axis", "mask_range", "near_part", "material_index"})
+    for (auto key : {"name", "select", "scale_m", "mask_axis", "mask_range", "material_index"})
         nodeFields[key] = fields.at(key);
+    nodeFields["select"]["description"] =
+        "Required for op=select. For op=proximity, optionally restrict the receiving triangles. "
+        "Other triangles always get zero, even with invert=true.";
+    for (const auto &[key, field] : fields.at("select").at("properties").items()) {
+        auto name = "near_" + key;
+        fields[name] = field;
+        fields[name]["description"] =
+            "Proximity target " + key + ". All near_ filters must match the same triangle.";
+        nodeFields[name] = fields.at(name);
+    }
     nodeFields["op"] = fields.at("mask");
     for (auto op : {"noise", "select", "multiply", "add", "subtract", "min", "max", "mix", "copy"})
         nodeFields["op"]["enum"].push_back(op);
@@ -487,13 +638,16 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
             m.kind = MaskKind::Exposure;
             result.exposure = true;
         }
+        auto target = proximityTarget(l);
         if (kind == "proximity") {
-            if (!l.contains("near_part"))
-                throw invalid_argument("Proximity mask requires near_part");
-            auto name = l.at("near_part").get<std::string>();
-            auto &tree = distances[name];
+            if (target.empty())
+                throw invalid_argument("Proximity mask needs a target such as near_part or near_path");
+            auto &tree = distances[target.dump()];
             if (!tree) {
-                auto ids = selection(model, {{"part", name}});
+                auto ids = selection(model, target);
+                if (ids.empty())
+                    throw invalid_argument("Proximity mask target " + target.dump() +
+                                           " matched no triangles. Check near_ filters with inspect.");
                 if ((proximityTriangles += ids.size()) > 2000000)
                     throw invalid_argument("Proximity targets exceed two million triangles");
                 tree = distanceField(model, ids);
@@ -502,8 +656,8 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
             m.near = tree;
             m.low = .2f;
             m.high = 0;
-        } else if (l.contains("near_part"))
-            throw invalid_argument("near_part requires a proximity mask");
+        } else if (!target.empty())
+            throw invalid_argument("near_ selectors require a proximity mask");
         if (l.contains("mask_axis") && kind != "height" && kind != "facing" && kind != "position" &&
             kind != "world_normal")
             throw invalid_argument("mask_axis requires height, facing, position or world_normal");
@@ -546,15 +700,21 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
             m.kind = MaskKind::Selection;
             if (!node.contains("select"))
                 throw invalid_argument("select mask needs a selector");
+        }
+        if (node.contains("select")) {
+            if (op != "select" && op != "proximity")
+                throw invalid_argument("Mask selector requires op=select or op=proximity");
+            m.scoped = op == "proximity";
             auto ids = selection(model, node.at("select"));
             if (ids.empty())
-                throw invalid_argument("Mask selector matched no triangles");
+                throw invalid_argument("Mask " + node.at("name").get<std::string>() +
+                                       " selector matched no triangles. " +
+                                       suggest(model, node.at("select")));
             if (result.selected.empty())
                 result.selected.resize(model.triangles.size());
             for (int tri : ids)
                 result.selected[tri].set(id);
-        } else if (node.contains("select"))
-            throw invalid_argument("Mask selector requires op=select");
+        }
         m.invert = node.value("invert", false);
         m.remap = node.contains("mask_range") || op == "proximity";
         if (node.contains("threshold")) {
@@ -574,16 +734,17 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
     for (auto &l : recipe.value("layers", Json::array())) {
         // Expand once per layer, before computing which previous mask fields it replaces.
         // The editable recipe keeps its preset name and only the user's overrides.
+        const bool masked = l.contains("mask") || l.contains("use_mask");
         if (l.contains("preset")) {
-            if (l.contains("mask") || l.contains("use_mask"))
-                throw invalid_argument("Set preset on an unmasked layer");
-            Json resolved = materialPresets().at(l.at("preset").get<std::string>());
-            resolved.update(l);
-            l = std::move(resolved);
+            const auto &preset = materialPresets().at(l.at("preset").get<std::string>());
+            // A masked finish blends at each texel. Physical dimensions belong
+            // to the underlying triangle and cannot change across the mask.
+            for (const auto &[key, value] : preset.items())
+                if (!l.contains(key) && (!masked || paintProperty(key)))
+                    l[key] = value;
         }
         const auto &sel = l.at("select");
         auto layer = uint8_t(result.matches.size());
-        const bool masked = l.contains("mask") || l.contains("use_mask");
         const auto fields = paintFields(l);
         result.deposits |= l.value("dirt", 0.f) > 0;
         if (masked) {
@@ -591,9 +752,9 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
                 throw invalid_argument("A mask needs a color, PBR factor or weathering strength");
             for (const auto &[key, value] : l.items())
                 if (key != "select" && key != "name" && key != "mask" && key != "mask_axis" &&
-                    key != "mask_range" && key != "near_part" && key != "opacity" && key != "use_mask" &&
-                    key != "material_index" &&
-                    std::ranges::find(paintProperties, key, &PaintProperty::key) == paintProperties.end())
+                    key != "mask_range" && !key.starts_with("near_") && key != "opacity" &&
+                    key != "use_mask" && key != "material_index" && key != "preset" &&
+                    !paintProperty(key))
                     throw invalid_argument("Set " + key + " on an unmasked layer");
             if (result.steps.empty())
                 result.steps.resize(model.triangles.size());
@@ -602,7 +763,7 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
             applyFinish(m.target, l, layer + 1);
             m.opacity = l.value("opacity", 1.f);
             if (l.contains("use_mask")) {
-                if (l.contains("mask") || l.contains("mask_axis") || l.contains("near_part") ||
+                if (l.contains("mask") || l.contains("mask_axis") || !proximityTarget(l).empty() ||
                     l.contains("material_index") || l.contains("mask_range"))
                     throw invalid_argument(
                         "use_mask accepts opacity. Put mask options on the named mask.");
@@ -611,7 +772,7 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
                 m.remap = false;
             } else
                 configure(m, l, l.at("mask"));
-        } else if (l.contains("mask_range") || l.contains("near_part") || l.contains("mask_axis") ||
+        } else if (l.contains("mask_range") || !proximityTarget(l).empty() || l.contains("mask_axis") ||
                    l.contains("opacity") || l.contains("material_index"))
             throw invalid_argument("Mask options require a mask");
         size_t parts = 0, total = 0;

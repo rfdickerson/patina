@@ -1,0 +1,28 @@
+settings resolution=3072 seed=58 uv_mode=smart uv_padding=2 ao_radius_m=.017 ao_samples=5
+paint lacquer material=Vermilion color=#DC3C29 substrate=#893423 metallic=.075 roughness=.258 wear=.42 grain=.16 grime=.27 scratches=.22 width_m=.0018 scale_m=.008 bump_m=.000033
+paint molding material=Ivory color=#FFEFC9 substrate=#B89F79 substrate_metallic=0 roughness=.33 wear=.26 scratches=.18 grain=.16 grime=.17 width_m=.0015 scale_m=.009 bump_m=.00002
+paint midnight material=Ink color=#212930 substrate=#4A453A substrate_metallic=0 roughness=.37 wear=.32 grime=.33 grain=.23 scratches=.16 width_m=.0015 scale_m=.007 bump_m=.00004
+paint cured material=Rubber color=#151819 substrate=#393B3A substrate_metallic=0 roughness=.74 wear=.24 grime=.21 grain=.56 width_m=.001 scale_m=.011 bump_m=.00006
+paint alloy material=Steel color=#828F92 metallic=.91 roughness=.36 scratches=.56 grime=.49 grain=.32 width_m=.002 scale_m=.01
+paint bright material=Chrome color=#D7DBDA metallic=.93 roughness=.205 scratches=.27 grime=.33 grain=.21 width_m=.0015 scale_m=.006
+paint sheet material=Bond color=#FFF4D6 roughness=.82 grain=.17 scale_m=.005 bump_m=.000034
+paint cloth part=ribbon color=#201821 roughness=.83 grain=.48
+paint red_ink part=ribbon_lower color=#941F24 roughness=.78 grain=.42 metallic=0
+mask summit op=curvature mask_range=[.08,.56]
+mask flake op=noise seed=72 scale_m=.006 threshold=.62 falloff=.09
+mask nick op=multiply a=summit b=flake
+paint exposed material=Vermilion use_mask=nick color=#998C76 metallic=.74 roughness=.49 opacity=.71
+decal numbers part=digits kind=text axis=y angle=180 text="1  2  3  4  5  6  7  8  9  0  -" size_m=[.196333,.00745] color=#202127 thickness=.159
+decal upper_case part=qwerty kind=text axis=y angle=180 text="Q  W  E  R  T  Y  U  I  O  P  /" size_m=[.196333,.00745] color=#202127 thickness=.159
+decal mid_case part=home kind=text axis=y angle=180 text="A  S  D  F  G  H  J  K  L  -  ." size_m=[.196333,.00745] color=#202127 thickness=.159
+decal low_case part=lower kind=text axis=y angle=180 text="Z  X  C  V  B  N  M  .  .  /" size_m=[.177333,.00745] color=#202127 thickness=.159
+decal up part=shift kind=arrow axis=y angle=90 center=[.95,.5] size_m=[.009,.008] mirror=x color=#FFEDC9
+decal backspace part=margins kind=arrow axis=y center=[.039,.5] size_m=[.009,.008] color=#FFEDC9
+decal margin_mark part=margins kind=text axis=y angle=180 center=[.961,.5] text="M" size_m=[.007,.008] color=#FFEDC9
+decal left_stop part=indent kind=arrow axis=y angle=180 size_m=[.008,.007] color=#FFEDC9
+decal stop part=tab kind=text axis=y angle=180 text="TAB" size_m=[.016,.006] color=#FFEDC9
+decal return_key part=enter kind=arrow axis=y size_m=[.012,.008] color=#FFEDC9
+decal lock_key part=lock kind=ring axis=y size_m=[.007,.007] color=#FFEDC9
+decal dateline part=manuscript kind=text axis=-z center=[.3786,.19] text="GENOVA / 12 MAY 1958" color=#452B29 size_m=[.112,.0073] thickness=.151 roughness=.79
+decal dispatch part=manuscript kind=text axis=-z center=[.501,.329] text="THE LAST FERRY LEAVES AT SIX." color=#26282B size_m=[.1624,.0073] thickness=.151 roughness=.79
+decal closing part=manuscript kind=text axis=-z center=[.4195,.416] text="I HAVE TWO FRAMES LEFT." color=#26282B size_m=[.1288,.0073] thickness=.151 roughness=.79

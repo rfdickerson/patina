@@ -39,6 +39,61 @@ class ProjectionDiagnostics(unittest.TestCase):
         panels(self.low)
         self.args = (self.low, "--resolution", "256", "--high-source", self.high)
 
+    def displacement(self, path):
+        png = path.read_bytes()
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(struct.unpack_from(">IIBB", png, 16), (256, 256, 16, 0))
+        return [struct.unpack(">256H", row) for row in pixels(path, bytes_per_pixel=2)]
+
+    def test_signed_displacement_and_preview(self):
+        # Parallel faces have identical normals even when the hatch moves.
+        # Recipe grain may perturb those normals but must not move the surface.
+        cage = 1/32
+        for offset in (-1/128, 0, 1/128):
+            with self.subTest(offset=offset):
+                panels(self.high, z=offset)
+                raw = self.root/f"{offset}.displacement.png"
+                view = self.root/f"{offset}.png"
+                report = command("eval", *self.args, "--cage-m", str(cage), "--match-parts",
+                                 "--code", "paint finish all=true bump_m=.002 scale_m=.1",
+                                 "--part", "hatch", "--view", "front", "--size", "64",
+                                 "--channel", "displacement", "--out", raw, "--out", view)
+                meta = report["atlas"]["displacement"]
+                self.assertEqual(meta["zeroCode"], 32768)
+                self.assertAlmostEqual(meta["metersPerCode"], cage/32767, delta=1e-12)
+                self.assertAlmostEqual(meta["min_m"], min(0, offset))
+                self.assertAlmostEqual(meta["max_m"], max(0, offset))
+                code = 32768 + round(32767 * offset/cage)
+                self.assertEqual({v for row in self.displacement(raw) for v in row}, {32768, code})
+                self.assertEqual(list(pixels(view))[32][96:99], bytes([round(255*code/65535)]) * 3)
+
+    def test_displacement_package_misses_and_padding(self):
+        # The donor covers the left half of each scanline on the receiving triangle.
+        mesh_fixture(self.low, [(0,0,0), (1,0,0), (0,1,0)], [(.125,.125), (.875,.125), (.125,.875)])
+        mesh_fixture(self.high, [(0,0,.01), (.5,0,.01), (0,1,.01)])
+        args = (*self.args, "--uv-mode", "preserve", "--uv-padding", "3")
+        dest = self.root/"package"
+        report = command("bake", *args, "--size", "64", "--out", dest)
+        self.assertGreater(report["atlas"]["projection"]["missedTexels"], 0)
+        self.assertIn("displacement.png", json.loads((dest/"manifest.json").read_bytes())["files"])
+        raw = self.root/"export.displacement.png"
+        command("export", *args, "--out", raw)
+        self.assertEqual(raw.read_bytes(), (dest/"displacement.png").read_bytes())
+        atlas = self.displacement(raw)
+        self.assertAlmostEqual(atlas[64][64], 49152, delta=1)
+        self.assertEqual(atlas[64][30], atlas[64][64])  # two pixels into the UV gutter
+        self.assertEqual(atlas[64][180], 32768)  # inside the chart, outside the donor
+        self.assertEqual(atlas[220][220], 32768)  # unused atlas
+
+    def test_displacement_requires_high_source(self):
+        for tool, options, name in (("export", (), "missing.displacement.png"),
+                                    ("preview", ("--channel", "displacement"), "missing.png")):
+            path = self.root/name
+            error = command(tool, self.low, "--resolution", "256", *options, "--out", path,
+                            success=False)
+            self.assertIn("high_source", error)
+            self.assertFalse(path.exists())
+
     def test_conservative_edges_on_identical_geometry(self):
         # Perimeter texels clamp onto triangle edges. A rounded world-space
         # position used to miss 184 rays here, 17 on the small bolts alone.

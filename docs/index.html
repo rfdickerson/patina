@@ -4,14 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Patina 1.0 — PBR texturing for AI game development</title>
-<meta name="description" content="Try four smart materials on a robot and a spacecraft. Bake layered finishes, decals and Godot-ready textures locally with Patina 1.0 for MCP and the CLI.">
+<meta name="description" content="Watch Codex edit a robot’s finish, fix a failed bake and export a game asset with Patina MCP. Try smart materials and download the models and recipes.">
 <meta name="theme-color" content="#10151b">
 <link rel="stylesheet" href="patina.css">
+<script defer src="demos/keeper-bake.js"></script>
+<script defer src="demos/keeper-session.js"></script>
+<script defer src="demos/keeper-joint.js"></script>
+<script defer src="demos/breakwater.js"></script>
+<script defer src="demos/field-notes/recipes.js"></script>
+<script defer src="demos/uv-study/results.js"></script>
+<script defer src="demos/uv-study/vera/results.js"></script>
+<script defer src="demos/uv-study/lido/results.js"></script>
 <script defer src="patina.js"></script>
 </head>
 <body>
 <header><nav class="wrap"><a class="logo" href="#top"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff8548" d="M2 10 18 1l16 9-16 9zm0 5 16 9 16-9v6l-16 9-16-9zM2 26l12 7v3L2 30z"/></svg>Patina</a>
-<a href="#presets">Materials</a><a href="#demos">Demos</a><a href="#normals">Normal maps</a><a href="#finishes">Finishes</a><a href="#benchmarks">Benchmarks</a><a href="#start">Connect</a>
+<a href="#workflow">Codex</a><a href="#field-notes">Field Notes</a><a href="#uv">UVs</a><a href="#presets">Materials</a><a href="#demos">Demos</a><a href="#bake">Baking</a><a href="#normals">Normal maps</a><a href="#finishes">Finishes</a><a href="#benchmarks">Benchmarks</a><a href="#start">Connect</a>
 <a class="git" href="https://github.com/rfdickerson/patina">GitHub</a></nav></header>
 <main id="top">
 <section class="hero wrap" id="studio">
@@ -19,7 +27,7 @@
 <div class="eyebrow">PBR TEXTURING &nbsp; / &nbsp; V1.0.0</div>
 <h1>Give your agent a <em>texture studio.</em></h1>
 <p>Describe the paint, markings and wear on a 3D model. Your agent turns that brief into an editable recipe. Patina bakes the textures on your CPU.</p>
-<div class="buttons"><a class="primary" href="#presets">Try smart materials</a><a href="#start">Connect your agent</a></div>
+<div class="buttons"><a class="primary" href="#workflow">Watch Codex work</a><a href="#start">Connect your agent</a></div>
 </div>
 <div class="studio" id="comet">
 <div class="toolbar"><span id="assetName">PEREGRINE</span><span>DRAG TO COMPARE</span></div>
@@ -31,22 +39,235 @@
 <span class="tag left">Source</span><span class="tag right">Patina</span>
 </div>
 <div class="switch" aria-label="Choose model" role="group">
-<button aria-pressed="true" data-key="peregrine">Spaceship</button><button aria-pressed="false" data-key="comet" data-before="clean">Gas station</button><button aria-pressed="false" data-key="rook">Robot</button><button aria-pressed="false" data-key="radio">Radio</button>
+<button aria-pressed="true" data-key="peregrine">Spaceship</button><button aria-pressed="false" data-key="comet" data-before="clean">Gas station</button><button aria-pressed="false" data-key="rook">Rook 12</button><button aria-pressed="false" data-key="keeper">Harbor Keeper</button>
 </div></div>
 </section>
 <div class="strip"><div class="wrap"><span>GLB + Sculta</span><span>Local CPU baking</span><span>MCP + CLI</span><span>Linux + Windows</span></div></div>
-<section class="wrap split" id="presets" aria-labelledby="presetsTitle">
+<section class="wrap band" id="workflow" aria-labelledby="workflowTitle">
+<div class="eyebrow" id="pipeline">RECORDED SESSION / PATINA MCP</div>
+<div class="session-heading">
+<h2 id="workflowTitle">Watch Codex refit <em>Harbor Keeper.</em></h2>
+<button class="primary" id="playSession"><svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><path d="M1 0v14l12-7z"/></svg><span>Play session</span></button>
+</div>
+<div class="session-player">
+<div class="session-track" role="group" aria-label="Codex workflow steps">
+<button data-step="brief" aria-pressed="true"><span>01</span> Brief</button>
+<button data-step="edit" aria-pressed="false"><span>02</span> Edit</button>
+<button data-step="inspect" aria-pressed="false"><span>03</span> Inspect</button>
+<button data-step="failure" aria-pressed="false"><span>04</span> Failed bake</button>
+<button data-step="repair" aria-pressed="false"><span>05</span> Repair</button>
+<button data-step="export" aria-pressed="false"><span>06</span> Export</button>
+</div>
+<div class="session-stage">
+<div class="session-story" aria-live="polite" aria-atomic="true">
+<div class="session-tool"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l6 6-6 6m8-1h8"/></svg><span id="sessionTool"></span></div>
+<h3 id="sessionTitle"></h3>
+<p id="sessionNote"></p>
+<pre id="sessionOutput"></pre>
+</div>
+<div class="session-controls">
+<button id="viewCalls" aria-haspopup="dialog">View MCP calls</button>
+<button id="prevStep" aria-label="Previous step">←</button>
+<button id="nextStep">Next <span aria-hidden="true">→</span></button>
+</div>
+<div class="session-render">
+<img id="sessionImage" src="demos/hk-original.png" width="960" height="960" alt="Harbor Keeper HK-07 in teal and cream enamel" fetchpriority="low">
+</div>
+<div class="switch" id="sessionViews" role="group" aria-label="Compare session previews"></div>
+</div>
+</div>
+<div class="session-files links">
+<strong>HK-08 rescue variant</strong>
+<a href="demos/hk-08.glb" download>Game model (GLB)</a>
+<a href="demos/harbor-keeper.displacement.png" download>Displacement (PNG)</a>
+<a href="demos/hk-08-recipe.zip" download>Recipes and session (ZIP)</a>
+<a href="#bakeRecipe">Build both variants ↓</a>
+</div>
+<details id="tryKeeper">
+<summary>Try this workflow in Codex or Claude Code</summary>
+<p>Extract the <a href="demos/hk-08-recipe.zip" download>recipe ZIP</a> under your <a href="#start">Patina MCP root</a> and put Sculta on your path. Tell your agent the folder’s name, then paste this brief.</p>
+<div class="codebox">
+<pre id="rescueBrief">Use Patina MCP to inspect game.sculta with original.json. Turn Harbor Keeper into the HK-08 rescue variant. Apply the first four edits in rescue.txt, then preview both ID markings. Check the rear vent and apply the last edit to fit the number below it.
+
+Bake at 2048 with keeper.sculta as the high source. Match parts and require zero projection misses. Start with a 1 mm cage to reproduce the failure. Show the issues view, identify the failed part and correct the cage without relaxing the limit. Export a Godot GLB under 25,000 triangles and both maps to a fresh folder. Show the result and report any warnings.</pre>
+<div class="toolbar"><span>PATINA MCP</span><button id="copyBrief" aria-live="polite">Copy brief</button></div>
+</div>
+</details>
+<dialog id="sessionDialog" aria-labelledby="callsTitle">
+<div class="toolbar"><span id="callsTitle">Patina MCP</span><form method="dialog"><button autofocus>Close ×</button></form></div>
+<p>Recorded tool arguments and selected response fields. The ZIP includes the full sequence in <code>session.json</code>.</p>
+<pre id="sessionLog" tabindex="0"></pre>
+</dialog>
+</section>
+<section class="wrap band" id="field-notes" aria-labelledby="fieldTitle">
+<div class="eyebrow">FIELD NOTES &nbsp; / &nbsp; GENOVA, 1958</div>
+<div class="field-heading">
+<h2 id="fieldTitle">From greyscale to <em>PBR.</em></h2>
+<div class="field-models" role="group" aria-label="Choose a Field Notes model">
+<button data-study="vera" aria-pressed="true" aria-controls="vera fieldCode">
+  <img src="demos/field-notes/vera-pbr.webp" alt="" fetchpriority="low"><span>Vera 66<small>Camera</small></span>
+</button>
+<button data-study="linea" aria-pressed="false" aria-controls="linea fieldCode">
+  <img src="demos/field-notes/linea-pbr.webp" alt="" fetchpriority="low"><span>Linea<small>Typewriter</small></span>
+</button>
+<button data-study="lido" aria-pressed="false" aria-controls="lido fieldCode">
+  <img src="demos/field-notes/lido-pbr.webp" alt="" fetchpriority="low"><span>Lido 125<small>Scooter</small></span>
+</button>
+</div>
+</div>
+<div class="field-stage">
+<figure id="vera">
+<div class="viewer" id="veraViewer">
+<img src="demos/field-notes/vera-pbr.webp" alt="Vera 66 twin-lens camera with oxblood leatherette, nickel trim and blue optics" fetchpriority="low">
+<img src="demos/field-notes/vera-clay.webp" alt="Vera 66 camera in matte grey" fetchpriority="low">
+<div class="divider" aria-hidden="true"><b>‹&nbsp;›</b></div>
+<input id="veraSplit" type="range" min="0" max="100" value="37" aria-label="Compare the Vera 66 mesh and PBR finish">
+<span class="tag left">Greyscale</span><span class="tag right">PBR</span>
+</div>
+<figcaption>
+<p>Drag across the lenses. The blue coating reflects a sharp highlight while the leatherette scatters the light.</p>
+<div class="links"><a download href="demos/field-notes/vera.glb">2K model (GLB)</a><a download href="demos/field-notes/vera.zip">Mesh and recipe (ZIP)</a><a href="#uv-vera">Compare UV maps</a></div>
+</figcaption>
+</figure>
+<figure id="linea" hidden>
+<div class="viewer" id="lineaViewer">
+<img src="demos/field-notes/linea-pbr.webp" alt="Linea typewriter with red lacquer, ivory keys and a typed dispatch" fetchpriority="low">
+<img src="demos/field-notes/linea-clay.webp" alt="Linea typewriter in matte grey with blank keys and paper" fetchpriority="low">
+<div class="divider" aria-hidden="true"><b>‹&nbsp;›</b></div>
+<input id="lineaSplit" type="range" min="0" max="100" value="50" aria-label="Compare the Linea mesh and PBR finish">
+<span class="tag left">Greyscale</span><span class="tag right">PBR</span>
+</div>
+<figcaption>
+<p>Drag across the keys. One decal spans each letter row. Three more print the dispatch on the curved paper.</p>
+<div class="links"><a download href="demos/field-notes/linea.glb">2K model (GLB)</a><a download href="demos/field-notes/linea.zip">Mesh and recipe (ZIP)</a><a href="#uv-linea">Compare UV maps</a></div>
+</figcaption>
+</figure>
+<figure id="lido" hidden>
+<div class="viewer" id="lidoViewer">
+<img src="demos/field-notes/lido-pbr.webp" alt="Lido 125 scooter in turquoise enamel with a leather saddle and travel case" fetchpriority="low">
+<img src="demos/field-notes/lido-clay.webp" alt="Lido 125 scooter and travel case in matte grey" fetchpriority="low">
+<div class="divider" aria-hidden="true"><b>‹&nbsp;›</b></div>
+<input id="lidoSplit" type="range" min="0" max="100" value="50" aria-label="Compare the Lido 125 mesh and PBR finish">
+<span class="tag left">Greyscale</span><span class="tag right">PBR</span>
+</div>
+<figcaption>
+<p>Drag across the enamel. A curvature mask places chips on raised edges, and a height mask keeps dust near the wheels.</p>
+<div class="links"><a download href="demos/field-notes/lido.glb">2K model (GLB)</a><a download href="demos/field-notes/lido.zip">Mesh and recipe (ZIP)</a><a href="#uv-lido">Compare UV maps</a></div>
+</figcaption>
+</figure>
+<div class="codebox" id="fieldCode">
+<div class="toolbar"><span>Patina code</span><button id="fieldExpand" aria-haspopup="dialog">Expand</button><button id="fieldCopy" aria-live="polite">Copy</button></div>
+<pre id="fieldSource" tabindex="0" aria-labelledby="fieldName"></pre>
+<div class="toolbar"><span id="fieldName" aria-live="polite"></span><a id="fieldSave">Save .txt</a></div>
+</div>
+</div>
+<dialog id="fieldDialog" aria-labelledby="fieldName"></dialog>
+</section>
+<section class="wrap band" id="uv" aria-labelledby="uvTitle">
+<div class="eyebrow">FIELD NOTES &nbsp; / &nbsp; UV MAPPING</div>
+<div class="field-heading">
+<h2 id="uvTitle">Compare <em>UV maps.</em></h2>
+<div class="field-models" role="group" aria-label="Choose a UV comparison">
+<button id="uv-vera" data-uv-study="vera" aria-pressed="false" aria-controls="uvResults">
+<img src="demos/field-notes/vera-pbr.webp" alt=""><span>Vera 66<small>Camera</small></span>
+</button>
+<button id="uv-linea" data-uv-study="linea" aria-pressed="true" aria-controls="uvResults">
+<img src="demos/field-notes/linea-pbr.webp" alt=""><span>Linea<small>Typewriter</small></span>
+</button>
+<button id="uv-lido" data-uv-study="lido" aria-pressed="false" aria-controls="uvResults">
+<img src="demos/field-notes/lido-pbr.webp" alt=""><span>Lido 125<small>Scooter</small></span>
+</button>
+</div>
+</div>
+<div id="uvResults">
+<div class="uv-controls">
+<div aria-live="polite"><strong id="uvName">Linea</strong><span id="uvMesh">31,678 matched triangles</span></div>
+<div class="switch" role="group" aria-label="Compare UV layouts">
+<button data-uv-view="stretch" aria-pressed="true">Stretch</button>
+<button data-uv-view="atlas" aria-pressed="false">UV maps</button>
+<button data-uv-view="checker" aria-pressed="false">Checker</button>
+</div>
+</div>
+<div class="uv-views">
+<figure id="uvMeshy">
+<figcaption>Meshy UV Unwrap <strong>20.46% above 1.25×</strong></figcaption>
+<a href="demos/uv-study/meshy-stretch.webp" aria-label="Open the full-size Meshy comparison image">
+<img src="demos/uv-study/meshy-stretch.webp" alt="Meshy stretch on Linea, with red across the hood and front edge" fetchpriority="low">
+</a>
+</figure>
+<figure id="uvSmart">
+<figcaption>Patina Smart UV <strong>3.69% above 1.25×</strong></figcaption>
+<a href="demos/uv-study/smart-stretch.webp" aria-label="Open the full-size Patina comparison image">
+<img src="demos/uv-study/smart-stretch.webp" alt="Patina stretch on the same Linea, with a teal hood and a narrow red strip on the front edge" fetchpriority="low">
+</a>
+</figure>
+</div>
+<div id="uvLegend" aria-label="UV stretch ratio">
+<span>Stretch</span><span><i></i>Up to 1.05×</span><span><i></i>1.05–1.25×</span><span><i></i>1.25–1.5×</span><span><i></i>Over 1.5×</span>
+</div>
+<p id="uvNote" aria-live="polite">The percentages show how much surface stretches beyond 1.25×. Look around the typebars. Most of the hood turns teal with Patina, while a strip along the front still stretches.</p>
+<div class="uv-sampling">
 <div>
-<div class="eyebrow">SMART MATERIALS / NEW IN 1.0</div>
+<h3>Which triangles get a texel?</h3>
+<p>Keep both UV maps fixed and change the texture size. Each count shows how many triangles get no pixel of their own.</p>
+<p id="uvDiagnostic" hidden><strong>Diagnostic only.</strong> <span></span></p>
+<div class="switch" role="group" aria-label="Texture resolution in pixels per side">
+<button data-uv-grid="1024" aria-pressed="false">1,024</button>
+<button data-uv-grid="2048" aria-pressed="false">2,048</button>
+<button data-uv-grid="3072" aria-pressed="true">3,072</button>
+<button data-uv-grid="4096" aria-pressed="false">4,096</button>
+</div>
+</div>
+<div class="uv-counts" aria-live="polite" aria-atomic="true">
+<div>Meshy UV Unwrap <strong id="meshyMissed">808</strong></div>
+<div>Patina Smart UV <strong id="smartMissed">2</strong></div>
+<p id="uvSummary"></p>
+</div>
+</div>
+<p class="uv-method"></p>
+<details id="uvMethod">
+<summary>How we compared the two UV maps</summary>
+<p><a href="https://docs.meshy.ai/en/api/uv-unwrap">Meshy UV Unwrap</a> accepts up to 40,000 faces. <span id="uvInput"></span></p>
+<p id="uvGeometry"></p>
+<p>A 1.25× stretch ratio means a circle on the surface becomes an ellipse 25% longer along one axis in UV space. We measure the two principal scales per triangle and weight the results by 3D area. <span id="uvPercentile"></span></p>
+<p>We preserved Meshy’s spacing. Patina packed at 3,072 pixels per side with two pixels of padding. Atlas usage counts the area inside triangles once and excludes padding. Each checker uses 64 squares per side, the same camera and the same lights.</p>
+<p id="uvValidation"></p>
+<p>A pixel center inside a triangle takes priority. At edges, a nearby face can claim a remaining pixel. The count can rise when a finer grid moves pixel centers off thin faces. Each comparison measures one Meshy export on the selected model.</p>
+<pre id="uvCommands">patina eval meshy-uv.glb --uv-mode smart --uv-padding 2 --resolution 3072 --strict --out rebuilt.glb
+patina eval meshy-uv.glb --uv-mode preserve --resolution 3072 --strict --dry-run
+patina eval smart-uv.glb --uv-mode preserve --resolution 3072 --strict --dry-run</pre>
+</details>
+<div class="links">
+<a id="uvDownload" download href="demos/uv-study/linea-uv.zip">Both UV layouts, results and measurement script (ZIP)</a>
+<a id="uvFinished" href="#linea">See the finished typewriter</a>
+</div>
+</div>
+</section>
+<section class="wrap split" id="presets" aria-labelledby="presetsTitle">
+<div class="material-panel">
+<div>
+<div class="eyebrow">SMART MATERIALS / 12 PRESETS</div>
 <h2 id="presetsTitle">One finish.<br>Two machines.</h2>
-<p>Pick a material for Rook’s shell, then switch to Peregrine. The same preset follows the edges and recesses of each model.</p>
+<p>Choose a finish and switch models. One Patina MCP edit updates the shell on either machine while keeping its markings.</p>
+</div>
 <div class="looks" role="group" aria-label="Shell material">
 <button data-preset="chipped_enamel" aria-pressed="true">Chipped enamel</button>
-<button data-preset="oxidized_aluminum" aria-pressed="false">Oxidized aluminum</button>
+<button data-preset="salt_stained_paint" aria-pressed="false">Salt-stained paint</button>
+<button data-preset="rusted_iron" aria-pressed="false">Rusted iron</button>
+<button data-preset="aged_brass" aria-pressed="false">Aged brass</button>
 <button data-preset="greased_steel" aria-pressed="false">Greased steel</button>
+<button data-preset="brushed_steel" aria-pressed="false">Brushed steel</button>
+<button data-preset="oxidized_aluminum" aria-pressed="false">Oxidized aluminum</button>
+<button data-preset="heat_tinted_titanium" aria-pressed="false">Heat-tinted titanium</button>
+<button data-preset="weathered_wood" aria-pressed="false">Weathered wood</button>
+<button data-preset="worn_leather" aria-pressed="false">Worn leather</button>
+<button data-preset="carbon_fiber" aria-pressed="false">Carbon fiber</button>
 <button data-preset="muddy_rubber" aria-pressed="false">Muddy rubber</button>
 </div>
-<p id="surfaceNote" aria-live="polite">Orange paint breaks away along raised edges, exposing the darker metal underneath.</p>
+<div class="material-links">
+<a class="accent" href="demos/smart-materials.zip" download>Both models and 24 recipes (ZIP) ↓</a>
+<a href="#joint">Follow a moving part ↓</a>
+</div>
 </div>
 <figure>
 <div class="switch" role="group" aria-label="Compare models">
@@ -54,16 +275,65 @@
 <button data-model="peregrine" aria-pressed="false">Peregrine</button>
 </div>
 <img id="surface" fetchpriority="low" src="demos/rook-chipped_enamel.webp" alt="Chipped enamel on Rook 12’s front hatch">
-<figcaption><span id="surfaceName">Chipped enamel</span><a id="surfaceRecipe" download href="demos/rook-chipped_enamel.json">Download recipe (JSON)</a></figcaption>
+<figcaption>
+<div><span id="surfaceName">Chipped enamel</span><a id="surfaceRecipe" download href="demos/rook-chipped_enamel.json">Download recipe (JSON)</a></div>
+<p id="surfaceNote" aria-live="polite">Orange paint breaks away along raised edges, exposing the darker metal underneath.</p>
+<div class="material-edit"><code id="surfaceEdit">set shell preset=chipped_enamel color=#FF7028 axis=null</code><button id="copySurface" aria-live="polite">Copy edit</button></div>
+</figcaption>
 </figure>
+</section>
+<section class="wrap split reverse" id="joint" aria-labelledby="jointTitle">
+<div class="joint-intro">
+<div class="eyebrow">GEOMETRY-AWARE MATERIALS</div>
+<h2 id="jointTitle">Move the cuff.<br><em>The grease follows.</em></h2>
+<p>Slide the orange cuff along Harbor Keeper’s hydraulic lift. Watch the dark rings on the piston move with it. Switch to Mask to see exactly where Patina applies the grease.</p>
+</div>
+<figure>
+<div class="switch" role="group" aria-label="Piston finish">
+<button data-joint="oil" aria-pressed="true">Greased</button>
+<button data-joint="clean" aria-pressed="false">Clean</button>
+<button data-joint="base" aria-pressed="false">Base color</button>
+<button data-joint="mask" aria-pressed="false">Mask</button>
+</div>
+<img id="jointImage" loading="lazy" src="demos/joint-321-oil.png" width="800" height="800" alt="Dark grease rings on the piston beside the orange cuff">
+<figcaption>
+<label for="jointPosition">Cuff position</label>
+<output for="jointPosition" id="jointValue">321 mm</output>
+<input type="range" min="261" max="381" step="30" value="321" id="jointPosition">
+</figcaption>
+</figure>
+<div class="joint-results">
+<div class="joint-report" aria-live="polite">
+<div>Grease mask <strong id="jointCount"></strong></div>
+<div>Other parts affected <strong id="jointSpill"></strong></div>
+<div>Projection misses <strong id="jointMisses"></strong></div>
+</div>
+<p>Five 2K bakes use one recipe. Codex changes the cuff position in both Sculta models and asks Patina to reapply the finish through MCP.</p>
+<details>
+<summary>See the three recipe edits</summary>
+<p>Starting with HK-07, paint the cuff orange. Measure distance to the cuff with <code>near_path</code> and use <code>path</code> to restrict the mask to the piston. The grease stays at full strength within 4 mm and fades to zero at 42 mm.</p>
+<pre id="jointCode"></pre>
+<div class="toolbar"><span>Patina MCP · eval</span><button id="copyJoint">Copy</button></div>
+<p>After changing <code>_cuff_mm</code> in both Sculta files, call <code>eval</code> again. Include <code>high_source</code> to reload the detailed mesh too.</p>
+<pre>{"rebind":true,"source":"game.sculta",
+ "high_source":"keeper.sculta",
+ "mask_view":"contact","preview":true,
+ "view":"front","zoom":5.1,"focus":[0.76,0.363]}</pre>
+<p>Check <code>atlas.proximity.contact.byPart</code> for hits outside the piston. The ZIP includes all three edits.</p>
+</details>
+<a href="demos/keeper-joint.zip" download>Download both models and the recipe (ZIP) ↓</a>
+</div>
 </section>
 <section class="wrap split" id="demos" aria-labelledby="demosTitle">
 <div>
 <div class="eyebrow">INTERACTIVE DEMOS</div>
 <h2 id="demosTitle">Look closer.</h2>
 <div class="demo-menu" role="group" aria-label="Choose a demo">
-<button aria-pressed="true" aria-controls="materials">
-  <img fetchpriority="low" src="demos/radio-shaded.webp" alt=""><span>Material channels<small>Coast 88 radio</small></span>
+<button aria-pressed="true" aria-controls="breakwater">
+  <img fetchpriority="low" src="demos/breakwater-60-1.webp" alt=""><span>Breakwater shield<small>Rust amount &amp; color</small></span>
+</button>
+<button aria-pressed="false" aria-controls="harbor-keeper">
+  <img fetchpriority="low" src="demos/keeper-shaded.png" alt=""><span>Harbor Keeper<small>Material channels</small></span>
 </button>
 <button aria-pressed="false" aria-controls="lighting">
   <img fetchpriority="low" src="demos/hangar-240.webp" alt=""><span>Hangar lighting<small>Peregrine</small></span>
@@ -71,21 +341,50 @@
 <button aria-pressed="false" aria-controls="decals">
   <img fetchpriority="low" src="demos/panel-badge-stripes-vent.webp" alt=""><span>Decals &amp; relief<small>Service panel 07</small></span>
 </button>
-<button aria-pressed="false" aria-controls="workshop">
-  <img fetchpriority="low" src="demos/open-bay.webp" alt=""><span>Workshop tour<small>Comet Motor Service</small></span>
-</button>
 </div>
 </div>
-<figure id="materials">
-<img fetchpriority="low" src="demos/radio-shaded.webp" alt="Close-up of the Coast 88 radio with orange enamel, brass trim and an ivory face">
-<div class="switch" role="group" aria-label="Coast 88 material channel">
-<button aria-pressed="true" data-frame="radio-shaded">Shaded</button>
-<button aria-pressed="false" data-frame="radio-base" data-note="Base color shows the printed dial, worn paint and grille without studio lighting.">Base color</button>
-<button aria-pressed="false" data-frame="radio-roughness" data-note="Rough surfaces appear lighter. Compare the dark, glossy dial with the matte grille.">Roughness</button>
-<button aria-pressed="false" data-frame="radio-metallic" data-note="Brass trim and steel hardware show up bright against the painted case.">Metallic</button>
+<figure id="breakwater">
+<div class="shield-stage">
+<canvas width="960" height="960" role="img" aria-label="Breakwater shield with a rusted iron rim and boss over painted oak"></canvas>
+<button id="shieldZoom" aria-pressed="false">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+<circle cx="8" cy="8" r="6"/><path d="M12.5 12.5 18 18M5.5 8h5"/><path d="M8 5.5v5"/>
+</svg>Detail</button>
 </div>
-<figcaption><p aria-live="polite">Switch channels to see why the brass trim reflects light differently from the enamel.</p>
-<a href="demos/coast-88.zip" download>Model &amp; recipe (ZIP)</a></figcaption>
+<div class="rust-controls" role="group" aria-label="Shield finish">
+<label for="rustAmount">Rust amount</label>
+<input id="rustAmount" type="range" min="0" max="100" value="60">
+<output for="rustAmount">60%</output>
+<label for="rustColor">Rust color</label>
+<input id="rustColor" type="range" min="0" max="100" value="50">
+<output for="rustColor">#953C17</output>
+<button id="rustReset">Reset</button>
+</div>
+<figcaption>
+<p>Rust spreads over the iron, leaving the oak and brass unchanged. This preview blends 16 Patina renders. Save the recipe with the extracted source files to bake your finish.</p>
+<div class="downloads">
+<a id="shieldRecipe">Save recipe (JSON)</a>
+<a href="demos/breakwater-recipe.zip" download>Source files (ZIP)</a>
+<a href="demos/breakwater.glb" download>Default shield (GLB)</a>
+</div>
+</figcaption>
+</figure>
+<figure id="harbor-keeper" hidden>
+<img fetchpriority="low" src="demos/keeper-shaded.png" alt="Harbor Keeper maintenance robot with a brass lens ring and weathered teal and ivory enamel">
+<div class="switch" role="group" aria-label="Harbor Keeper material channel">
+<button aria-pressed="true" data-frame="keeper-shaded">Shaded</button>
+<button aria-pressed="false" data-frame="keeper-base" data-note="Follow the teal stripe around the shell. Base color shows the worn paint without reflections or shadows.">Base color</button>
+<button aria-pressed="false" data-frame="keeper-roughness" data-note="Dark areas reflect sharp highlights. Lighter areas scatter light across the worn finish.">Roughness</button>
+<button aria-pressed="false" data-frame="keeper-metallic" data-note="The brass lens ring and steel joints appear bright. Paint and rubber stay dark.">Metallic</button>
+<button aria-pressed="false" data-frame="keeper-normal" data-note="Look for the raised drops on the lens and the dents in the paint. The downloadable PNG lays them out on the robot’s UVs.">Normal</button>
+</div>
+<figcaption><p aria-live="polite">Watch how the raindrops catch the light on the brass and glass. The GLB includes the 2K normal map.</p>
+<div class="downloads">
+<a href="demos/harbor-keeper.glb" download>Download GLB</a>
+<a href="demos/harbor-keeper.normal.png" download>Normal map (PNG)</a>
+<a href="#workflow">Watch Codex edit HK-07 ↑</a>
+<a href="#bake">Explore the bake ↓</a>
+</div></figcaption>
 </figure>
 <figure id="lighting" hidden>
 <img fetchpriority="low" src="demos/hangar-240.webp" alt="Peregrine cockpit reflecting the hangar lights at 240 degrees">
@@ -106,17 +405,6 @@
 </div>
 <figcaption><p>Toggle the markings one at a time. The vent gets its depth from a grayscale stamp on the flat panel.</p>
 <a href="#normals">Light the vent</a></figcaption>
-</figure>
-<figure id="workshop" hidden>
-<img fetchpriority="low" src="demos/open-bay.webp" alt="Comet’s open service bay with a hydraulic lift and striped ramps">
-<div class="switch" role="group" aria-label="Comet workshop camera">
-<button aria-pressed="true" data-frame="open-bay">Bay 02</button>
-<button aria-pressed="false" data-frame="workshop" data-note="From the lift, look past the ramps to the whitewall tires and the engine on its stand.">Lift</button>
-<button aria-pressed="false" data-frame="tools" data-note="The workbench light catches the steel tools. The wall behind them shows stains and chipped paint.">Tools</button>
-<button aria-pressed="false" data-frame="glazing" data-note="Look through the glass of bay 01 to see the engine behind the rusted door frame.">Bay 01</button>
-</div>
-<figcaption><p aria-live="polite">Godot uses Patina’s rust mask to add fine chips to the door frame. Inside, the sheltered lift keeps its paint.</p>
-<a href="#comet">Compare finishes</a></figcaption>
 </figure>
 </section>
 <section class="wrap split" id="normals">
@@ -154,6 +442,68 @@
 </div>
 <figcaption><span id="normalTitle">Mapped surface</span><a download href="demos/vent-normal.png">Download normal preview</a></figcaption>
 </figure>
+</section>
+<section class="wrap band" id="bake" aria-labelledby="bakeTitle">
+<div class="bake-study">
+<div>
+<div class="eyebrow">HIGH TO LOW / HARBOR KEEPER</div>
+<h2 id="bakeTitle">Bake the detail.<br><em id="reduction"></em></h2>
+<p>One Sculta design produces both meshes. Patina matches their parts, unwraps the game mesh and bakes the lens grooves and screw slots into two maps.</p>
+<dl class="bake-stats">
+<div><dt>High poly</dt><dd id="highCount"></dd></div>
+<div><dt>Game mesh</dt><dd id="gameCount"></dd></div>
+<div><dt>Ray misses</dt><dd id="missCount"></dd></div>
+</dl>
+<div class="buttons">
+<a class="primary" download href="demos/harbor-keeper.glb">Game model (GLB)</a>
+<a class="accent" href="#bakeRecipe">See the pipeline ↓</a>
+</div>
+<div class="links">
+<a download href="demos/harbor-keeper.normal.png">2K normal map</a>
+<a download href="demos/harbor-keeper.displacement.png">2K displacement map</a>
+</div>
+</div>
+<figure>
+<div class="switch" role="group" aria-label="Compare baking stages">
+<button aria-pressed="true" data-bake="result">Result</button>
+<button aria-pressed="false" data-bake="mesh">Topology</button>
+<button aria-pressed="false" data-bake="transfer">Transfer</button>
+<button aria-pressed="false" data-bake="shaded">Finish</button>
+<button aria-pressed="false" data-bake="normal">Normal</button>
+<button aria-pressed="false" data-bake="displacement">Displacement</button>
+</div>
+<div class="viewer" id="bakeViewer">
+<img src="demos/keeper-game.png" alt="Finished Harbor Keeper game mesh" fetchpriority="low">
+<img src="demos/keeper-high-wire.png" alt="High-poly lens assembly in wireframe" fetchpriority="low">
+<div class="divider" aria-hidden="true"><b>‹&nbsp;›</b></div>
+<input type="range" aria-label="Compare high poly and baked game mesh" min="0" max="100" value="40">
+<span class="tag left">High poly</span><span class="tag right">Baked game mesh</span>
+</div>
+<figcaption aria-live="polite" id="bakeNote">Drag across the lens to compare the high-poly wireframe with the finished game mesh.</figcaption>
+</figure>
+</div>
+<details id="bakeRecipe">
+<summary>Build two Harbor Keeper variants from one pipeline</summary>
+<p>HK-07 and the orange <a href="#workflow">HK-08 rescue robot</a> share a mesh and a finish recipe. In <code>pipeline.json</code>, the rescue target applies the five edits from the Codex session. Patina checks both robots before writing either one. Each needs normal and displacement maps, at most 24,000 triangles, zero warnings and zero missed rays.</p>
+<p>Extract the ZIP with Sculta and Patina on your path. Run the command in that folder. For a check without writing files, replace <code>--out builds</code> with <code>--dry-run</code>. In Codex or Claude Code, use the agent prompt with paths relative to your Patina MCP root.</p>
+<div class="codebox">
+<div class="switch" role="group" aria-label="Inspect bake inputs">
+<button data-file="build" aria-pressed="true">Build both</button>
+<button data-file="agent" aria-pressed="false">Agent prompt</button>
+<button data-file="pipeline" aria-pressed="false">pipeline.json</button>
+<button data-file="report" aria-pressed="false">build.json</button>
+<button data-file="command" aria-pressed="false">Bake HK-07</button>
+<button data-file="finish" aria-pressed="false">recipe.json</button>
+<button data-file="low" aria-pressed="false">game.sculta</button>
+<button data-file="model" aria-pressed="false">keeper.sculta</button>
+</div>
+<pre id="bakeSource" tabindex="0"></pre>
+<div class="toolbar"><a download href="demos/harbor-keeper-recipe.zip">Download pipeline (ZIP)</a><button id="copyBake">Copy</button></div>
+</div>
+<p>The <code>build.json</code> tab shows the report from running this ZIP through Patina MCP. Compare it with your own <code>builds/build.json</code>. The <code>harbor</code> and <code>rescue</code> folders each contain a GLB, maps, a preview and the final recipe. Choose a fresh output directory for each run.</p>
+<p id="bakeReport"></p>
+<p>The GLB includes the +Y tangent-space normal map. For displacement, load the separate 16-bit PNG as linear data on UV0. A value of 32768 means zero offset. Lighter values push outward. Use a subdivided mesh or a shader that supports displacement.</p>
+</details>
 </section>
 <section class="wrap split reverse" id="finishes">
 <div>
@@ -194,16 +544,6 @@
 </div>
 <figure><img id="mask" src="rook-finish.png" alt="Finished robot" fetchpriority="low"><figcaption><span id="maskName">ROOK 12</span><a id="studyLink" href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/masks.txt">View recipe</a></figcaption></figure>
 </section>
-<section class="wrap band" id="workflow">
-<div class="eyebrow" id="pipeline">PRODUCTION WORKFLOW</div>
-<h2>From mesh to game engine.</h2>
-<ol class="pipeline">
-<li><strong>Bring a model</strong>Use a static, untextured GLB or a Sculta source. Your agent inspects parts and materials.</li>
-<li><strong>Choose a finish</strong>Give a material a color, scale and wear level. Layer masks and decals over it and review a shaded preview.</li>
-<li><strong>Check the bake</strong>Inspect seams and lettering on the atlas. When transferring normals from a detailed mesh, check missed rays by part.</li>
-<li><strong>Import the result</strong>Load the textured GLB in your engine. The Godot 4 export keeps lightmap UVs in UV2 and can bind DDS mipmaps on import.</li>
-</ol>
-</section>
 <section class="wrap band" id="benchmarks">
 <div class="eyebrow">CPU BENCHMARKS / Patina 1.0.0</div>
 <h2>How long does a 2K bake take?</h2>
@@ -224,29 +564,47 @@
 <section class="wrap split" id="start">
 <div><div class="eyebrow">QUICKSTART / MCP + CLI</div>
 <h2>Connect your agent.</h2>
-<p>Give your coding agent the setup prompt in a new workspace. After the MCP server connects, try the first brief to bake Peregrine’s rescue finish. The ship, recipe and decal artwork come with the project.</p>
-<p>Prefer the terminal? Build from source, then run the command from the repository root with a fresh output directory.</p>
+<p>Build Patina or extract the release ZIP. In the folder containing <code>examples/</code>, run the command for Codex or Claude Code. It registers a local stdio server with that folder as its file root.</p>
+<p>Start a new session in the same folder and paste <strong>First brief</strong> to preview Peregrine without Sculta. For a 2K export from the terminal, choose <strong>CLI bake</strong>.</p>
 <div class="links"><a href="https://github.com/rfdickerson/patina#build-on-linux">Linux build</a><a href="https://github.com/rfdickerson/patina#build-on-windows">Windows build</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/AGENT_GUIDE.md">Agent guide</a></div></div>
 <div class="codebox">
-<div class="switch" role="group" aria-label="Choose workflow"><button data-code="agent" aria-pressed="true">Setup prompt</button><button data-code="brief" aria-pressed="false">First brief</button><button data-code="linux" aria-pressed="false">Linux</button><button data-code="windows" aria-pressed="false">Windows</button></div>
-<pre id="snippet">Clone https://github.com/rfdickerson/patina into a new folder. Follow the README for my OS to build Patina and run its tests. Run python3 register_mcp.py --check with Python 3.11 or newer. Follow AGENT_GUIDE.md to register the local MCP server for this client with the checkout as its root. Tell me if I need to restart the client.</pre>
-<div class="toolbar"><span id="hint">PASTE INTO YOUR CODING AGENT</span><button id="copy" aria-live="polite">Copy</button></div>
+<div class="switch" role="group" aria-label="Choose workflow">
+<button data-code="codex" aria-pressed="true">Codex</button>
+<button data-code="claude" aria-pressed="false">Claude Code</button>
+<button data-code="brief" aria-pressed="false">First brief</button>
+<button data-code="bake" aria-pressed="false">CLI bake</button>
+<button data-code="agent" aria-pressed="false">Setup prompt</button>
+</div>
+<div id="commandOptions">
+<select id="shell" aria-label="Operating system and shell">
+<option value="linux">Linux · Bash</option>
+<option value="windows">Windows · PowerShell</option>
+</select>
+<select id="install" aria-label="Patina installation">
+<option value="build">Source build</option>
+<option value="zip">Extracted ZIP</option>
+</select>
+</div>
+<pre id="snippet" aria-live="polite">codex mcp add patina -- "$PWD/build/patina/patina" mcp --root "$PWD"
+codex mcp get patina</pre>
+<div class="toolbar"><span id="hint">CODEX / USER CONFIG</span><button id="copy" aria-live="polite">Copy</button></div>
 </div>
 </section>
 <section class="wrap band" id="faq">
 <div class="eyebrow">FAQ</div><h2>Before you bake.</h2>
+<details><summary>How do I use Harbor Keeper in a game?</summary><p>Download the static GLB from the <a href="#bake">bake demo</a>. It includes textures, UVs and tangents. If you assign the normal map separately, import it as a linear tangent-space normal map with +Y up. The 16-bit displacement map is optional. The <a href="#bakeRecipe">Sculta models and Patina recipe</a> let you reproduce or adjust the bake.</p></details>
 <details><summary>How do I replay a smart material?</summary><p>Save the JSON from <a href="#presets">Smart materials</a> in the repository root. Each 2K recipe includes all the markings and surface settings. Use the matching source model and substitute the downloaded filename. Rook needs Sculta on your path.</p>
 <pre>./build/patina/patina preview examples/peregrine.glb --recipe peregrine-chipped_enamel.json --view low-iso --out out/ship.png
 ./build/patina/patina preview examples/rook-12/rook-12.sculta --recipe rook-greased_steel.json --view low-iso --out out/robot.png</pre></details>
 <details><summary>How do I export to Godot 4?</summary><p>Use <code>--godot</code> for mip filtering and UV2 routing. Import the GLB by itself, or add <code>--dds</code> and assign the generated <code>patina_import.gd</code> script to load the compressed maps on reimport. <a href="https://github.com/rfdickerson/patina#export-to-godot-4">Godot setup</a></p>
 <pre>./build/patina/patina bake examples/service-panel.glb --recipe examples/service-panel.json --godot --dds --resolution 1024 --out out/panel-godot</pre></details>
-<details><summary>How do I make the weathered gas station?</summary><p><a href="#comet">Drag the slider to compare clean enamel with rust and dirt.</a> The <a href="https://github.com/rfdickerson/patina/tree/HEAD/examples/comet">Comet recipe</a> layers rust on chipped metal, projects rain streaks under the trim and lines up tire tracks with the service bays. For the fine chips in the workshop tour, use the <a href="https://github.com/rfdickerson/patina/tree/HEAD/examples/comet#add-fine-corrosion-for-close-views">rust mask and Godot shader</a> with this bake.</p>
+<details><summary>How do I make the weathered gas station?</summary><p><a href="#comet">Drag the slider to compare clean enamel with rust and dirt.</a> The <a href="https://github.com/rfdickerson/patina/tree/HEAD/examples/comet">Comet recipe</a> layers rust on chipped metal, projects rain streaks under the trim and lines up tire tracks with the service bays. For fine chips around the door frames, use the <a href="https://github.com/rfdickerson/patina/tree/HEAD/examples/comet#add-fine-corrosion-for-close-views">rust mask and Godot shader</a> with this bake.</p>
 <pre>./build/patina/patina bake examples/comet/comet.sculta --recipe examples/comet/finish.json --godot --lightmap-uv 0 --dds --view rear-iso --out out/comet-station</pre></details>
 <details><summary>Which models work?</summary><p>Start with an untextured, single-scene, uncompressed triangle GLB. Animated, skinned and already textured models are unsupported. For direct .sculta input, install Sculta on your path. <a class="accent" href="https://github.com/rfdickerson/patina#limits">See limits</a></p></details>
 <details><summary>Does my model leave my machine?</summary><p>Patina runs on your CPU without a GPU, cloud service or API key. Your agent is separate and may send prompts, previews or other data to its provider. Use the CLI for an offline bake.</p></details>
 <details id="replay"><summary>How do I replay a Rook finish?</summary><p>Download a finish above and put the text file in the repository root. Install Sculta and build Patina. In Bash, substitute your filename in this example. The recipe references artwork under examples/rook-12.</p>
 <pre>./build/patina/patina eval examples/rook-12/rook-12.sculta --code "$(cat rook-industrial.txt)" --strict --view low-iso --size 900 --out out/industrial.png --out out/industrial.glb</pre></details>
-<details><summary>Can I use Patina in a commercial project?</summary><p>Patina has no project-wide license. Ask the maintainers about permissions for the code and example artwork before using or distributing them. <a class="accent" href="https://github.com/rfdickerson/patina/blob/HEAD/RELEASING.md">Release notes and licensing status</a></p></details>
+<details><summary>Can I use Patina in a commercial project?</summary><p>Patina’s original software code uses the <a href="https://github.com/rfdickerson/patina/blob/HEAD/LICENSE">MIT license</a>. Third-party software retains its own licenses. Redistribution of example models, recipes, artwork and demo downloads is pending review. See <a href="https://github.com/rfdickerson/patina/blob/HEAD/ASSETS.md">asset permissions and credits</a> before sharing them.</p></details>
 </section>
 </main>
 <footer class="wrap"><strong>Patina</strong><a href="https://github.com/rfdickerson/patina#connect-an-mcp-client">Connect MCP</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/ROADMAP.md">Roadmap</a></footer>

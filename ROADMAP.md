@@ -10,6 +10,10 @@ Sculta can generate aligned high- and low-detail variants from a parametric mode
 
 [Mesh map baking](README.md#bake-mesh-maps) is available through the CLI and MCP. The six channels also work as individual recipe masks.
 
+[Declarative game asset pipelines](README.md#declarative-game-asset-pipelines) let agents and CI build named targets from a versioned JSON file. The [Relay example](examples/relay.pipeline.json) separates review and game packages. [Harbor Keeper](docs/demos/harbor-keeper-recipe.zip) pairs two finishes with the same aligned meshes. A failed target blocks delivery of the set.
+
+[Harbor Keeper’s hydraulic lift](docs/index.html#joint) demonstrates a [geometry-aware material](README.md#make-grease-follow-a-joint). A named proximity mask measures distance to the cuff and restricts the greased steel finish to the piston. Rebinding both Sculta meshes at five cuff positions kept the recipe identical. The bake reports show zero projection misses and no grease on neighboring parts.
+
 ## Patina 1.0 — reusable finishes driven by geometry
 
 The [Rook mask study](examples/rook-12/README.md#inspect-composable-masks) verifies that the same recipe follows a revised hatch bevel. Compare the [smart materials](docs/index.html#presets) on Rook and Peregrine and download either recipe to adapt it to a new model.
@@ -18,7 +22,7 @@ The [Rook mask study](examples/rook-12/README.md#inspect-composable-masks) verif
 | --- | --- | --- |
 | 1. Mesh maps (complete) | Expose curvature, cavity, world-space normals, position, ambient occlusion and material IDs as named inputs to recipes. Add per-map preview and export through CLI and MCP. | Verify convex and concave edges, orientation and ID boundaries on simple test meshes. Inspect the same channels on Rook’s atlas. |
 | 2. Composable masks (complete) | Combine map inputs, part selectors and seeded noise with thresholds, inversion, blending and falloff. Let artists inspect each intermediate mask. | On Rook, expose steel on raised edges, collect dirt in recesses and settle dust on upward-facing panels. Change a panel bevel and rebake without editing the masks. |
-| 3. Smart material library (complete) | [Layered PBR presets](README.md#smart-materials) with adjustable scale, color, wear and seed. Includes chipped enamel, oxidized aluminum, greased steel and muddy rubber. | Apply the same enamel preset to [Rook](examples/materials/rook.json) and [Peregrine](examples/materials/peregrine.json) with only selection and parameter changes. Verify identical texture pixels when replaying the same inputs through CLI and MCP on the same build. |
+| 3. Smart material library (complete) | [Twelve PBR presets](README.md#smart-materials) cover paint, metals, rubber, wood, carbon fiber and leather. Agents can inspect the defaults and tune individual effects through masks. | Compare each preset on [Rook and Peregrine](docs/index.html#presets). Verify identical texture pixels when replaying the same inputs through CLI and MCP on the same build. |
 
 **1.0 release check.** At 2048² the [Rook](docs/demos/rook-chipped_enamel.webp) and [Peregrine](docs/demos/peregrine-chipped_enamel.webp) examples reproduced the same base color, ORM and normal PNGs byte for byte through the CLI and fresh MCP sessions. On an Intel Core Ultra 7 258V running Fedora Linux 45, the CLI runs with a 900px preview took 11.86 s and 293 MiB peak RSS for Rook and 8.78 s and 159 MiB for Peregrine. These are single runs of the enamel recipes. See the [replay check](scripts/verify_materials.py), [matching high and low meshes](examples/rook-12/README.md#projection-review) and [separate GLB benchmarks](docs/index.html#benchmarks).
 
@@ -26,9 +30,9 @@ The [Rook mask study](examples/rook-12/README.md#inspect-composable-masks) verif
 
 ### Deeper Sculta integration
 
-Pass variant relationships, stable part IDs, material assignments and optional custom projection cages from Sculta to Patina. Use named geometry to drive proximity masks, such as grease around a hydraulic joint. Add thickness, bent normals and height maps for materials that need them.
+Pass variant relationships, stable part IDs, material assignments and optional custom projection cages from Sculta to Patina. Add thickness, bent normals and height maps for materials that need them.
 
-**Acceptance check.** Move a joint in Sculta and regenerate both variants. The grease should follow the joint, neighboring parts should remain clean, and the bake report should identify missing matches or cage misses by part.
+**Acceptance check.** Rename a joint in Sculta and regenerate both variants. Resolve the material by stable ID and report missing matches or cage misses by part.
 
 ### Interactive artist preview
 

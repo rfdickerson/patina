@@ -188,6 +188,7 @@ struct ProjectionCounts {
 
 struct Counts {
     std::vector<ProjectionCounts> projection;
+    float minDisplacement{}, maxDisplacement{};
     int seams{}, rivets{}, bump{}, decals{}, perturbed{}, undersampled{};
 };
 
@@ -323,8 +324,12 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
     std::vector<Counts> counts(jobs);
     if (projector) {
         maps.projectionIssues.resize(owner.size());
-        for (auto &job : counts)
+        maps.displacement.assign(owner.size(), displacementZero);
+        for (auto &job : counts) {
             job.projection.resize(model.parts.size());
+            job.minDisplacement = projection.distance;
+            job.maxDisplacement = -projection.distance;
+        }
     }
     auto worker = [&](int job) {
         auto count = std::move(counts[job]);
@@ -349,12 +354,19 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                 if (projector) {
                     int part = model.triangles[index].part;
                     auto &rays = count.projection[part];
-                    auto hit = projector->sample(frame.p, frame.n, model.triangles[index], frame.weights);
+                    auto hit =
+                        projector->sample(frame.p, frame.n, model.triangles[index], frame.weights);
                     if (hit.part < 0) {
                         ++rays.misses;
                         maps.projectionIssues[y * size + x] = ProjectionIssue::Miss;
                     } else {
                         ++rays.hits;
+                        // Keep geometric displacement separate from finish-only normal detail.
+                        count.minDisplacement = std::min(count.minDisplacement, hit.displacement);
+                        count.maxDisplacement = std::max(count.maxDisplacement, hit.displacement);
+                        auto code =
+                            std::lround(hit.displacement / projection.distance * displacementRange);
+                        maps.displacement[y * size + x] = uint16_t(displacementZero + code);
                         if (!projection.matchParts &&
                             model.parts[part].path != projection.high->parts[hit.part].path) {
                             ++rays.crossPart;
@@ -419,8 +431,21 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
             total += c.*field;
         return total;
     };
-    if (projector)
+    if (projector) {
         diagnostics["projection"] = projectionReport(model, counts);
+        float lo = projection.distance, hi = -projection.distance;
+        for (const auto &job : counts) {
+            lo = std::min(lo, job.minDisplacement);
+            hi = std::max(hi, job.maxDisplacement);
+        }
+        diagnostics["displacement"] = {
+            {"format", "gray16"},
+            {"bitDepth", 16},
+            {"zeroCode", displacementZero},
+            {"metersPerCode", double(projection.distance) / displacementRange},
+            {"min_m", lo},
+            {"max_m", hi}};
+    }
     diagnostics["relief"] = {{"seamTexels", sum(&Counts::seams)},
                              {"rivetTexels", sum(&Counts::rivets)},
                              {"bumpTexels", sum(&Counts::bump)},

@@ -104,12 +104,16 @@ inline size_t meshIndex(std::string_view name) {
     return std::find(meshNames.begin(), meshNames.end(), name) - meshNames.begin();
 }
 enum class ProjectionIssue : uint8_t { None, Miss, CrossPart };
+inline constexpr int displacementZero = 32768;
+inline constexpr int displacementRange = 32767;
 struct Maps {
     Image base, orm; // sRGB base color, linear occlusion/roughness/metallic
     Image normal;    // Linear tangent-space normal, glTF +Y, optional
     Image review;    // Mask strength, decal coverage and undersampling. Never exported to GLB.
     std::vector<uint8_t> missed;
     std::vector<ProjectionIssue> projectionIssues{}; // Only allocated for high-to-low review.
+    // Linear, at normal atlas resolution. One code step is cage_m / displacementRange metres.
+    std::vector<uint16_t> displacement{};
     // DDS previews can sample baked emission instead of the GLB material factor.
     Image emissive{};
     float emissionScale = 1;

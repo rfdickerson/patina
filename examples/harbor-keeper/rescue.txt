@@ -1,0 +1,6 @@
+set enamel color=#F56B28
+set tide opacity=.82
+set plate text="HK-08"
+set id text="08"
+
+set id size_m=[.064,.038] center=[.5,.88]

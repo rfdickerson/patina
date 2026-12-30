@@ -10,14 +10,18 @@ struct Workflow {
 };
 constexpr Workflow workflows[] = {
     {"game-asset", "Texture a static game asset from a GLB or Sculta source and check its maps.",
-     "Use Patina inspect on the requested source. Read part paths, dimensions and material names. "
+     "For a pipeline JSON, use inspect topic=pipeline and build with pipeline_file and dry_run=true. "
+     "Review target checks and lint, then build to a fresh out directory and report build.json. "
+     "For a single mesh, use Patina inspect on the requested source. Read part paths, dimensions and "
+     "material names. "
      "Keep a checkpoint before edits. Use inspect topic=materials for reusable presets and defaults. "
      "Use inspect topic=masks to plan a small stack of named masks. "
      "For ships follow panel edges, for buildings vary dirt by height and for robots target joints. "
      "Try eval at resolution 512 with strict, dry_run and preview. Inspect a mask with mask_view. "
      "Apply the validated recipe without dry_run. Check issues, a shaded quad and coverage counts. "
      "If the brief provides aligned high and low meshes use the low source and high_source, then "
-     "review atlas.projection.byPart and unmatchedParts. For Godot, inspect topic=godot and use "
+     "review atlas.projection.byPart and unmatchedParts. Include the displacement PNG and its "
+     "atlas.displacement scale alongside the normal-mapped GLB. For Godot, inspect topic=godot and use "
      "godot=true on the export or bake. Use bake at the target resolution into a fresh directory with "
      "mesh_maps=true, adding dds=true when requested. In compact mode export the GLB, JSON and "
      "requested PNG or DDS paths. Report output paths, triangle count and unresolved warnings."},

@@ -1,0 +1,119 @@
+{
+  "ao_radius_m": 0.15,
+  "ao_samples": 6,
+  "decals": [
+    {
+      "axis": "-z",
+      "color": "#103342",
+      "kind": "text",
+      "select": {
+        "part": "chest_label"
+      },
+      "size_m": [
+        0.543,
+        0.112
+      ],
+      "text": "ROOK 12"
+    },
+    {
+      "axis": "-z",
+      "color": "#141B1C",
+      "count": 11,
+      "kind": "hazard",
+      "select": {
+        "part": "bumper_insert"
+      },
+      "size": [
+        0.98,
+        0.96
+      ]
+    },
+    {
+      "axis": "-z",
+      "center": [
+        0.5,
+        0.79
+      ],
+      "color": "#FFF1C9",
+      "kind": "text",
+      "select": {
+        "part": "chest_hatch"
+      },
+      "size_m": [
+        0.323,
+        0.044
+      ],
+      "text": "KEEP CLEAR"
+    },
+    {
+      "axis": "x",
+      "center": [
+        0.5,
+        0.44
+      ],
+      "color": "#F9E7BB",
+      "kind": "text",
+      "mirror": "x",
+      "select": {
+        "part": "side_cheeks"
+      },
+      "size_m": [
+        0.285,
+        0.085
+      ],
+      "text": "R / 12"
+    }
+  ],
+  "layers": [
+    {
+      "bump_m": 0.00035,
+      "name": "shell",
+      "preset": "weathered_wood",
+      "scale_m": 0.083,
+      "seed": 126,
+      "select": {
+        "material": "01 Ochre enamel"
+      },
+      "wear": 0.97,
+      "width_m": 0.022
+    },
+    {
+      "color": "#174251",
+      "name": "trim",
+      "roughness": 0.36,
+      "select": {
+        "material": "03 Petrol enamel"
+      }
+    },
+    {
+      "name": "alloy",
+      "oxide": 0.53,
+      "preset": "oxidized_aluminum",
+      "scale_m": 0.052,
+      "select": {
+        "material": "04 Machined alloy"
+      },
+      "width_m": 0.008
+    },
+    {
+      "color": "#454950",
+      "name": "joints",
+      "preset": "greased_steel",
+      "scale_m": 0.05,
+      "select": {
+        "material": "06 Graphite"
+      }
+    },
+    {
+      "name": "tread",
+      "preset": "muddy_rubber",
+      "scale_m": 0.085,
+      "seed": 18,
+      "select": {
+        "material": "05 Track rubber"
+      },
+      "width_m": 0.012
+    }
+  ],
+  "resolution": 2048
+}
