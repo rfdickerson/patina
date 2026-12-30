@@ -283,7 +283,7 @@ def keeper(work):
     frame("after", "relief")
     frame("port-normal", "normal")
     frame("displacement", "displacement")
-    for channel in ("shaded", "base", "roughness", "metallic", "normal"):
+    for channel in ("shaded", "base", "roughness", "metallic", "normal", "ao"):
         frame(channel, channel, detail)
     session(calls)
 

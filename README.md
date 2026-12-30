@@ -1,6 +1,8 @@
 # Patina 1.0.0
 
-Patina is a local PBR texture baker for game assets. Give Codex or Claude Code an untextured GLB or Sculta model and describe the finish. Patina unwraps the mesh, applies materials and decals, and exports a textured GLB. Save the recipe to repeat the bake from the command line.
+Patina turns a GLB or Sculta model into a game-ready PBR asset. Describe the finish in Codex or Claude Code. Patina unwraps the mesh, applies materials and decals, and bakes the textures locally.
+
+Import the textured GLB directly or export **BC7 and BC5 DDS textures with full mipmap chains**. Patina bakes tangent-space normal maps and ray-traced ambient occlusion (AO). It also packs occlusion, roughness and metalness into a single ORM texture.
 
 [Interactive demo](https://rfdickerson.github.io/patina/) · [Download](https://github.com/rfdickerson/patina/releases/latest) · [Technical reference](REFERENCE.md)
 
@@ -33,13 +35,14 @@ Reshape the rim in Sculta and rebake with the same recipe while the name stays t
 With the extracted runtime on your PATH, run this from the repository root.
 
 ```sh
-patina bake examples/relay.glb --recipe examples/relay.json --out out/relay
+patina bake examples/relay.glb --recipe examples/relay.json --dds --mesh-maps --out out/relay
 ```
 
-Open `out/relay/preview.png` or import `out/relay/model.glb` into your engine. Use a fresh output path for each bake. [Build from source on Linux](REFERENCE.md#build-on-linux) or [Windows](REFERENCE.md#build-on-windows).
+Open `out/relay/preview.png` or import `out/relay/model.glb` into your engine. The GLB embeds PNGs. The `--dds` flag writes compressed textures alongside it, and `--mesh-maps` adds separate PNGs for AO, curvature, cavity, world normals, position and material IDs. Use a fresh output path for each bake. [Build from source on Linux](REFERENCE.md#build-on-linux) or [Windows](REFERENCE.md#build-on-windows).
 
 ## Explore the demos
 
+- [Game-ready exports](https://rfdickerson.github.io/patina/#harbor-keeper) with a downloadable GLB, an AO preview and a command for baking DDS textures
 - [Six finishes](https://rfdickerson.github.io/patina/#finishes) on one robot
 - [UV mapping](https://rfdickerson.github.io/patina/#uv) with stretch and atlas views
 - [Decals and relief](https://rfdickerson.github.io/patina/#decals) with weathering and ambient occlusion

@@ -369,8 +369,9 @@ assert {'demos/rook-high.png', 'demos/rook-low.png', 'demos/rook-issues.png'} <=
 assert len({(docs / f'demos/rook-{view}.png').read_bytes()[16:24]
             for view in ('high', 'low', 'issues')}) == 1
 assert {'finishes', 'field-notes', 'uv', 'decals'} <= home.targets
-assert 'normals' in home.targets
-assert home.channels == ['keeper-shaded', 'keeper-base', 'keeper-roughness', 'keeper-metallic', 'keeper-normal']
+assert {'normals', 'harbor-keeper', 'cli'} <= home.targets
+assert home.channels == ['keeper-shaded', 'keeper-base', 'keeper-roughness', 'keeper-metallic',
+                         'keeper-normal', 'keeper-ao']
 assert home.bake_views == ['mapped', 'normal', 'mesh', 'shaded']
 assert 'demos/keeper-session.js' not in home.files
 assert not home.steps

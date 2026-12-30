@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Patina · PBR texturing for game assets</title>
-<meta name="description" content="Inspect UV layouts, layer paint and decals, and bake a static game asset with Patina. Compare finishes and normal maps on individual game models.">
-<meta property="og:title" content="Patina · PBR texturing for game assets">
-<meta property="og:description" content="Compare finishes, UV layouts and normal maps. Install Patina in Codex or Claude Code.">
+<title>Patina · Game-ready PBR assets</title>
+<meta name="description" content="Bake normal maps and ray-traced ambient occlusion locally. Export textured GLB models and GPU-compressed DDS textures with full mipmap chains.">
+<meta property="og:title" content="Patina · Game-ready PBR assets">
+<meta property="og:description" content="Explore a game mesh, ray-traced ambient occlusion and tangent-space normals. See how Patina exports GLB models and compressed DDS textures with mipmaps.">
 <meta property="og:image" content="https://rfdickerson.github.io/patina/peregrine-finish.png">
 <meta name="theme-color" content="#0d1014">
 <link rel="stylesheet" href="patina.css">
@@ -34,10 +34,11 @@
 <section class="showroom wrap" id="studio" aria-labelledby="headline">
 <div class="intro">
 <div class="eyebrow"><span></span> Local texture baker</div>
-<h1 id="headline">PBR texturing<br>for <em>game assets.</em></h1>
-<p>Give Codex or Claude Code a 3D model and describe the finish. Patina unwraps the mesh, layers paint and decals, and bakes a textured GLB on your machine.</p>
+<h1 id="headline">Game-ready<br><em>PBR assets.</em></h1>
+<p>Give Codex or Claude Code a model and describe the finish. Patina unwraps the mesh, bakes normal maps and computes ray-traced ambient occlusion. Export a textured GLB and compressed DDS textures with full mipmap chains.</p>
 <div class="buttons">
 <a class="primary" href="#start">Install Patina <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 2v15m-6-6 6 6 6-6"/></svg></a>
+<a href="#harbor-keeper">Explore exports ↓</a>
 </div>
 </div>
 <div class="comparison">
@@ -285,14 +286,17 @@
 </div>
 </section>
 <section class="wrap solo split reverse" id="harbor-keeper" aria-labelledby="harbor-keeperTitle">
-<div><div class="eyebrow">Maps / Harbor Keeper</div>
-<h2 id="harbor-keeperTitle">PBR channels</h2>
-<p>Base color stores the paint. The ORM map packs occlusion, roughness and metalness into red, green and blue. The normal map controls surface shading.</p>
+<div><div class="eyebrow">Game exports / Harbor Keeper</div>
+<h2 id="harbor-keeperTitle">Game mesh and textures</h2>
+<p>Import the GLB with its embedded PNGs, or export GPU-compressed DDS textures with <code>--dds</code>. Each 2K texture has 12 mip levels, down to 1 × 1, so the engine can sample smaller maps at a distance.</p>
+<p>Base color, emission and ORM use BC7 compression. The ORM map packs occlusion, roughness and metalness into red, green and blue. Tangent-space normals use BC5.</p>
+<p>Add <code>--mesh-maps</code> to save ray-traced ambient occlusion (AO), curvature, cavity, position, world normals and material IDs as separate PNGs.</p>
 <div class="atlas-files">
 <span><img loading="lazy" src="demos/harbor-keeper.baseColor.png" alt="Paint and decals on the unfolded robot">Base color </span>
 <span><img loading="lazy" src="demos/harbor-keeper.orm.png" alt="Packed occlusion, roughness and metalness">ORM </span>
 <span><img loading="lazy" src="demos/harbor-keeper.normal.png" alt="Tangent-space detail across the same islands">Normal </span>
 </div>
+<p class="downloads"><a class="accent" download href="demos/harbor-keeper.glb">Game mesh (GLB) ↓</a><a class="accent" id="exportCommand" href="#cli">See a CLI example ↓</a></p>
 </div>
 <figure class="sample">
 <img loading="lazy" src="demos/keeper-shaded.png" alt="Harbor Keeper maintenance robot with a brass lens ring and weathered teal and ivory enamel">
@@ -301,7 +305,8 @@
 <button aria-pressed="false" data-frame="keeper-base" data-note="Follow the teal stripe around the shell. Base color shows the worn paint without reflections or shadows.">Base color</button>
 <button aria-pressed="false" data-frame="keeper-roughness" data-note="Dark areas reflect sharp highlights. Lighter areas scatter light across the worn finish.">Roughness</button>
 <button aria-pressed="false" data-frame="keeper-metallic" data-note="The brass lens ring and steel joints appear bright. Paint and rubber stay dark.">Metallic</button>
-<button aria-pressed="false" data-frame="keeper-normal" data-note="Look for the raised drops on the lens and the dents in the paint. The downloadable PNG lays them out on the robot’s UVs.">Normal</button>
+<button aria-pressed="false" data-frame="keeper-normal" data-note="The tangent-space normal map adds raised drops and dents without adding triangles. Look for the droplets on the brass lens ring.">Normal</button>
+<button aria-pressed="false" data-frame="keeper-ao" data-note="Patina traced 16 rays per texel for this AO map. Look for dark grooves where the vent slats and screws block light.">AO</button>
 </div>
 <figcaption><p aria-live="polite">Watch how the raindrops catch the light on the brass and glass. The GLB includes the 2K normal map.</p>
 </figcaption>

@@ -94,6 +94,7 @@ function showCommand() {
   find('#copy').textContent = 'Copy';
 }
 controls('[data-code]', showCommand);
+find('#exportCommand').onclick = () => find('[data-code="bake"]').click();
 find('#shell').onchange = showCommand;
 find('#install').onchange = showCommand;
 showCommand();
