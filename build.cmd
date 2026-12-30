@@ -1,7 +1,10 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
+rem vcvars64 can replace VCPKG_ROOT with the Visual Studio bundled copy.
+set "caller_vcpkg=%VCPKG_ROOT%"
 if not defined VSINSTALLDIR call :setup || goto fail
+if defined caller_vcpkg set "VCPKG_ROOT=%caller_vcpkg%"
 set "PATH=%VSINSTALLDIR%VC\Tools\Llvm\x64\bin;%VSINSTALLDIR%Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
 set "deps="
 if defined VCPKG_ROOT set "deps=-DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake"
