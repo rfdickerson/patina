@@ -6,6 +6,8 @@ Patina is a local CPU texture baker. The host agent interprets a brief, edits a 
 
 Build from [source](README.md#build-on-linux) or extract the full ZIP to use the examples below. The [runtime ZIP](RUNTIME.md) is for projects with their own inputs. Use the [registration helper](README.md#connect-an-mcp-client) with Python 3.11+ or choose a native CLI command below. Run it in the project you want Patina to access.
 
+The offline site has [Codex setup with the Python helper](docs/index.html#start) and [manual setup for Codex and Claude Code](docs/index.html#cli). Choose the commands for your operating system and installation.
+
 **Linux source checkout**
 
 ```bash
@@ -65,7 +67,7 @@ Read `target`, `check`, `actual` and `expected` from a failed check. For `max_pr
 
 ## Recover a failed bake
 
-Watch the [recorded Codex session](docs/index.html#workflow) offline. To try the same task with Sculta installed, extract the [HK-08 recipe ZIP](docs/demos/hk-08-recipe.zip) under your workspace root and give your agent this brief in the extracted folder.
+To try the rescue finish with Sculta installed, extract the [HK-08 recipe ZIP](docs/demos/hk-08-recipe.zip) under your workspace root and give your agent this brief in the extracted folder.
 
 > Load game.sculta and original.json through Patina MCP. Apply rescue.txt and check the orange enamel and HK-08 plate in a preview. Bake at 2K using keeper.sculta as the high source. Match parts and require zero misses. Start with a 1 mm cage to reproduce the failure. Inspect the issues view, adjust the cage and retry with the same zero-miss limit. Report the final miss count and the paths to the GLB and both maps.
 

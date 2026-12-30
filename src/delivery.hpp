@@ -24,6 +24,7 @@ struct Delivery {
     std::vector<std::pair<Path, Product>> files;
     Path package;
     GodotSettings godot;
+    std::shared_ptr<const DecalSet> decals;
     std::optional<Skybox> skybox;
     MeshSet mesh;
     bool rawMask = false;

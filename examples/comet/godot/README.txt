@@ -12,6 +12,8 @@ The comparison works in every view.
 3   Inside the workshop
 4   Closed bay glazing
 5   Workbench and tool board
+6   Concrete apron and oil stains outside the service bays
+7   Oil and concrete close-up at bay 02
 
 Drag away from the divider to orbit. Right-drag or middle-drag to pan. Scroll to zoom.
 Press R or double-click to return to the forecourt.
@@ -32,3 +34,7 @@ with the same source and atlas settings. The Comet guide has the commands.
 For the extra surface detail in the workshop tour, include the matching
 rust.mask.png from Patina in Station/ before importing. The Godot shader
 uses it to place finer chips on nearby weathered paint.
+
+For detailed concrete and oil in the comparison, copy finish.json,
+aggregate.png, oil-drips.png and old-grease.png from examples/comet into
+Station/ before importing. Press 6 and W to inspect the apron.

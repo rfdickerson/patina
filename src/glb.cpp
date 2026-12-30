@@ -629,16 +629,22 @@ Bytes writeGlb(const Model &model, const Bytes &basePng, const Bytes &ormPng, co
     doc["samplers"].push_back(
         {{"wrapS", 33071}, {"wrapT", 33071}, {"magFilter", 9729}, {"minFilter", godot.minFilter()}});
     writer.texture("Patina Base Color", basePng);
-    writer.texture("Patina ORM", ormPng);
+    if (!ormPng.empty())
+        writer.texture("Patina ORM", ormPng);
     if (!normalPng.empty())
         writer.texture("Patina Normal", normalPng);
     for (size_t i = 0; i < model.materials.size(); ++i) {
         auto &mat = doc.at("materials").at(i);
         auto &pbr = mat["pbrMetallicRoughness"];
         pbr["baseColorFactor"] = {1, 1, 1, model.materials[i].alpha};
+        pbr["baseColorTexture"] = {{"index", 0}};
+        if (ormPng.empty()) {
+            pbr["roughnessFactor"] = model.materials[i].roughness;
+            pbr["metallicFactor"] = model.materials[i].metallic;
+            continue;
+        }
         pbr["roughnessFactor"] = 1;
         pbr["metallicFactor"] = 1;
-        pbr["baseColorTexture"] = {{"index", 0}};
         pbr["metallicRoughnessTexture"] = {{"index", 1}};
         mat["occlusionTexture"] = {{"index", 1}};
         if (!normalPng.empty())

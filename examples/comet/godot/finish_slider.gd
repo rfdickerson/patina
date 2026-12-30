@@ -16,6 +16,28 @@ uniform sampler2D emission_map : source_color, filter_linear_mipmap, repeat_disa
 uniform float energy;
 uniform float opacity;
 
+#ifdef FLOOR_DETAIL
+uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D oil : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D grease : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform int stamp_count;
+uniform vec4 stamp_rect[3]; // center in metres and inverse size
+uniform vec4 stamp_ink[3];  // rotation, opacity and choice of texture
+varying vec2 slab_m;
+
+void vertex() {
+    slab_m = VERTEX.xz;
+}
+
+// Restore the frequencies lost to the atlas, keeping its broad stain and lighting.
+vec2 oil_detail(sampler2D ink, vec2 uv, float lod) {
+    vec4 fine = texture(ink, uv);
+    vec4 coarse = textureLod(ink, uv, lod);
+    float contrast = dot(fine.rgb - coarse.rgb, vec3(0.21, 0.72, 0.07));
+    return vec2(contrast * fine.a, fine.a - coarse.a);
+}
+#endif
+
 #ifdef DETAIL
 // The 4K station atlas locates corrosion. Resolve smaller chips in metres
 // so they stay fixed on the paint while the viewer orbits or zooms.
@@ -44,19 +66,41 @@ void fragment() {
     float pores = texture(grain, p * 4.8).r;
     float runs = texture(grain, p * vec2(2.1, 0.19)).r;
     float weather = 0.75 * mask + dot(vec4(patches,flakes,pores,runs) - 0.5, vec4(0.83,1.07,0.82,0.43));
-    float chipped = smoothstep(0.03,0.42,mask);
-    float chip = smoothstep(0.69,0.91,weather) * chipped;
-    float edge = smoothstep(0.55,0.79,weather) * chipped;
-    vec3 oxide = mix(vec3(0.045,0.015,0.006), vec3(0.38,0.092,0.021),
-                     smoothstep(0.32,0.79,mix(patches,pores,0.52)));
-    vec3 paint = mix(worn, fresh * 0.78, 0.94 * smoothstep(0.0,0.38,mask));
-    paint = mix(paint, vec3(0.137,0.081,0.041), edge * 0.76);
-    vec3 detailed = mix(paint, oxide, chip) * (0.8 + 0.4 * pores);
+    float chipped = smoothstep(0.08,0.5,mask);
+    float chip = smoothstep(0.72,0.96,weather) * chipped;
+    float edge = smoothstep(0.58,0.82,weather) * chipped;
+    vec3 oxide = mix(vec3(0.056,0.022,0.011), vec3(0.31,0.108,0.036),
+                     smoothstep(0.36,0.82,mix(patches,pores,0.52)));
+    vec3 paint = mix(worn, fresh * 0.84, 0.86 * chipped);
+    paint = mix(paint, vec3(0.137,0.081,0.041), edge * 0.62);
+    // Keep pore detail on the corroded metal, clear of the concrete and oil decals.
+    vec3 detailed = mix(paint, oxide, chip) * (1.0 + 0.32 * (pores - 0.5) * chipped);
     float close_up = 1.0 - smoothstep(6.0,16.0,length(VERTEX));
     worn = mix(worn, detailed, close_up);
     orm.gb = mix(orm.gb, texture(clean_orm, UV).gb, chipped * side * close_up * 0.8);
     orm.gb = mix(orm.gb, vec2(0.89,0.035), edge * side * close_up);
-    bump.xy += (vec2(pores,flakes) - 0.5) * (0.052 + 0.17 * chip) * side * close_up;
+    bump.xy += (vec2(pores,flakes) - 0.5) * (0.04 * chipped + 0.15 * chip) * side * close_up;
+#endif
+#ifdef FLOOR_DETAIL
+    float detail = side * (1.0 - smoothstep(12.0, 22.0, length(VERTEX)));
+    // Mirror alternate tiles so the non-periodic scan meets at its own edges.
+    vec2 tile = slab_m / vec2(2.5, 2.0);
+    vec2 uv = 1.0 - abs(mod(tile, 2.0) - 1.0);
+    vec3 sand = textureGrad(aggregate, uv, dFdx(tile), dFdy(tile)).rgb;
+    vec3 grain_delta = sand - textureLod(aggregate, uv, 4.0).rgb;
+    worn *= clamp(1.0 + grain_delta * (2.0 * detail), vec3(0.48), vec3(1.52));
+    orm.g = clamp(orm.g - grain_delta.g * detail * 0.65, 0.0, 1.0);
+    for (int i = 0; i < stamp_count; i++) {
+        vec4 rect = stamp_rect[i];
+        vec4 ink = stamp_ink[i];
+        vec2 offset = slab_m - rect.xy;
+        vec2 st = 0.5 + rect.zw * vec2(dot(offset, ink.xy), dot(offset, vec2(-ink.y, ink.x)));
+        float lod = log2(float(textureSize(oil, 0).x) * max(rect.z, rect.w) / 43.0);
+        vec2 delta = ink.w > 0.5 ? oil_detail(oil, st, lod) : oil_detail(grease, st, lod);
+        float strength = detail * ink.z;
+        worn = max(vec3(0.0), worn * (1.0 - delta.y * strength) + delta.x * strength * 0.57);
+        orm.g = clamp(orm.g - delta.y * strength * 0.32, 0.0, 1.0);
+    }
 #endif
     ALBEDO = mix(fresh, worn, side);
     AO = orm.r;
@@ -76,6 +120,35 @@ var materials := {}
 var surfaces := []
 var handle_x: float:
     get: return size.x * value
+
+# Use Patina's placement data so the close-up and atlas share one set of marks.
+const FLOOR_RECIPE := "res://Station/finish.json"
+
+const MAX_STAMPS := 3
+const FLOOR_MAPS := {"aggregate": "aggregate.png", "grease": "old-grease.png", "oil": "oil-drips.png"}
+
+func bind_floor(wipe: ShaderMaterial, obj: MeshInstance3D, decals: Array, maps: Dictionary) -> void:
+    for key in maps:
+        wipe.set_shader_parameter(key, maps[key])
+    var bounds := obj.get_aabb()
+    var rects := PackedVector4Array()
+    var inks := PackedVector4Array()
+    for stamp in decals:
+        if stamp.select.get("part") != str(obj.name) or stamp.get("image") not in ["oil-drips.png", "old-grease.png"]:
+            continue
+        if rects.size() == MAX_STAMPS:
+            push_warning("Extra floor stamps use the baked atlas")
+            break
+        var x: float = bounds.position.x + bounds.size.x * stamp.center[0]
+        var z: float = bounds.position.z + bounds.size.z * stamp.center[1]
+        var angle := deg_to_rad(float(stamp.get("angle", 0)))
+        rects.append(Vector4(x, z, 1.0 / stamp.size_m[0], 1.0 / stamp.size_m[1]))
+        inks.append(Vector4(cos(angle), sin(angle), stamp.opacity, float(stamp.image == "oil-drips.png")))
+    wipe.set_shader_parameter("stamp_count", rects.size())
+    rects.resize(MAX_STAMPS)
+    inks.resize(MAX_STAMPS)
+    wipe.set_shader_parameter("stamp_rect", rects)
+    wipe.set_shader_parameter("stamp_ink", inks)
 
 func _ready() -> void:
     # The weathered station can still be used on its own.
@@ -106,6 +179,25 @@ func _ready() -> void:
         grain = ImageTexture.create_from_image(tile)
     var opaque := Shader.new()
     opaque.code = ("#define DETAIL\n" if rust else "") + WIPE
+    var floor_shader := Shader.new()
+    var decals: Array = []
+    var floor_maps := {}
+    if FileAccess.file_exists(FLOOR_RECIPE):
+        for key in FLOOR_MAPS:
+            var source := load("res://Station/" + FLOOR_MAPS[key]) as Texture2D
+            if not source:
+                break
+            # PNG imports default to no mipmaps. The shader needs a low-pass sample.
+            var image := source.get_image()
+            if not image.has_mipmaps():
+                if image.is_compressed():
+                    image.decompress()
+                image.generate_mipmaps()
+                source = ImageTexture.create_from_image(image)
+            floor_maps[key] = source
+    if floor_maps.size() == FLOOR_MAPS.size():
+        decals = JSON.parse_string(FileAccess.get_file_as_string(FLOOR_RECIPE)).decals
+        floor_shader.code = "#define FLOOR_DETAIL\n" + WIPE
     var glass := Shader.new()
     glass.code = "#define GLAZING\n" + WIPE
     for obj in $"../../Station".find_children("*", "MeshInstance3D", true, false):
@@ -115,7 +207,9 @@ func _ready() -> void:
                 push_error("Rebuild both Comet finishes with the same atlas settings")
                 hide()
                 return
-            if not materials.has(mat):
+            var slab := not decals.is_empty() and str(obj.name) in ["Concrete", "WorkshopFloor"]
+            var key: Object = obj if slab else mat
+            if not materials.has(key):
                 var fresh := mat.duplicate() as StandardMaterial3D
                 fresh.albedo_texture = clean.base
                 fresh.ao_texture = clean.orm
@@ -135,12 +229,15 @@ func _ready() -> void:
                 if mat.emission_enabled:
                     wipe.set_shader_parameter("energy", mat.emission_energy_multiplier)
                     wipe.set_shader_parameter("emission_map", mat.emission_texture)
+                if slab:
+                    wipe.shader = floor_shader
+                    bind_floor(wipe, obj, decals, floor_maps)
                 var detail := rust != null and wipe.shader == opaque
                 if detail:
                     wipe.set_shader_parameter("rust_mask", rust)
                     wipe.set_shader_parameter("grain", grain)
-                materials[mat] = [wipe if detail else null, wipe, fresh]
-            surfaces.append([obj, i, materials[mat]])
+                materials[key] = [wipe if detail or slab else null, wipe, fresh]
+            surfaces.append([obj, i, materials[key]])
     # Let HSlider implement dragging, keyboard focus, touch and the endpoints.
     # Only the divider catches the pointer, so the model can still orbit.
     var blank := ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBA8))

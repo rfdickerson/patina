@@ -4,7 +4,7 @@
   "ao_samples": 6,
   "layers": [
     {"name": "shell", "select": {"material": "01 Ochre enamel"}, "preset": "chipped_enamel",
-     "color": "#FF7028", "scale_m": 0.083, "width_m": 0.022, "wear": 0.97, "seed": 126, "bump_m": 0.00035},
+     "color": "#FF7028", "scale_m": 0.083, "width_m": 0.012, "wear": 0.48, "seed": 126, "bump_m": 0.00014},
     {"name": "trim", "select": {"material": "03 Petrol enamel"}, "color": "#174251", "roughness": 0.36},
     {"name": "alloy", "select": {"material": "04 Machined alloy"}, "preset": "oxidized_aluminum",
      "scale_m": 0.052, "width_m": 0.008, "oxide": 0.53},

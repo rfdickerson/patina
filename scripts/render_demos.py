@@ -273,6 +273,7 @@ def keeper(work):
     frame("high", "shaded")
     calls.append(("preview", dict(hero, source=str(low), resolution=2048, inline=False,
                                   out=str(work / "keeper-source.png"))))
+    frame("flat", "relief")
     calls.append(("eval", dict(code=finish)))
     frame("before", "relief")
     calls.append(("bake", dict(hero, high_source=str(high), cage_m=cage, match_parts=True,
@@ -329,7 +330,7 @@ def keeper(work):
     shutil.copyfile(work / "keeper-source.png", docs / "keeper-source.png")
     shutil.copyfile(baked / "preview.png", docs / "keeper-finish.png")
     shutil.copyfile(baked / "model.glb", gallery / "harbor-keeper.glb")
-    for channel in ("normal", "displacement"):
+    for channel in ("baseColor", "orm", "normal", "displacement"):
         shutil.copyfile(baked / f"{channel}.png", gallery / f"harbor-keeper.{channel}.png")
     for name in frames:
         shutil.copyfile(work / name, gallery / name)
@@ -488,7 +489,18 @@ def joint(work):
         add_notices(archive)
 
 
+def panel_sources():
+    with ZipFile(gallery / "service-panel.zip", "w") as archive:
+        for name in ("service-panel.glb", "service-panel.json", "falcon.png", "hatch.png"):
+            source = Path("examples") / name
+            archive.writestr(ZipInfo(name), source.read_bytes(), ZIP_DEFLATED)
+            if name.endswith(".png"):
+                shutil.copyfile(source, gallery / name)
+        add_notices(archive)
+
+
 def panel(work):
+    panel_sources()
     recipe = json.loads(Path("examples/service-panel.json").read_text())
     for art in ("falcon.png", "hatch.png"):
         shutil.copyfile(Path("examples") / art, work / art)
@@ -509,6 +521,35 @@ def panel(work):
         path.write_text(json.dumps(dict(recipe, decals=decals)))
         frames[name] = dict(recipe_file=str(path), view="top")
     render(work, dict(source="examples/service-panel.glb"), frames)
+
+    # Bake once per finish and change only the camera between close-ups.
+    calls = []
+    for finish in ("aged", "fresh", "no-ao"):
+        recipe = json.loads(Path("examples/service-panel.json").read_text())
+        if finish == "no-ao":
+            recipe.pop("relief_ao_m")
+        if finish == "fresh":
+            recipe["layers"][0].pop("dirt")
+            for decal in recipe["decals"]:
+                decal.pop("wear", None)
+        path = work / f"{finish}.json"
+        path.write_text(json.dumps(recipe))
+        calls.append(("eval", dict(source="examples/service-panel.glb", recipe_file=str(path),
+                                   resolution=3072)))
+        for detail, x in (("badge", .242), ("id", .5), ("vent", .758)):
+            if finish == "no-ao" and detail != "vent":
+                continue
+            out = work / f"print-{detail}-{finish}.png"
+            calls.append(("preview", dict(view="top", zoom=2.75, focus=[x, .5], size=1024,
+                                          inline=False, out=str(out))))
+        if finish == "aged":
+            calls.append(("preview", dict(view="top", zoom=2.75, focus=[.758, .5], size=1024,
+                                          channel="occlusion", inline=False,
+                                          out=str(work / "print-vent-ao.png"))))
+    session(calls)
+    for source in work.glob("print-*.png"):
+        subprocess.run(["magick", source, "-strip", "-quality", "92",
+                        gallery / (source.stem + ".webp")], check=True)
 
 
 def normals(work):
@@ -533,6 +574,9 @@ def shell_edit(preset):
 
 def material_bundle(library):
     """Pack the editable examples and the exact defaults reported by this build."""
+    inputs = {key: [p["roughness"], p["metallic"]] for key, p in library.items()}
+    (gallery / "shell-inputs.js").write_text(
+        "const shellInputs = " + json.dumps(inputs, indent=2) + ";\n", encoding="utf-8")
     with ZipFile(gallery / "smart-materials.zip", "w") as archive:
         archive.writestr(ZipInfo("presets.json"), json.dumps(library, indent=2) + "\n", ZIP_DEFLATED)
         for path in [Path("examples/materials/README.md"), Path("examples/peregrine.glb"),
@@ -549,8 +593,8 @@ def presets(work):
     binary = "build/patina/patina"
     library = json.loads(subprocess.check_output([binary, "inspect", "--topic", "materials"]))["presets"]
     for asset, source, zoom, focus in (
-        ("rook", "examples/rook-12/rook-12.sculta", "1.98", "[0.461,0.606]"),
-        ("peregrine", "examples/peregrine.glb", "1.52", "[0.364,0.531]"),
+        ("rook", "examples/rook-12/rook-12.sculta", "1.74", "[0.454,0.593]"),
+        ("peregrine", "examples/peregrine.glb", "1.35", "[0.381,0.535]"),
     ):
         for preset in library:
             name = f"{asset}-{preset}"
@@ -559,6 +603,8 @@ def presets(work):
             subprocess.run([binary, "eval", source, "--recipe", f"examples/materials/{asset}.json",
                             "--code", shell_edit(preset), "--strict", "--view", "low-iso",
                             "--zoom", zoom, "--focus", focus,
+                            "--skybox", "examples/hangar_interior_2k.hdr", "--backdrop", "studio",
+                            "--sky-rotation", "75", "--sky-exposure", "-0.45",
                             "--size", "1200", "--out", preview, "--out", recipe],
                            check=True, stdout=subprocess.DEVNULL)
             webp(preview, name)
@@ -568,9 +614,9 @@ def presets(work):
 
 
 def workshop(captures):
-    # The standalone Comet guide still illustrates the open bay.
-    subprocess.run(["magick", captures / "2-open-bay.png", "-resize", "1280x900",
-                    docs / "comet-workshop.png"], check=True)
+    for shot, name in (("2-open-bay", "workshop"), ("6-apron", "apron")):
+        subprocess.run(["magick", captures / f"{shot}.png", "-resize", "1280x900",
+                        Path("examples/comet/screenshots") / f"comet-{name}.png"], check=True)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ else()
   set(PATINA_OUTPUTS src/outputs.cpp)
 endif()
 add_executable(patina
-  src/main.cpp src/assist.cpp src/discovery.cpp ${PATINA_OUTPUTS} src/delivery.cpp
+  src/main.cpp src/assist.cpp src/discovery.cpp ${PATINA_OUTPUTS} src/delivery.cpp src/single_texture.cpp
   src/pipe.cpp src/session.cpp src/pipeline.cpp src/source.cpp src/glb.cpp src/atlas.cpp
   src/recipe.cpp src/bake.cpp src/occlusion.cpp src/preview.cpp src/skybox.cpp
   src/stencil.cpp src/decals.cpp src/relief.cpp src/dds.cpp src/mipmap.cpp
@@ -16,6 +16,15 @@ add_executable(patina
 target_compile_definitions(patina PRIVATE PATINA_VERSION="${PROJECT_VERSION}")
 target_compile_features(patina PRIVATE cxx_std_23)
 target_link_libraries(patina PRIVATE nlohmann_json::nlohmann_json)
+option(PATINA_OPENCL "Enable experimental OpenCL ambient occlusion" OFF)
+if(PATINA_OPENCL)
+  find_package(OpenCL 1.2 REQUIRED)
+  find_path(OPENCL_HPP_DIR CL/opencl.hpp HINTS ${OpenCL_INCLUDE_DIRS} REQUIRED)
+  target_include_directories(patina SYSTEM PRIVATE "${OPENCL_HPP_DIR}")
+  target_link_libraries(patina PRIVATE OpenCL::OpenCL)
+  target_sources(patina PRIVATE src/occlusion_opencl.cpp)
+  target_compile_definitions(patina PRIVATE PATINA_OPENCL=1)
+endif()
 target_include_directories(patina PRIVATE "${STB_INCLUDE}")
 target_include_directories(patina SYSTEM PRIVATE third_party)
 set_source_files_properties(third_party/bc7enc/bc7enc.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
@@ -29,6 +38,15 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
   find_package(Python3 3.10 COMPONENTS Interpreter REQUIRED)
+  if(PATINA_OPENCL)
+    add_test(NAME patina_opencl COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_opencl.py" "$<TARGET_FILE:patina>")
+    set_tests_properties(patina_opencl PROPERTIES LABELS gpu TIMEOUT 120)
+  else()
+    add_test(NAME patina_ao_backend COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_opencl.py" "$<TARGET_FILE:patina>" --cpu-only)
+    set_tests_properties(patina_ao_backend PROPERTIES TIMEOUT 60)
+  endif()
   add_test(NAME patina_mcp COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mcp.py" "$<TARGET_FILE:patina>")
   add_test(NAME patina_sculta_mcp COMMAND "${Python3_EXECUTABLE}"
@@ -81,7 +99,8 @@ install(FILES src/uv_raster.hpp src/patina.hpp DESTINATION src)
 foreach(codec IN ITEMS bc7enc bcdec)
   install(FILES third_party/${codec}/LICENSE DESTINATION licenses RENAME "${codec}.txt")
 endforeach()
-install(DIRECTORY examples docs DESTINATION . PATTERN ".godot" EXCLUDE PATTERN "__pycache__" EXCLUDE)
+install(DIRECTORY examples docs DESTINATION . PATTERN ".godot" EXCLUDE PATTERN ".nojekyll" EXCLUDE
+        PATTERN "__pycache__" EXCLUDE)
 install(FILES third_party/nlohmann-json.txt third_party/stb.txt DESTINATION licenses)
 set(CPACK_PACKAGE_CHECKSUM SHA256)
 set(CPACK_GENERATOR ZIP)

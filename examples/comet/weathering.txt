@@ -1,24 +1,27 @@
-set racing_red color=#DB3724 substrate=#633121 grain=.4 width_m=.098 roughness=.43 scratches=.37 wear=.23 grime=.4 dirt=.38 scale_m=.29 axis=y
-set turquoise color=#1B9E96 substrate=#6B3C2A grain=.46 roughness=.48 wear=.28 width_m=.088 grime=.49 dirt=.51 scale_m=.32 axis=y
-set porcelain color=#EBDAB3 width_m=.125 grain=.39 roughness=.57 dirt=.62 grime=.52 scale_m=.43 axis=y
-set porcelain_trim color=#F9EACA grain=.27 width_m=.073 dirt=.31 grime=.27 axis=y
-set galvanized color=#786E62 width_m=.085 substrate=#663C2B roughness=.56 grain=.61 grime=.64 dirt=.55 wear=.16 scale_m=.34 axis=y
-set polished color=#B3BCBA metallic=.83 roughness=.32 width_m=.077 grime=.46 scratches=.42 grain=.24 dirt=.31 axis=y
-set shadow substrate=#6B3923 wear=.38 grain=.39 width_m=.065 grime=.53 dirt=.42 axis=y
-set sunburst width_m=.067 grain=.31 grime=.47 dirt=.42
-set windows dirt=.28 grime=.21 grain=.11 scale_m=.44 axis=y
-set upper_glass dirt=.35 grime=.27 grain=.14 scale_m=.45 axis=y
-set hardstand color=#B5AA96 grain=.79 roughness=.9 grime=.46 dirt=.53 scale_m=.39 bump_m=.007
-set membrane color=#666756 grain=.83 dirt=.78 grime=.67 scale_m=.49 bump_m=.006
-set tracks color=#4A392E opacity=.47
-set ground mask_range=[2.12,.22]
-set dust color=#675039 opacity=.65
-set splash color=#522A18 opacity=.72
-set stains scale_m=.453 threshold=.716 falloff=.1
-set paving seam_m=.067 recess_m=.017
+set racing_red color=#DF3926 substrate=#684035 grain=.28 width_m=.076 roughness=.39 scratches=.24 wear=.2 grime=.3 dirt=.25 scale_m=.25 axis=y
+set turquoise color=#14A79F substrate=#624336 grain=.31 roughness=.42 wear=.22 width_m=.074 grime=.34 dirt=.31 scale_m=.27 axis=y
+set porcelain color=#F1E2BF width_m=.09 grain=.26 roughness=.48 dirt=.36 grime=.32 scale_m=.35 axis=y
+set porcelain_trim color=#F9EACA grain=.18 width_m=.052 dirt=.17 grime=.19 axis=y
+set galvanized color=#7A7D78 width_m=.071 substrate=#674433 roughness=.51 grain=.41 grime=.41 dirt=.32 wear=.15 scale_m=.27 axis=y
+set polished color=#C1CDCA metallic=.85 roughness=.28 width_m=.055 grime=.29 scratches=.27 grain=.16 dirt=.16 axis=y
+set shadow substrate=#63402C wear=.25 grain=.29 width_m=.055 grime=.36 dirt=.29 axis=y
+set sunburst width_m=.046 grain=.22 grime=.28 dirt=.24
+set windows dirt=.15 grime=.13 grain=.07 scale_m=.34 axis=y
+set upper_glass dirt=.21 grime=.17 grain=.09 scale_m=.36 axis=y
+set hardstand color=#ABA494 grain=.39 roughness=.84 grime=.24 dirt=.22 scale_m=.24 bump_m=.003
+set work_floor dirt=.24
+set membrane color=#66675F grain=.57 dirt=.43 grime=.42 scale_m=.39 bump_m=.004
+set tracks color=#564D42 opacity=.16
+set grease opacity=.48
+set ground mask_range=[1.12,.24]
+set dust color=#725A43 opacity=.38
+set splash color=#6B3E2C opacity=.39
+set stains scale_m=.35 threshold=.75 falloff=.12
+set shade mask_range=[.2,.9]
+set paving seam_m=.052 recess_m=.01
 paint joints part=Garage* panel_m=1.082 seam_m=.051 recess_m=.008 bump_m=.002
 mask ferrous op=select material=Steel
-mask trim op=select material=Chrome
+mask trim op=select material=Chrome mask_range=[0,1.7]
 mask dark op=select material=Petrol
 mask white op=select material=Ivory
 mask roof op=select material=Roof
@@ -31,52 +34,72 @@ mask price op=select part=Price
 mask badges op=max a=plates b=price
 mask protected op=max a=vinyl b=badges
 mask coats op=subtract a=coatings b=protected
-mask exposed_edge op=curvature mask_range=[.015,.6]
-mask splash_line op=height mask_range=[1.45,.12]
+mask exposed_edge op=curvature mask_range=[.045,.66]
+mask splash_line op=height mask_range=[1.17,.17]
 mask damp op=max a=splash_line b=shade
 mask failing op=max a=exposed_edge b=damp
-mask flake op=noise seed=4 scale_m=.077
-mask bloom op=noise seed=89 scale_m=.303
-mask pitting op=mix a=flake b=bloom weight=.39 threshold=.553 falloff=.135
-mask breach op=multiply a=failing b=pitting mask_range=[.195,.636]
+mask flake op=noise seed=4 scale_m=.074
+mask bloom op=noise seed=89 scale_m=.264
+mask pitting op=mix a=flake b=bloom weight=.39 threshold=.581 falloff=.12
+mask breach op=multiply a=failing b=pitting mask_range=[.21,.665]
 mask oxide op=multiply a=coats b=breach
-mask old_iron op=multiply a=ferrous b=pitting
+mask wet_steel op=multiply a=ferrous b=damp
+mask old_iron op=multiply a=wet_steel b=pitting
 mask chipping op=multiply a=metal b=breach
 mask alloy op=max a=chipping b=old_iron
 mask unshielded op=max a=oxide b=alloy
-mask exposure op=select part=Shop* invert=true mask_range=[0,1.53]
-mask rust op=multiply a=unshielded b=exposure
-mask orange op=noise seed=131 scale_m=.159 threshold=.51 falloff=.13
+mask exposure op=select part=Shop* invert=true mask_range=[0,1.36]
+mask panes op=proximity part=*Garage* near_part=Glass_Garage mask_range=[.18,.112]
+mask upper_panes op=proximity part=*Garage* near_part=Transom_Garage mask_range=[.18,.112]
+mask glazing op=max a=panes b=upper_panes
+mask sash op=max a=dark b=white
+mask window_bars op=multiply a=glazing b=sash
+mask ledge op=facing mask_axis=y mask_range=[.65,1]
+mask protected_faces op=subtract a=window_bars b=ledge
+mask exposed_metal op=subtract a=unshielded b=protected_faces
+mask rust op=multiply a=exposed_metal b=exposure
+mask orange op=noise seed=131 scale_m=.14 threshold=.545 falloff=.13
 mask fresh_oxide op=multiply a=rust b=orange
-mask pipe op=proximity near_part=Pipework* mask_range=[.69,.026]
+mask pipe op=proximity near_part=Pipework* mask_range=[.52,.026]
 mask iron_wash op=multiply a=pipe b=clouds
 mask grime_rim op=multiply a=failing b=clouds
 mask roof_pool op=noise seed=9 scale_m=1.16 threshold=.526 falloff=.17
 mask puddle op=multiply a=roof_pool b=roof
 mask granules op=noise seed=38 scale_m=.14 mask_range=[.23,.77]
 mask grit op=multiply a=grime_rim b=granules
-paint faded_line part=LanePaint use_mask=granules color=#978461 metallic=.01 roughness=.9 opacity=.88
-paint chipped_markings part=LanePaint use_mask=pitting color=#A49C8A metallic=.02 wear=0 roughness=.91 opacity=.76
-paint vinyl_fade part=Vinyl* metallic=0 wear=0 grime=.22 dirt=.24 scratches=0 roughness=.56
-paint aged_pipe part=Pipework* color=#804329 metallic=.31 roughness=.7 grain=.8 bump_m=.004 scale_m=.32
-paint corrosion all=true use_mask=rust color=#5A2A18 metallic=.045 roughness=.89 opacity=.95 wear=.03 scratches=.05 grain=.73
-paint scale all=true use_mask=fresh_oxide color=#BE5723 metallic=.06 roughness=.83 opacity=.82
-paint stone_runoff part=Garage* use_mask=iron_wash color=#803D1F opacity=.84 roughness=.8
-paint tar_stains all=true use_mask=puddle color=#33271D opacity=.7 roughness=.47
-paint roof_runoff material=Roof use_mask=iron_wash color=#9C4B25 opacity=.96 roughness=.88
-paint sediment material=Porcelain use_mask=grit color=#602E16 opacity=.92 roughness=.85
-paint roadfilm material=Concrete use_mask=grime_rim color=#342419 opacity=.23 roughness=.87
-paint oil_near_curb material=Concrete use_mask=grit color=#18171A opacity=.29 roughness=.25
-paint silt material=Glass use_mask=grit color=#61472B opacity=.48 roughness=.64
-decal pavement part=Concrete kind=image image=examples/comet/pavement.png axis=y size=[1,1] min_facing=.9 roughness=.56 height_m=-.004
+paint faded_line part=LanePaint use_mask=granules color=#978461 metallic=.01 roughness=.9 opacity=.78
+paint chipped_markings part=LanePaint use_mask=pitting color=#A49C8A metallic=.02 wear=0 roughness=.91 opacity=.72
+paint vinyl_fade part=Vinyl* metallic=0 wear=0 grime=.16 dirt=.14 scratches=0 roughness=.56
+paint aged_pipe part=Pipework* color=#795745 metallic=.39 roughness=.64 grain=.56 bump_m=.003 scale_m=.27
+paint sash_enamel all=true use_mask=window_bars wear=.035 grime=.16 dirt=.12
+paint corrosion all=true use_mask=rust color=#5C3524 metallic=.045 roughness=.87 opacity=.9 wear=.03 scratches=.05 grain=.64
+paint scale all=true use_mask=fresh_oxide color=#A95E32 metallic=.06 roughness=.81 opacity=.69
+paint stone_runoff part=Garage* use_mask=iron_wash color=#825439 opacity=.46 roughness=.77
+paint tar_stains all=true use_mask=puddle color=#38322C opacity=.49 roughness=.56
+paint roof_runoff material=Roof use_mask=iron_wash color=#945A36 opacity=.64 roughness=.85
+paint sediment material=Porcelain use_mask=grit color=#735337 opacity=.51 roughness=.8
+paint roadfilm material=Concrete use_mask=grime_rim color=#493C30 opacity=.12 roughness=.87
+paint oil_near_curb material=Concrete use_mask=grit color=#242124 opacity=.14 roughness=.41
+paint silt material=Glass use_mask=grit color=#61472B opacity=.25 roughness=.54
+decal apron_grain part=Concrete kind=image image=examples/comet/aggregate.png axis=y size=[1.002,1.002] min_facing=.9 color=#E7E9EA opacity=.39 roughness=.84
+decal apron_pores part=Concrete kind=height image=examples/comet/aggregate.png axis=y size=[1.002,1.002] min_facing=.9 height_m=.008
+decal shop_grain part=WorkshopFloor kind=image image=examples/comet/aggregate.png axis=y size=[1.002,1.002] angle=180 min_facing=.9 color=#B6BFC3 opacity=.28 roughness=.72
+decal pavement part=Concrete kind=image image=examples/comet/pavement.png axis=y size=[1,1] min_facing=.9 opacity=.8 roughness=.62 height_m=-.002
+decal bay_one_grease part=Concrete kind=image image=examples/comet/old-grease.png axis=y center=[.583,.589] size_m=[1.91,2.69] angle=-8 min_facing=.9 color=#8C8884 opacity=.86 roughness=.57
+decal bay_two_oil part=Concrete kind=image image=examples/comet/oil-drips.png axis=y center=[.788,.59] size_m=[2.18,1.91] angle=65 min_facing=.9 color=#B0B1B3 opacity=.93 roughness=.36
+decal bay_two_grease part=Concrete kind=image image=examples/comet/old-grease.png axis=y center=[.775,.677] size_m=[1.45,1.93] angle=191 min_facing=.9 color=#969088 opacity=.66 roughness=.61
+decal engine_drips part=WorkshopFloor kind=image image=examples/comet/oil-drips.png axis=y center=[.262,.64] size_m=[1.23,1.12] angle=-31 min_facing=.9 color=#928D85 opacity=.87 roughness=.32
+decal ram_drips part=WorkshopFloor kind=image image=examples/comet/old-grease.png axis=y center=[.73,.712] size_m=[1.23,1.25] angle=74 min_facing=.9 color=#7D766A opacity=.82 roughness=.34
 decal felt part=Roof kind=image image=examples/comet/roof.png axis=y size=[1.002,1.002] min_facing=.9 roughness=.89 opacity=.76
 decal lap part=Roof kind=height image=examples/comet/roof.png axis=y size=[1.002,1.002] min_facing=.9 height_m=.017
 decal office_felt part=OfficeRoof kind=image image=examples/comet/roof.png axis=y angle=180 size=[1.01,1.01] min_facing=.9 roughness=.86 opacity=.88
 decal office_lap part=OfficeRoof kind=height image=examples/comet/roof.png axis=y angle=180 size=[1.01,1.01] min_facing=.9 height_m=.017
-decal lintel part=Garage* kind=image image=examples/comet/runoff.png axis=z center=[.5,.105] size_m=[8.56,.882] opacity=.87 color=#AC723F height_m=.002 roughness=.83
-decal sill part=Garage* kind=image image=examples/comet/runoff.png axis=x center=[.555,.45] size_m=[5.74,1.47] opacity=.89 color=#A76239 height_m=.003 roughness=.87
-decal back_drips part=Garage* kind=image image=examples/comet/runoff.png axis=-z center=[.415,.184] size_m=[6.68,1.73] opacity=.86 color=#A26035 roughness=.87
-decal nameplate part=Signboard kind=image image=examples/comet/runoff.png axis=z center=[.501,.33] size_m=[5.83,.891] opacity=.77 color=#B36839 height_m=.002 roughness=.88
-mask drips op=proximity near_part=LiftBase mask_range=[2.13,.04]
+decal lintel part=Garage* kind=image image=examples/comet/runoff.png axis=z center=[.5,.105] size_m=[8.56,.882] opacity=.53 color=#AC8058 height_m=.001 roughness=.83
+decal sill part=Garage* kind=image image=examples/comet/runoff.png axis=x center=[.555,.45] size_m=[5.74,1.47] opacity=.58 color=#AD7958 height_m=.001 roughness=.87
+decal back_drips part=Garage* kind=image image=examples/comet/runoff.png axis=-z center=[.415,.184] size_m=[6.68,1.73] opacity=.56 color=#A56E48 roughness=.87
+decal nameplate part=Signboard kind=image image=examples/comet/runoff.png axis=z center=[.501,.33] size_m=[5.83,.891] opacity=.46 color=#B37C55 height_m=.001 roughness=.88
+decal shutter_lip part=Lagoon_Garage* kind=image image=examples/comet/seam-oxide.png axis=z center=[.245,.948] size_m=[3.4,.62] min_facing=.85 depth_m=.11 opacity=.84 roughness=.84
+decal raised_lip part=Lagoon_Garage* kind=image image=examples/comet/seam-oxide.png axis=z center=[.728,.253] size_m=[3.09,.43] min_facing=.85 depth_m=.11 opacity=.67 roughness=.84
+mask drips op=proximity near_part=LiftBase mask_range=[1.21,.04]
 mask oil_spots op=multiply a=drips b=bloom mask_range=[.21,.48]
-paint pit_oil part=WorkshopFloor use_mask=oil_spots color=#201D16 opacity=.86 roughness=.22
+paint pit_oil part=WorkshopFloor use_mask=oil_spots color=#26231D opacity=.63 roughness=.32

@@ -166,6 +166,45 @@ Vec2 decalSlope(const Model &model, const std::vector<int> &owner, const std::ve
     return {(d * xDiff - b * yDiff) / det, (a * yDiff - c * xDiff) / det};
 }
 
+// Estimate the blocked hemisphere from the steepest nearby rise in each
+// direction. Sample the composed decal heights, never the shaded base color.
+float reliefVisibility(const Model &model, const std::vector<int> &owner, const std::vector<float> &h,
+                       int x, int y, int size, const Frame &frame, float radius) {
+    int center = y * size + x;
+    float blocked = 0;
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+            if (!dx && !dy)
+                continue;
+            float pitch = length(frame.dx * float(dx) + frame.dy * float(dy));
+            if (pitch <= 0)
+                continue;
+            float horizon = 0;
+            int previous = owner[center];
+            // Space distant taps farther apart. Stay on the same chart and
+            // use physical distance even where the UV axes have unequal scale.
+            for (int r = 1; r * pitch < radius; r += std::max(1, r / 2)) {
+                int u = x + dx * r, v = y + dy * r;
+                if (u < 0 || u >= size || v < 0 || v >= size)
+                    break;
+                int i = v * size + u;
+                int face = owner[i];
+                if (face < 0 || (face != previous &&
+                    !continuous(model.triangles[previous], model.triangles[face])))
+                    break;
+                previous = face;
+                float rise = h[i] - h[center];
+                if (rise <= 0)
+                    continue;
+                float distance = pitch * r;
+                float fade = 1 - distance / radius;
+                horizon = std::max(horizon, fade * rise / std::sqrt(rise * rise + distance * distance));
+            }
+            blocked += horizon;
+        }
+    return 1 - blocked / 8;
+}
+
 struct ProjectionCounts {
     int hits{}, misses{}, changed{}, crossPart{};
 
@@ -385,6 +424,12 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                 out[0] = encode(n.x);
                 out[1] = encode(n.y);
                 out[2] = encode(n.z);
+                if (recipe.reliefAoRadius > 0 && !decalHeight.empty()) {
+                    float visibility = reliefVisibility(model, owner, decalHeight, x, y, size, frame,
+                                                        recipe.reliefAoRadius);
+                    auto &ao = maps.orm.at(x, y)[0];
+                    ao = uint8_t(ao * visibility + .5f);
+                }
                 if (detail.seam || detail.rim || detail.cap) {
                     float shade = 1 - .22f * detail.seam - .10f * detail.rim + .035f * detail.cap;
                     if (!deposits.empty()) {

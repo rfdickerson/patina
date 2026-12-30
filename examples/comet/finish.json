@@ -88,18 +88,179 @@
     },
     {
       "axis": "y",
-      "height_m": -0.004,
+      "color": "#E7E9EA",
+      "image": "aggregate.png",
+      "kind": "image",
+      "min_facing": 0.9,
+      "name": "apron_grain",
+      "opacity": 0.39,
+      "roughness": 0.84,
+      "select": {
+        "part": "Concrete"
+      },
+      "size": [
+        1.002,
+        1.002
+      ]
+    },
+    {
+      "axis": "y",
+      "height_m": 0.008,
+      "image": "aggregate.png",
+      "kind": "height",
+      "min_facing": 0.9,
+      "name": "apron_pores",
+      "select": {
+        "part": "Concrete"
+      },
+      "size": [
+        1.002,
+        1.002
+      ]
+    },
+    {
+      "angle": 180,
+      "axis": "y",
+      "color": "#B6BFC3",
+      "image": "aggregate.png",
+      "kind": "image",
+      "min_facing": 0.9,
+      "name": "shop_grain",
+      "opacity": 0.28,
+      "roughness": 0.72,
+      "select": {
+        "part": "WorkshopFloor"
+      },
+      "size": [
+        1.002,
+        1.002
+      ]
+    },
+    {
+      "axis": "y",
+      "height_m": -0.002,
       "image": "pavement.png",
       "kind": "image",
       "min_facing": 0.9,
       "name": "pavement",
-      "roughness": 0.56,
+      "opacity": 0.8,
+      "roughness": 0.62,
       "select": {
         "part": "Concrete"
       },
       "size": [
         1,
         1
+      ]
+    },
+    {
+      "angle": -8,
+      "axis": "y",
+      "center": [
+        0.583,
+        0.589
+      ],
+      "color": "#8C8884",
+      "image": "old-grease.png",
+      "kind": "image",
+      "min_facing": 0.9,
+      "name": "bay_one_grease",
+      "opacity": 0.86,
+      "roughness": 0.57,
+      "select": {
+        "part": "Concrete"
+      },
+      "size_m": [
+        1.91,
+        2.69
+      ]
+    },
+    {
+      "angle": 65,
+      "axis": "y",
+      "center": [
+        0.788,
+        0.59
+      ],
+      "color": "#B0B1B3",
+      "image": "oil-drips.png",
+      "kind": "image",
+      "min_facing": 0.9,
+      "name": "bay_two_oil",
+      "opacity": 0.93,
+      "roughness": 0.36,
+      "select": {
+        "part": "Concrete"
+      },
+      "size_m": [
+        2.18,
+        1.91
+      ]
+    },
+    {
+      "angle": 191,
+      "axis": "y",
+      "center": [
+        0.775,
+        0.677
+      ],
+      "color": "#969088",
+      "image": "old-grease.png",
+      "kind": "image",
+      "min_facing": 0.9,
+      "name": "bay_two_grease",
+      "opacity": 0.66,
+      "roughness": 0.61,
+      "select": {
+        "part": "Concrete"
+      },
+      "size_m": [
+        1.45,
+        1.93
+      ]
+    },
+    {
+      "angle": -31,
+      "axis": "y",
+      "center": [
+        0.262,
+        0.64
+      ],
+      "color": "#928D85",
+      "image": "oil-drips.png",
+      "kind": "image",
+      "min_facing": 0.9,
+      "name": "engine_drips",
+      "opacity": 0.87,
+      "roughness": 0.32,
+      "select": {
+        "part": "WorkshopFloor"
+      },
+      "size_m": [
+        1.23,
+        1.12
+      ]
+    },
+    {
+      "angle": 74,
+      "axis": "y",
+      "center": [
+        0.73,
+        0.712
+      ],
+      "color": "#7D766A",
+      "image": "old-grease.png",
+      "kind": "image",
+      "min_facing": 0.9,
+      "name": "ram_drips",
+      "opacity": 0.82,
+      "roughness": 0.34,
+      "select": {
+        "part": "WorkshopFloor"
+      },
+      "size_m": [
+        1.23,
+        1.25
       ]
     },
     {
@@ -172,12 +333,12 @@
         0.5,
         0.105
       ],
-      "color": "#AC723F",
-      "height_m": 0.002,
+      "color": "#AC8058",
+      "height_m": 0.001,
       "image": "runoff.png",
       "kind": "image",
       "name": "lintel",
-      "opacity": 0.87,
+      "opacity": 0.53,
       "roughness": 0.83,
       "select": {
         "part": "Garage*"
@@ -193,12 +354,12 @@
         0.555,
         0.45
       ],
-      "color": "#A76239",
-      "height_m": 0.003,
+      "color": "#AD7958",
+      "height_m": 0.001,
       "image": "runoff.png",
       "kind": "image",
       "name": "sill",
-      "opacity": 0.89,
+      "opacity": 0.58,
       "roughness": 0.87,
       "select": {
         "part": "Garage*"
@@ -214,11 +375,11 @@
         0.415,
         0.184
       ],
-      "color": "#A26035",
+      "color": "#A56E48",
       "image": "runoff.png",
       "kind": "image",
       "name": "back_drips",
-      "opacity": 0.86,
+      "opacity": 0.56,
       "roughness": 0.87,
       "select": {
         "part": "Garage*"
@@ -234,12 +395,12 @@
         0.501,
         0.33
       ],
-      "color": "#B36839",
-      "height_m": 0.002,
+      "color": "#B37C55",
+      "height_m": 0.001,
       "image": "runoff.png",
       "kind": "image",
       "name": "nameplate",
-      "opacity": 0.77,
+      "opacity": 0.46,
       "roughness": 0.88,
       "select": {
         "part": "Signboard"
@@ -248,80 +409,122 @@
         5.83,
         0.891
       ]
+    },
+    {
+      "axis": "z",
+      "center": [
+        0.245,
+        0.948
+      ],
+      "depth_m": 0.11,
+      "image": "seam-oxide.png",
+      "kind": "image",
+      "min_facing": 0.85,
+      "name": "shutter_lip",
+      "opacity": 0.84,
+      "roughness": 0.84,
+      "select": {
+        "part": "Lagoon_Garage*"
+      },
+      "size_m": [
+        3.4,
+        0.62
+      ]
+    },
+    {
+      "axis": "z",
+      "center": [
+        0.728,
+        0.253
+      ],
+      "depth_m": 0.11,
+      "image": "seam-oxide.png",
+      "kind": "image",
+      "min_facing": 0.85,
+      "name": "raised_lip",
+      "opacity": 0.67,
+      "roughness": 0.84,
+      "select": {
+        "part": "Lagoon_Garage*"
+      },
+      "size_m": [
+        3.09,
+        0.43
+      ]
     }
   ],
   "layers": [
     {
       "axis": "y",
-      "color": "#EBDAB3",
-      "dirt": 0.62,
-      "grain": 0.39,
-      "grime": 0.52,
+      "color": "#F1E2BF",
+      "dirt": 0.36,
+      "grain": 0.26,
+      "grime": 0.32,
       "metallic": 0.06,
       "name": "porcelain",
-      "roughness": 0.57,
-      "scale_m": 0.43,
+      "roughness": 0.48,
+      "scale_m": 0.35,
       "select": {
         "material": "Porcelain"
       },
-      "width_m": 0.125
+      "width_m": 0.09
     },
     {
       "axis": "y",
-      "color": "#DB3724",
-      "dirt": 0.38,
-      "grain": 0.4,
-      "grime": 0.4,
+      "color": "#DF3926",
+      "dirt": 0.25,
+      "grain": 0.28,
+      "grime": 0.3,
       "metallic": 0.19,
       "name": "racing_red",
-      "roughness": 0.43,
-      "scale_m": 0.29,
-      "scratches": 0.37,
+      "roughness": 0.39,
+      "scale_m": 0.25,
+      "scratches": 0.24,
       "select": {
         "material": "Vermilion"
       },
-      "substrate": "#633121",
-      "wear": 0.23,
-      "width_m": 0.098
+      "substrate": "#684035",
+      "wear": 0.2,
+      "width_m": 0.076
     },
     {
       "axis": "y",
-      "color": "#1B9E96",
-      "dirt": 0.51,
-      "grain": 0.46,
-      "grime": 0.49,
+      "color": "#14A79F",
+      "dirt": 0.31,
+      "grain": 0.31,
+      "grime": 0.34,
       "metallic": 0.18,
       "name": "turquoise",
-      "roughness": 0.48,
-      "scale_m": 0.32,
+      "roughness": 0.42,
+      "scale_m": 0.27,
       "select": {
         "material": "Lagoon"
       },
-      "substrate": "#6B3C2A",
-      "wear": 0.28,
-      "width_m": 0.088
+      "substrate": "#624336",
+      "wear": 0.22,
+      "width_m": 0.074
     },
     {
       "axis": "y",
       "color": "#10353E",
-      "dirt": 0.42,
-      "grain": 0.39,
-      "grime": 0.53,
+      "dirt": 0.29,
+      "grain": 0.29,
+      "grime": 0.36,
       "metallic": 0.37,
       "name": "shadow",
       "roughness": 0.38,
       "select": {
         "material": "Petrol"
       },
-      "substrate": "#6B3923",
-      "wear": 0.38,
-      "width_m": 0.065
+      "substrate": "#63402C",
+      "wear": 0.25,
+      "width_m": 0.055
     },
     {
       "color": "#FFB425",
-      "dirt": 0.42,
-      "grain": 0.31,
-      "grime": 0.47,
+      "dirt": 0.24,
+      "grain": 0.22,
+      "grime": 0.28,
       "metallic": 0.14,
       "name": "sunburst",
       "roughness": 0.34,
@@ -329,32 +532,32 @@
         "material": "Marigold"
       },
       "wear": 0.27,
-      "width_m": 0.067
+      "width_m": 0.046
     },
     {
       "axis": "y",
       "color": "#F9EACA",
-      "dirt": 0.31,
-      "grain": 0.27,
-      "grime": 0.27,
+      "dirt": 0.17,
+      "grain": 0.18,
+      "grime": 0.19,
       "metallic": 0.06,
       "name": "porcelain_trim",
       "roughness": 0.29,
       "select": {
         "material": "Ivory"
       },
-      "width_m": 0.073
+      "width_m": 0.052
     },
     {
       "axis": "y",
       "color": "#50889A",
-      "dirt": 0.28,
-      "grain": 0.11,
-      "grime": 0.21,
+      "dirt": 0.15,
+      "grain": 0.07,
+      "grime": 0.13,
       "metallic": 0.02,
       "name": "windows",
       "roughness": 0.15,
-      "scale_m": 0.44,
+      "scale_m": 0.34,
       "select": {
         "material": "Glass"
       }
@@ -362,13 +565,13 @@
     {
       "axis": "y",
       "color": "#72A6AB",
-      "dirt": 0.35,
-      "grain": 0.14,
-      "grime": 0.27,
+      "dirt": 0.21,
+      "grain": 0.09,
+      "grime": 0.17,
       "metallic": 0.03,
       "name": "upper_glass",
       "roughness": 0.19,
-      "scale_m": 0.45,
+      "scale_m": 0.36,
       "select": {
         "material": "Transom"
       }
@@ -409,36 +612,36 @@
     },
     {
       "axis": "y",
-      "color": "#B3BCBA",
-      "dirt": 0.31,
-      "grain": 0.24,
-      "grime": 0.46,
-      "metallic": 0.83,
+      "color": "#C1CDCA",
+      "dirt": 0.16,
+      "grain": 0.16,
+      "grime": 0.29,
+      "metallic": 0.85,
       "name": "polished",
-      "roughness": 0.32,
-      "scratches": 0.42,
+      "roughness": 0.28,
+      "scratches": 0.27,
       "select": {
         "material": "Chrome"
       },
-      "width_m": 0.077
+      "width_m": 0.055
     },
     {
       "axis": "y",
-      "color": "#786E62",
-      "dirt": 0.55,
-      "grain": 0.61,
-      "grime": 0.64,
+      "color": "#7A7D78",
+      "dirt": 0.32,
+      "grain": 0.41,
+      "grime": 0.41,
       "metallic": 0.68,
       "name": "galvanized",
-      "roughness": 0.56,
-      "scale_m": 0.34,
+      "roughness": 0.51,
+      "scale_m": 0.27,
       "scratches": 0.4,
       "select": {
         "material": "Steel"
       },
-      "substrate": "#663C2B",
-      "wear": 0.16,
-      "width_m": 0.085
+      "substrate": "#674433",
+      "wear": 0.15,
+      "width_m": 0.071
     },
     {
       "color": "#212533",
@@ -453,14 +656,14 @@
       }
     },
     {
-      "bump_m": 0.007,
-      "color": "#B5AA96",
-      "dirt": 0.53,
-      "grain": 0.79,
-      "grime": 0.46,
+      "bump_m": 0.003,
+      "color": "#ABA494",
+      "dirt": 0.22,
+      "grain": 0.39,
+      "grime": 0.24,
       "name": "hardstand",
-      "roughness": 0.9,
-      "scale_m": 0.39,
+      "roughness": 0.84,
+      "scale_m": 0.24,
       "select": {
         "material": "Concrete"
       },
@@ -468,7 +671,7 @@
     },
     {
       "color": "#898983",
-      "dirt": 0.41,
+      "dirt": 0.24,
       "name": "work_floor",
       "panel_m": 1.59,
       "recess_m": 0.006,
@@ -485,8 +688,8 @@
         0,
         1.65
       ],
-      "recess_m": 0.017,
-      "seam_m": 0.067,
+      "recess_m": 0.01,
+      "seam_m": 0.052,
       "select": {
         "part": "Concrete"
       }
@@ -503,14 +706,14 @@
       }
     },
     {
-      "bump_m": 0.006,
-      "color": "#666756",
-      "dirt": 0.78,
-      "grain": 0.83,
-      "grime": 0.67,
+      "bump_m": 0.004,
+      "color": "#66675F",
+      "dirt": 0.43,
+      "grain": 0.57,
+      "grime": 0.42,
       "name": "membrane",
       "roughness": 0.74,
-      "scale_m": 0.49,
+      "scale_m": 0.39,
       "select": {
         "material": "Roof"
       }
@@ -534,10 +737,10 @@
       "use_mask": "chips"
     },
     {
-      "color": "#675039",
+      "color": "#725A43",
       "metallic": 0.04,
       "name": "dust",
-      "opacity": 0.65,
+      "opacity": 0.38,
       "roughness": 0.78,
       "select": {
         "material": "Lagoon"
@@ -545,10 +748,10 @@
       "use_mask": "spray"
     },
     {
-      "color": "#522A18",
+      "color": "#6B3E2C",
       "metallic": 0.03,
       "name": "splash",
-      "opacity": 0.72,
+      "opacity": 0.39,
       "roughness": 0.69,
       "select": {
         "material": "Vermilion"
@@ -556,9 +759,9 @@
       "use_mask": "spray"
     },
     {
-      "color": "#4A392E",
+      "color": "#564D42",
       "name": "tracks",
-      "opacity": 0.47,
+      "opacity": 0.16,
       "roughness": 0.52,
       "select": {
         "material": "Concrete"
@@ -568,7 +771,7 @@
     {
       "color": "#332F2A",
       "name": "grease",
-      "opacity": 0.94,
+      "opacity": 0.48,
       "roughness": 0.46,
       "select": {
         "material": "Concrete"
@@ -589,7 +792,7 @@
       "color": "#978461",
       "metallic": 0.01,
       "name": "faded_line",
-      "opacity": 0.88,
+      "opacity": 0.78,
       "roughness": 0.9,
       "select": {
         "part": "LanePaint"
@@ -600,7 +803,7 @@
       "color": "#A49C8A",
       "metallic": 0.02,
       "name": "chipped_markings",
-      "opacity": 0.76,
+      "opacity": 0.72,
       "roughness": 0.91,
       "select": {
         "part": "LanePaint"
@@ -609,8 +812,8 @@
       "wear": 0
     },
     {
-      "dirt": 0.24,
-      "grime": 0.22,
+      "dirt": 0.14,
+      "grime": 0.16,
       "metallic": 0,
       "name": "vinyl_fade",
       "roughness": 0.56,
@@ -621,80 +824,88 @@
       "wear": 0
     },
     {
-      "bump_m": 0.004,
-      "color": "#804329",
-      "grain": 0.8,
-      "metallic": 0.31,
+      "bump_m": 0.003,
+      "color": "#795745",
+      "grain": 0.56,
+      "metallic": 0.39,
       "name": "aged_pipe",
-      "roughness": 0.7,
-      "scale_m": 0.32,
+      "roughness": 0.64,
+      "scale_m": 0.27,
       "select": {
         "part": "Pipework*"
       }
     },
     {
-      "color": "#5A2A18",
-      "grain": 0.73,
+      "dirt": 0.12,
+      "grime": 0.16,
+      "name": "sash_enamel",
+      "select": {},
+      "use_mask": "window_bars",
+      "wear": 0.035
+    },
+    {
+      "color": "#5C3524",
+      "grain": 0.64,
       "metallic": 0.045,
       "name": "corrosion",
-      "opacity": 0.95,
-      "roughness": 0.89,
+      "opacity": 0.9,
+      "roughness": 0.87,
       "scratches": 0.05,
       "select": {},
       "use_mask": "rust",
       "wear": 0.03
     },
     {
-      "color": "#BE5723",
+      "color": "#A95E32",
       "metallic": 0.06,
       "name": "scale",
-      "opacity": 0.82,
-      "roughness": 0.83,
+      "opacity": 0.69,
+      "roughness": 0.81,
       "select": {},
       "use_mask": "fresh_oxide"
     },
     {
-      "color": "#803D1F",
+      "color": "#825439",
       "name": "stone_runoff",
-      "opacity": 0.84,
-      "roughness": 0.8,
+      "opacity": 0.46,
+      "roughness": 0.77,
       "select": {
         "part": "Garage*"
       },
       "use_mask": "iron_wash"
     },
     {
-      "color": "#33271D",
+      "color": "#38322C",
       "name": "tar_stains",
-      "opacity": 0.7,
-      "roughness": 0.47,
+      "opacity": 0.49,
+      "roughness": 0.56,
       "select": {},
       "use_mask": "puddle"
     },
     {
-      "color": "#9C4B25",
+      "color": "#945A36",
       "name": "roof_runoff",
-      "opacity": 0.96,
-      "roughness": 0.88,
+      "opacity": 0.64,
+      "roughness": 0.85,
       "select": {
         "material": "Roof"
       },
       "use_mask": "iron_wash"
     },
     {
-      "color": "#602E16",
+      "color": "#735337",
       "name": "sediment",
-      "opacity": 0.92,
-      "roughness": 0.85,
+      "opacity": 0.51,
+      "roughness": 0.8,
       "select": {
         "material": "Porcelain"
       },
       "use_mask": "grit"
     },
     {
-      "color": "#342419",
+      "color": "#493C30",
       "name": "roadfilm",
-      "opacity": 0.23,
+      "opacity": 0.12,
       "roughness": 0.87,
       "select": {
         "material": "Concrete"
@@ -702,10 +913,10 @@
       "use_mask": "grime_rim"
     },
     {
-      "color": "#18171A",
+      "color": "#242124",
       "name": "oil_near_curb",
-      "opacity": 0.29,
-      "roughness": 0.25,
+      "opacity": 0.14,
+      "roughness": 0.41,
       "select": {
         "material": "Concrete"
       },
@@ -714,18 +925,18 @@
     {
       "color": "#61472B",
       "name": "silt",
-      "opacity": 0.48,
-      "roughness": 0.64,
+      "opacity": 0.25,
+      "roughness": 0.54,
       "select": {
         "material": "Glass"
       },
       "use_mask": "grit"
     },
     {
-      "color": "#201D16",
+      "color": "#26231D",
       "name": "pit_oil",
-      "opacity": 0.86,
-      "roughness": 0.22,
+      "opacity": 0.63,
+      "roughness": 0.32,
       "select": {
         "part": "WorkshopFloor"
       },
@@ -783,8 +994,8 @@
     },
     {
       "mask_range": [
-        2.12,
-        0.22
+        1.12,
+        0.24
       ],
       "name": "ground",
       "op": "height"
@@ -808,8 +1019,8 @@
     {
       "invert": true,
       "mask_range": [
-        0.16,
-        0.97
+        0.2,
+        0.9
       ],
       "name": "shade",
       "op": "ao"
@@ -821,12 +1032,12 @@
       "op": "multiply"
     },
     {
-      "falloff": 0.1,
+      "falloff": 0.12,
       "name": "stains",
       "op": "noise",
-      "scale_m": 0.453,
+      "scale_m": 0.35,
       "seed": 44,
-      "threshold": 0.716
+      "threshold": 0.75
     },
     {
       "mask_range": [
@@ -844,6 +1055,10 @@
       }
     },
     {
+      "mask_range": [
+        0,
+        1.7
+      ],
       "name": "trim",
       "op": "select",
       "select": {
@@ -930,16 +1145,16 @@
     },
     {
       "mask_range": [
-        0.015,
-        0.6
+        0.045,
+        0.66
       ],
       "name": "exposed_edge",
       "op": "curvature"
     },
     {
       "mask_range": [
-        1.45,
-        0.12
+        1.17,
+        0.17
       ],
       "name": "splash_line",
       "op": "height"
@@ -959,30 +1174,30 @@
     {
       "name": "flake",
       "op": "noise",
-      "scale_m": 0.077,
+      "scale_m": 0.074,
       "seed": 4
     },
     {
       "name": "bloom",
       "op": "noise",
-      "scale_m": 0.303,
+      "scale_m": 0.264,
       "seed": 89
     },
     {
       "a": "flake",
       "b": "bloom",
-      "falloff": 0.135,
+      "falloff": 0.12,
       "name": "pitting",
       "op": "mix",
-      "threshold": 0.553,
+      "threshold": 0.581,
       "weight": 0.39
     },
     {
       "a": "failing",
       "b": "pitting",
       "mask_range": [
-        0.195,
-        0.636
+        0.21,
+        0.665
       ],
       "name": "breach",
       "op": "multiply"
@@ -995,6 +1210,12 @@
     },
     {
       "a": "ferrous",
+      "b": "damp",
+      "name": "wet_steel",
+      "op": "multiply"
+    },
+    {
+      "a": "wet_steel",
       "b": "pitting",
       "name": "old_iron",
       "op": "multiply"
@@ -1021,7 +1242,7 @@
       "invert": true,
       "mask_range": [
         0,
-        1.53
+        1.36
       ],
       "name": "exposure",
       "op": "select",
@@ -1030,7 +1251,70 @@
       }
     },
     {
+      "mask_range": [
+        0.18,
+        0.112
+      ],
+      "name": "panes",
+      "near_part": "Glass_Garage",
+      "op": "proximity",
+      "select": {
+        "part": "*Garage*"
+      }
+    },
+    {
+      "mask_range": [
+        0.18,
+        0.112
+      ],
+      "name": "upper_panes",
+      "near_part": "Transom_Garage",
+      "op": "proximity",
+      "select": {
+        "part": "*Garage*"
+      }
+    },
+    {
+      "a": "panes",
+      "b": "upper_panes",
+      "name": "glazing",
+      "op": "max"
+    },
+    {
+      "a": "dark",
+      "b": "white",
+      "name": "sash",
+      "op": "max"
+    },
+    {
+      "a": "glazing",
+      "b": "sash",
+      "name": "window_bars",
+      "op": "multiply"
+    },
+    {
+      "mask_axis": "y",
+      "mask_range": [
+        0.65,
+        1
+      ],
+      "name": "ledge",
+      "op": "facing"
+    },
+    {
+      "a": "window_bars",
+      "b": "ledge",
+      "name": "protected_faces",
+      "op": "subtract"
+    },
+    {
       "a": "unshielded",
+      "b": "protected_faces",
+      "name": "exposed_metal",
+      "op": "subtract"
+    },
+    {
+      "a": "exposed_metal",
       "b": "exposure",
       "name": "rust",
       "op": "multiply"
@@ -1039,9 +1323,9 @@
       "falloff": 0.13,
       "name": "orange",
       "op": "noise",
-      "scale_m": 0.159,
+      "scale_m": 0.14,
       "seed": 131,
-      "threshold": 0.51
+      "threshold": 0.545
     },
     {
       "a": "rust",
@@ -1051,7 +1335,7 @@
     },
     {
       "mask_range": [
-        0.69,
+        0.52,
         0.026
       ],
       "name": "pipe",
@@ -1102,7 +1386,7 @@
     },
     {
       "mask_range": [
-        2.13,
+        1.21,
         0.04
       ],
       "name": "drips",

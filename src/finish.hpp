@@ -78,12 +78,13 @@ struct Recipe {
     uint32_t seed{};
     int resolution = 1024;
     UvSettings uv;
-    float aoRadius = 0;
+    float aoRadius = 0, reliefAoRadius = 0;
     int samples = 8;
     MeshSet mesh;
     std::vector<Mask> graph;
     std::map<std::string, int> maskIds;
     std::vector<std::bitset<maxMasks>> selected;
+    bool keepUndercoat = false;
     bool graphEdges = false;
     int maskView = -1;
     bool normals = false;

@@ -122,6 +122,7 @@ struct Maps {
     // Interleaved R8 previews, with the same island padding as the color atlas.
     Bytes maskValues{};
     size_t maskStride{};
+    Image undercoat{}; // Optional pre-decal paint for dense floor exports.
 };
 
 Model readGlb(const Path &path);

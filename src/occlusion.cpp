@@ -1,6 +1,8 @@
 #include "occlusion.hpp"
+#include "occlusion_opencl.hpp"
 
 #include <atomic>
+#include <cstdlib>
 #include <limits>
 #include <numbers>
 #include <map>
@@ -161,6 +163,30 @@ class BVH : public DistanceField {
             return f.id == self ? limit : f.hit(origin, direction, limit);
         });
     }
+
+#ifdef PATINA_OPENCL
+    // Flatten in CPU traversal order. On a miss, jump over the entire subtree
+    // without keeping a private stack per GPU work item.
+    std::vector<float> traceGpu(const std::vector<Vec3> &rays, float radius, size_t pixels,
+                                const PrepareFrames &prepare) const {
+        static_assert(sizeof(Facet) == 40 && offsetof(Facet, id) == 36);
+        std::vector<LinearNode> linear;
+        linear.reserve(nodes.size());
+        auto append = [&](auto &visit, int i) -> void {
+            const auto &n = nodes[i];
+            size_t index = linear.size();
+            linear.push_back({n.lo, n.hi, n.first, n.first + n.count});
+            if (!n.count) {
+                visit(visit, n.first + 1);
+                visit(visit, n.first);
+                linear[index].first = -1;
+                linear[index].end = int(linear.size());
+            }
+        };
+        append(append, 0);
+        return traceOpenCL(linear, std::as_bytes(std::span(facets)), rays, radius, pixels, prepare);
+    }
+#endif
 };
 
 // Solve in the donor's coordinate frame to keep the 16-bit height accurate even
@@ -280,8 +306,7 @@ Vec3 weights(const std::array<Vec2, 3> &uv, Vec2 p) {
     return w / (w.x + w.y + w.z);
 }
 
-float visibility(const BVH &tree, const Triangle &t, int id, Vec2 uv, uint32_t pixel,
-                 const std::vector<Vec3> &rays, float radius) {
+RayFrame rayFrame(const Triangle &t, int id, Vec2 uv, uint32_t pixel, float radius) {
     Vec3 w = weights(t.uv, uv);
     Vec3 p = t.p[0] * w.x + t.p[1] * w.y + t.p[2] * w.z;
     Vec3 n = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
@@ -301,11 +326,23 @@ float visibility(const BVH &tree, const Triangle &t, int id, Vec2 uv, uint32_t p
     Vec3 u = normalize(cross(n, std::abs(n.y) < .9f ? Vec3{0, 1, 0} : Vec3{1, 0, 0}));
     Vec3 v = cross(n, u);
     Vec3 x = u * std::cos(angle) + v * std::sin(angle), y = cross(n, x);
-    float sum = 0;
-    for (Vec3 r : rays)
-        sum += tree.trace(p, x * r.x + y * r.y + n * r.z, id, radius);
-    // Linear distance falloff. Hits at the radius have no effect.
-    return sat(sum / (radius * float(rays.size())));
+    return {p, id, x, y, n};
+}
+
+template <class Process> void parallelRows(int rows, Process process) {
+    std::atomic<int> row{0};
+    auto worker = [&] {
+        for (;;) {
+            int y = row.fetch_add(1, std::memory_order_relaxed);
+            if (y >= rows)
+                break;
+            process(y);
+        }
+    };
+    std::vector<std::jthread> workers;
+    for (unsigned i = 1; i < std::min(8u, std::thread::hardware_concurrency()); ++i)
+        workers.emplace_back(worker);
+    worker();
 }
 } // namespace
 
@@ -326,6 +363,14 @@ void occlusion(const Model &model, Image &orm, const std::vector<int> &owner, fl
         return;
     if (owner.size() != size_t(orm.width) * orm.height)
         throw std::runtime_error("Invalid occlusion coverage buffer");
+    const char *setting = std::getenv("PATINA_AO_BACKEND");
+    std::string_view backend = setting && *setting ? setting : "cpu";
+    if (backend != "cpu" && backend != "auto" && backend != "opencl")
+        throw std::invalid_argument("PATINA_AO_BACKEND must be cpu, auto or opencl");
+#ifndef PATINA_OPENCL
+    if (backend == "opencl")
+        throw std::runtime_error("OpenCL AO is unavailable in this build. Rebuild with -DPATINA_OPENCL=ON");
+#endif
     BVH tree(model);
     std::vector<Vec3> rays;
     for (int i = 0; i < samples; ++i) {
@@ -333,29 +378,56 @@ void occlusion(const Model &model, Image &orm, const std::vector<int> &owner, fl
         rays.push_back(
             {std::sqrt(r2) * std::cos(angle), std::sqrt(r2) * std::sin(angle), std::sqrt(1 - r2)});
     }
-    std::atomic<int> row{0};
-    auto worker = [&] {
-        for (;;) {
-            int y = row.fetch_add(1, std::memory_order_relaxed);
-            if (y >= orm.height)
-                break;
-            for (int x = 0; x < orm.width; ++x) {
-                int index = y * orm.width + x;
-                int id = owner[index];
-                if (id < 0)
-                    continue;
-                Vec2 uv{(x + .5f) / orm.width, (y + .5f) / orm.height};
-                float factor = visibility(tree, model.triangles[id], id, uv, index, rays, radius);
-                if (raw)
-                    std::fill_n(raw->at(x, y), 3, uint8_t(255 * factor + .5f));
-                auto &ao = orm.rgb[index * 3];
-                ao = uint8_t(ao * factor + .5f);
-            }
-        }
+    auto frame = [&](int x, int y, int index) {
+        int id = owner[index];
+        Vec2 uv{(x + .5f) / orm.width, (y + .5f) / orm.height};
+        return rayFrame(model.triangles[id], id, uv, index, radius);
     };
-    std::vector<std::jthread> workers;
-    for (unsigned i = 1; i < std::min(8u, std::thread::hardware_concurrency()); ++i)
-        workers.emplace_back(worker);
-    worker();
+    std::vector<float> sums;
+#ifdef PATINA_OPENCL
+    // Startup dominated small CLI bakes on the test GPU. Use the upper bound
+    // on ray count to avoid a separate coverage scan.
+    if (backend == "opencl" || (backend == "auto" && owner.size() * rays.size() >= 1024 * 1024)) {
+        auto prepare = [&](size_t start, std::span<RayFrame> frames) {
+            parallelRows(int((frames.size() + orm.width - 1) / orm.width), [&](int row) {
+                int begin = row * orm.width, end = std::min(begin + orm.width, int(frames.size()));
+                for (int i = begin; i < end; ++i) {
+                    int pixel = int(start) + i;
+                    frames[i] = owner[pixel] < 0 ? RayFrame{}
+                                                 : frame(pixel % orm.width, pixel / orm.width, pixel);
+                }
+            });
+        };
+        try {
+            // Only apply AO after every tile succeeds. Retrying a partial
+            // result would multiply painted occlusion twice.
+            sums = tree.traceGpu(rays, radius, owner.size(), prepare);
+        } catch (const std::exception &) {
+            if (backend == "opencl")
+                throw;
+        }
+    }
+#endif
+    parallelRows(orm.height, [&](int y) {
+        for (int x = 0; x < orm.width; ++x) {
+            int index = y * orm.width + x;
+            if (owner[index] < 0)
+                continue;
+            float sum = 0;
+            if (!sums.empty())
+                sum = sums[index];
+            else {
+                auto f = frame(x, y, index);
+                for (Vec3 r : rays)
+                    sum += tree.trace(f.origin, f.x * r.x + f.y * r.y + f.normal * r.z, f.self, radius);
+            }
+            // Linear distance falloff. Hits at the radius have no effect.
+            float factor = sat(sum / (radius * float(rays.size())));
+            if (raw)
+                std::fill_n(raw->at(x, y), 3, uint8_t(255 * factor + .5f));
+            auto &ao = orm.rgb[index * 3];
+            ao = uint8_t(ao * factor + .5f);
+        }
+    });
 }
 } // namespace patina

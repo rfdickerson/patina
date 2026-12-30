@@ -57,10 +57,12 @@ def check(archive):
                      "tests/test_pipeline.py", "examples/relay.pipeline.json",
                      "scripts/uv_probe.cpp", "src/uv_raster.hpp", "src/patina.hpp",
                      "scripts/render_demos.py", "examples/materials/rook.json",
-                     "examples/materials/peregrine.json", "docs/index.html",
-                     "docs/patina.css", "docs/patina.js", "examples/rook-12/masks.txt",
+                     "examples/materials/peregrine.json", "examples/rook-12/masks.txt",
+                     "docs/index.html", "docs/agent-setup.md", "docs/guide.html", "docs/patina.css", "docs/patina.js",
+                     "docs/showcase.css", "docs/showcase.js", "docs/guide.css", "docs/guide.js",
                      "docs/demos/harbor-keeper.glb", "docs/demos/harbor-keeper.normal.png",
                      "docs/demos/harbor-keeper.displacement.png", "docs/demos/harbor-keeper-recipe.zip",
+                     "docs/demos/shell-inputs.js", "docs/demos/service-panel.zip",
                      "docs/demos/keeper-bake.js", "docs/demos/keeper-session.js",
                      "docs/demos/keeper-joint.js", "docs/demos/keeper-joint.zip",
                      "docs/demos/breakwater.js", "docs/demos/breakwater-recipe.zip",
@@ -71,9 +73,10 @@ def check(archive):
                      "examples/harbor-keeper/rescue.txt", "examples/harbor-keeper/joint.txt",
                      "examples/harbor-keeper/spray.png", "examples/harbor-keeper/spall.png",
                      "docs/demos/panel-badge-stripes-vent.webp", "docs/demos/hangar-240.webp",
-                     "docs/demos/vent-base.png", "docs/demos/vent-normal.png",
+                     "docs/demos/keeper-flat.png", "docs/demos/keeper-after.png",
                      "examples/radio/coast.sculta", "examples/radio/finish.txt",
-                     "docs/comet-clean.png", "docs/comet-workshop.png", "examples/comet/comet.sculta",
+                     "examples/comet/screenshots/comet-clean.png", "examples/comet/screenshots/comet-workshop.png", "examples/comet/screenshots/comet-apron.png",
+                     "examples/comet/comet.sculta",
                      "examples/comet/clean.txt", "examples/comet/godot/finish_slider.gd",
                      "examples/comet/godot/Forecourt.tscn", "examples/comet/godot/compare.gd",
                      "examples/comet/godot/Station/model.glb.import", "examples/comet/godot/verify.gd",
@@ -86,18 +89,23 @@ def check(archive):
         assert subprocess.check_output([exe, "--version"], text=True).strip() == f"Patina {version}"
         assert (root/"RELEASING.md").read_text(encoding="utf-8").startswith(f"# Patina {version}\n")
         subprocess.run([sys.executable, root/"register_mcp.py", "--check"], cwd=tmp, check=True, timeout=90)
-        page = (root/"docs/index.html").read_text(encoding="utf8")
-        for asset in re.findall(r'data-key="(.*?)"', page):
+        home = (root/"docs/index.html").read_text(encoding="utf8")
+        for asset in re.findall(r'data-key="(.*?)"', home):
+            if asset == "vera":
+                for stage in ("clay", "pbr"):
+                    assert (root/f"docs/demos/field-notes/vera-{stage}.webp").is_file()
+                continue
             for suffix in ("source", "finish"):
                 assert (root/f"docs/{asset}-{suffix}.png").is_file()
-        for mask in re.findall(r'data-img="(.*?)"', page):
+        for mask in re.findall(r'data-img="(.*?)"', home):
             assert (root/f"docs/{mask}.png").is_file()
         # Check the portable artwork even on machines without the Sculta CLI.
         # test_comet_source exercises the actual geometry and UV routing.
         station = root/"examples/comet"
         recipe = json.loads((station/"finish.json").read_bytes())
         images = {d["image"] for d in recipe["decals"] if "image" in d}
-        assert images == {"pavement.png", "roof.png", "runoff.png"}
+        assert images == {"aggregate.png", "oil-drips.png", "old-grease.png", "pavement.png",
+                          "roof.png", "runoff.png", "seam-oxide.png"}
         for name in images:
             assert (station/name).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), name
         args = ["examples/relay.glb", "--recipe", "examples/relay.json", "--resolution", "512"]

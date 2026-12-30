@@ -24,7 +24,7 @@ struct Stamp {
     Stencil pattern;
     Projector box;
     Vec2 center, size;
-    float cosine{}, sine{}, opacity{}, depth{}, facing{}, height{}, roughness{}, metallic{};
+    float cosine{}, sine{}, opacity{}, wear{}, depth{}, facing{}, height{}, roughness{}, metallic{};
     Vec3 color;
     size_t entry{};
     bool mirrored{}, cylinder{}, flipText{};
@@ -34,6 +34,7 @@ struct Stamp {
     std::shared_ptr<const DepthGrid> front;
 };
 struct DecalSet {
+    uint32_t seed{};
     std::vector<Stamp> stamps;
     std::vector<uint64_t> masks;
     Json matches = Json::array();
@@ -42,8 +43,10 @@ using HitCounts = std::array<uint32_t, 64>;
 Json decalSchema();
 std::shared_ptr<const Artwork> readArtwork(const Path &file);
 std::shared_ptr<DecalSet> compileDecals(const Model &, const Json &, const ArtworkFiles &,
-                                        bool &normals);
+                                        bool &normals, uint32_t seed);
+float inkRetention(Vec3 p, float wear, float edge, uint32_t seed);
 Json imagegen(const Model &, const Json &, const ArtworkFiles &);
+Vec3 grainDetail(const Artwork &art, Vec2 uv, Vec2 tile, float pitch);
 float project(const DecalSet &, int id, Vec3 p, Vec3 n, float metresPerPixel, uint8_t *base,
               uint8_t *orm, HitCounts &, uint8_t &coverage);
 } // namespace patina

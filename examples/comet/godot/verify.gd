@@ -1,7 +1,7 @@
 # Run after the scene import with godot --headless --path PROJECT --script verify.gd
 extends SceneTree
 
-const SHOTS := ["1-forecourt", "2-open-bay", "3-workshop", "4-glazing", "5-tools"]
+const SHOTS := ["1-forecourt", "2-open-bay", "3-workshop", "4-glazing", "5-tools", "6-apron", "7-oil"]
 var checked_maps := {}
 var expected_alpha := {}
 var actual_alpha := {}
@@ -157,7 +157,7 @@ func keypress(cam, code: Key) -> void:
 func check_controls(cam) -> void:
     var original: Transform3D = cam.transform
     var seen := []
-    for key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
+    for key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7]:
         keypress(cam, key)
         expect(cam.projection == (Camera3D.PROJECTION_ORTHOGONAL if key == KEY_1 else Camera3D.PROJECTION_PERSPECTIVE), "Unexpected projection")
         expect(not seen.has(cam.position), "Preset not changing camera")
@@ -246,13 +246,22 @@ func run() -> void:
     var slider := scene.get_node("Comparison/Finish") as HSlider
     var cam = scene.get_node("Camera")
     check_comparison(slider, cam)
+    var floor_stamps := {}
     # Verify the DDS materials underneath the optional close-up overrides.
     for entry in slider.surfaces:
         if entry[2][0] != null:
             var detail = entry[0].get_active_material(entry[1])
-            expect(detail == entry[2][0] and detail.get_shader_parameter("rust_mask") != null,
-                   "Missing rust detail at the weathered endpoint")
+            expect(detail == entry[2][0], "Missing weathered material")
+            if detail.get_shader_parameter("aggregate") != null:
+                floor_stamps[str(entry[0].name)] = detail.get_shader_parameter("stamp_count")
+                for key in ["aggregate", "oil", "grease"]:
+                    var source = detail.get_shader_parameter(key)
+                    expect(source is Texture2D and source.get_width() >= 1024, "Missing floor texture " + key)
+            else:
+                expect(detail.get_shader_parameter("rust_mask") != null, "Missing rust detail")
             entry[0].set_surface_override_material(entry[1], null)
+    if FileAccess.file_exists("res://Station/finish.json") and not slider.surfaces.is_empty():
+        expect(floor_stamps == {"Concrete": 3, "WorkshopFloor": 2}, "Check close-up oil stamps " + str(floor_stamps))
     inspect_station(scene.get_node("Station"))
     check_openings(scene.get_node("Station"))
     for entry in slider.surfaces:

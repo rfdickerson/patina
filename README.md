@@ -1,31 +1,41 @@
 # Patina 1.0.0
 
-**Local PBR texturing for Codex and Claude Code.** Give an agent an untextured static GLB or Sculta model and a finish brief. Through MCP, the agent can inspect geometry, layer materials, preview individual masks and bake engine textures. Run the same recipe from the CLI for repeatable builds on Linux and Windows.
+**Turn a plain 3D model into a textured game asset.** Give Codex or Claude Code a static GLB or Sculta model and describe the finish. Patina unwraps the mesh, applies materials and decals, and bakes a GLB with embedded textures on your machine. Save the recipe to repeat the bake from the command line.
 
-[Agent quickstart](AGENT_GUIDE.md) · [Product page source](docs/index.html) · [Interactive demos](docs/index.html#demos) · [Connect MCP](#connect-an-mcp-client) · [Build on Linux](#build-on-linux) · [Build on Windows](#build-on-windows) · [Roadmap](ROADMAP.md)
+[Interactive demo](https://rfdickerson.github.io/patina/) · [Download Patina](https://github.com/rfdickerson/patina/releases/latest) · [Agent guide](AGENT_GUIDE.md) · [CLI quickstart](#first-bake) · [Linux build](#build-on-linux) · [Windows build](#build-on-windows)
 
-Use the [runtime ZIP](RUNTIME.md) with your own models or try the bundled examples in the full candidate. The original Patina code uses the [MIT license](LICENSE). Redistribution of the [example assets](ASSETS.md) remains under review.
-
-| Peregrine · spacecraft | Comet · service station | Rook 12 · robot |
+| Peregrine · spacecraft | Harbor Keeper · robot | Rook 12 · robot |
 | --- | --- | --- |
-| ![Peregrine](docs/peregrine-finish.png) | ![Comet with a starburst gas sign, three pumps and twin service bays](docs/comet-finish.png) | ![Rook](docs/rook-finish.png) |
-| [Rescue finish](examples/rescue.json) | [Weather a 1950s gas station](examples/comet/README.md) | [High-to-low workflow](examples/rook-12/README.md) |
+| ![Peregrine](docs/peregrine-finish.png) | ![Harbor Keeper](docs/keeper-finish.png) | ![Rook](docs/rook-finish.png) |
+| [Rescue finish](examples/rescue.json) | [Bake the lens and fittings](examples/harbor-keeper/README.md) | [High-to-low workflow](examples/rook-12/README.md) |
 
-**[Field Notes · From greyscale mesh to PBR](docs/index.html#field-notes)** · Drag the comparison slider over a twin-lens camera, a portable typewriter and a motor scooter under matching studio lights. Read the Patina code alongside each model or browse the [Sculta sources and recipes](examples/field-notes/README.md).
+## Install in Codex or Claude Code
 
-**[Watch Codex build a rescue robot](docs/index.html#workflow)** · Follow a recorded Patina MCP session as Codex edits Harbor Keeper’s finish, checks the markings, fixes a failed bake and exports [HK-08](docs/demos/hk-08.glb). The [recipe ZIP](docs/demos/hk-08-recipe.zip) includes both finishes and the session record.
+Open your project and paste this prompt. The setup helper uses Python 3.11+ on Linux x64 or Windows x64.
 
-Open `docs/index.html` in a browser and [try twelve smart materials](docs/index.html#presets) on Rook and Peregrine. Each of the 24 views has a downloadable recipe. Under **Demos**, inspect [Harbor Keeper](docs/index.html#harbor-keeper) across five channels, rotate the hangar light around Peregrine or toggle the [service panel](examples/service-panel.json) decals. In [Normal maps](docs/index.html#normals), move a light over the vent and switch the map off to see the flat panel underneath. The demos work offline.
+> Follow https://raw.githubusercontent.com/rfdickerson/patina/main/docs/agent-setup.md to install Patina MCP for this project.
 
-**[Weather the Breakwater shield](docs/index.html#breakwater)** · Adjust the rust amount and color on the iron rim and boss. The browser blends 16 Patina previews. Choose **Save recipe** to keep your settings. Extract the [source ZIP](docs/demos/breakwater-recipe.zip), put `breakwater.json` beside `shield.glb`, and run `patina bake shield.glb --recipe breakwater.json --view back --out game` there. The [2K GLB](docs/demos/breakwater.glb) uses the default finish.
+Start a new session and check `/mcp`. With an untextured `prop.glb` in your project, try this request.
 
-**[Try the high-to-low bake](docs/index.html#bake)** · One [Harbor Keeper design](examples/harbor-keeper/README.md) produces a 121,448-triangle reference and a 23,796-triangle game mesh. Compare the wireframes and inspect the screw slots before and after transfer. Download the [GLB](docs/demos/harbor-keeper.glb), [2K normal map](docs/demos/harbor-keeper.normal.png), [16-bit displacement map](docs/demos/harbor-keeper.displacement.png) or [both Sculta sources and the Patina recipe](docs/demos/harbor-keeper-recipe.zip).
+> Use Patina to give prop.glb a worn blue enamel finish. Show me a before-and-after preview, then export the textured GLB and recipe to a new folder.
+
+Prefer a manual install? [Download a runtime ZIP and its checksum](https://github.com/rfdickerson/patina/releases/latest) and follow the [runtime guide](RUNTIME.md). The small runtime works with your own models. The [examples folder](examples/) includes sample models and recipes. See the [MIT license for the software](LICENSE) and [separate asset terms](ASSETS.md).
+
+## Explore the demos
+
+**[Field Notes · From greyscale mesh to PBR](https://rfdickerson.github.io/patina/#field-notes)** · Drag the comparison slider over a twin-lens camera, a portable typewriter and a motor scooter under matching studio lights. Read the Patina code alongside each model or browse the [Sculta sources and recipes](examples/field-notes/README.md).
+
+[Try six finishes on Rook](https://rfdickerson.github.io/patina/#finishes), [toggle the service panel decals](https://rfdickerson.github.io/patina/#decals) and [compare normal mapping on the low-poly lens](https://rfdickerson.github.io/patina/#normals). The [PBR channels](https://rfdickerson.github.io/patina/#harbor-keeper) and [lighting demo](https://rfdickerson.github.io/patina/#lighting) also work offline.
+
+**[Weather the Breakwater shield](https://rfdickerson.github.io/patina/#breakwater)** · Adjust the rust amount and color on the iron rim and boss. The browser blends 16 Patina previews. Choose **Save recipe** to keep your settings. Extract the [source ZIP](docs/demos/breakwater-recipe.zip), put `breakwater.json` beside `shield.glb`, and run `patina bake shield.glb --recipe breakwater.json --view back --out game` there. The [2K GLB](docs/demos/breakwater.glb) uses the default finish.
+
+**[Try the high-to-low bake](https://rfdickerson.github.io/patina/#bake)** · One [Harbor Keeper design](examples/harbor-keeper/README.md) produces a 121,448-triangle reference and a 23,796-triangle game mesh. Compare the wireframes and inspect the screw slots before and after transfer. Download the [GLB](docs/demos/harbor-keeper.glb), [2K normal map](docs/demos/harbor-keeper.normal.png), [16-bit displacement map](docs/demos/harbor-keeper.displacement.png) or [both Sculta sources and the Patina recipe](docs/demos/harbor-keeper-recipe.zip).
 
 **New in 1.0** · [Game asset pipelines](#declarative-game-asset-pipelines), [reusable smart materials](#smart-materials), [Godot 4 delivery](#export-to-godot-4), regenerated tangents when UVs change, and [per-part normal transfer checks](#bake-high-poly-normals-onto-a-low-poly-model). Existing recipes retain their original material defaults. See the [release notes](RELEASING.md).
 
 ## First bake
 
-After building, run from the repo root. Use a fresh output directory. This example needs no Sculta installation.
+For this example, build from source or put the extracted runtime on your PATH and replace `./build/patina/patina` with `patina`. Run from the repository root. Use a fresh output directory. This example needs no Sculta installation.
 
 ```bash
 ./build/patina/patina bake examples/relay.glb --recipe examples/relay.json --mesh-maps --dds --out out/relay
@@ -76,7 +86,7 @@ Try the same chipped enamel on a [spacecraft](examples/materials/peregrine.json)
 ./build/patina/patina preview examples/rook-12/rook-12.sculta --recipe examples/materials/rook.json --view low-iso --out out/enamel-rook.png
 ```
 
-Choose a finish from the [comparison](docs/index.html#presets) or [download the library](docs/demos/smart-materials.zip) with both source models, the preset defaults and all 24 recipes. Each effect strength accepts a value from 0 to 1. You can also use any of these controls directly on a paint layer.
+[Download the library](docs/demos/smart-materials.zip) with both source models, the preset defaults and all 24 recipes. Each effect strength accepts a value from 0 to 1. You can also use any of these controls directly on a paint layer.
 
 | Layer preset | What to look for | Adjustable effect |
 | --- | --- | --- |
@@ -111,7 +121,7 @@ On an unmasked layer, a preset replaces the paint fields, pattern scale and wear
 
 ### Make grease follow a joint
 
-[Slide the cuff in the offline demo](docs/index.html#joint) or [download the two Sculta models and full recipe](docs/demos/keeper-joint.zip). Compare the grease, bare steel, base color and mask at five positions. Patina recomputes the mask at bake time.
+[Slide the cuff in the demo](https://rfdickerson.github.io/patina/#joint) or [download the two Sculta models and full recipe](docs/demos/keeper-joint.zip). Compare the grease, bare steel, base color and mask at five positions. Patina recomputes the mask at bake time.
 
 On [Harbor Keeper](examples/harbor-keeper/keeper.sculta), `near_path` identifies the cuff and `path` limits the grease to its piston. The mask is strongest within 4 mm of the cuff and fades to zero at 42 mm. Move the cuff in Sculta and rebake to move the grease with it.
 
@@ -126,7 +136,7 @@ Inspect `mask_view="contact"` and check `atlas.proximity.contact` after a full b
 
 ## Export to Godot 4
 
-For a complete building, try [Comet Motor Service](examples/comet/README.md). Its [Sculta source](examples/comet/comet.sculta) builds a 1950s station with an open workshop, a hydraulic lift and glazed windows. Drag the [comparison slider](docs/index.html#comet) to see rust, rain streaks and tire marks appear on clean enamel and concrete. The Godot demo lets you move the divider while exploring the workshop.
+For a scene with multiple props, bake each reusable model separately. Instance the finished GLBs in the engine so each model keeps its own UV layout and texture budget.
 
 Add `--godot` to `validate`, `eval`, `export` or `bake`. The preset applies to that request. It keeps the portable finish recipe independent of the target engine. In MCP use `godot=true` and see `inspect(topic="godot")`.
 
@@ -217,13 +227,13 @@ The included [Hangar Interior](https://polyhaven.com/a/hangar_interior) panorama
 
 ## Smart UV mapping
 
-[Compare Meshy UV Unwrap and Patina Smart UV](docs/index.html#uv) on three Field Notes models. Both layouts use the geometry returned by Meshy. Vera and Lido use lighter copies to fit the 40,000-face upload limit. Stretch measures the percentage of 3D surface above a 1.25× ratio. Atlas usage excludes padding and counts overlapping areas once.
+[Compare Meshy UV Unwrap and Patina Smart UV](https://rfdickerson.github.io/patina/#uv) on three Field Notes models. Both layouts use the geometry returned by Meshy. Vera and Lido use lighter copies to fit the 40,000-face upload limit. Stretch measures the percentage of 3D surface above a 1.25× ratio. Atlas usage excludes padding and counts overlapping areas once.
 
 | Study | Matched triangles | Stretch, Meshy / Patina | Atlas used, Meshy / Patina | Layouts and measurements |
 | --- | ---: | ---: | ---: | --- |
-| [Vera 66](docs/index.html#uv-vera) | 38,002 | 22.32% / 4.24% | 62.39% / 76.55% | [Camera ZIP](docs/demos/uv-study/vera/vera-uv.zip) |
-| [Linea](docs/index.html#uv-linea) | 31,678 | 20.46% / 3.69% | 66.05% / 82.45% | [Typewriter ZIP](docs/demos/uv-study/linea-uv.zip) |
-| [Lido 125](docs/index.html#uv-lido) | 38,686 | 5.07% / 16.38% | 45.01% / 55.34% | [Scooter ZIP](docs/demos/uv-study/lido/lido-uv.zip) |
+| [Vera 66](https://rfdickerson.github.io/patina/#uv-vera) | 38,002 | 22.32% / 4.24% | 62.39% / 76.55% | [Camera ZIP](docs/demos/uv-study/vera/vera-uv.zip) |
+| [Linea](https://rfdickerson.github.io/patina/#uv-linea) | 31,678 | 20.46% / 3.69% | 66.05% / 82.45% | [Typewriter ZIP](docs/demos/uv-study/linea-uv.zip) |
+| [Lido 125](https://rfdickerson.github.io/patina/#uv-lido) | 38,686 | 5.07% / 16.38% | 45.01% / 55.34% | [Scooter ZIP](docs/demos/uv-study/lido/lido-uv.zip) |
 
 Meshy has lower stretch on Lido. Its Lido export contains 30 overlapping UV triangle pairs, so strict validation stops. The site labels both Lido sampling counts as diagnostics. See [how to replay the tests](examples/field-notes/uv-study.md).
 
@@ -515,7 +525,9 @@ The starting values come from the Sculta material. Later layers override only th
 | `width_m`, `scale_m` | Wear band width and pattern scale in metres, default 0.015 and 0.2 |
 | `axis` | Signed glTF direction for brushing, wood grain, weave, scratches, streaks and heat. Choose `x`, `y`, `z`, `-x`, `-y` or `-z`. Default `z` points aft on the Peregrine. |
 
-Resolution ranges from 256 to 4096. Preview sizes range from 64 to 2048. The available views are `iso`, `low-iso`, `rear-iso`, `front`, `back`, `left`, `right`, `top` and `quad`. The CLI accepts `--select` followed by a JSON selector on `inspect` and `preview`. The latter isolates parts after baking the entire scene. Set `ao_radius_m` above zero to enable CPU ray-traced ambient occlusion. `ao_samples` accepts 1 to 64. For quick changes start at 512 with AO off.
+Set `relief_ao_m` at the recipe root to approximate ambient occlusion from decal heights. The service panel uses a 0.055 m radius for the vent. Patina samples eight directions on the UV chart and multiplies visibility into the red channel of the packed ORM map. This combines with mesh AO from `ao_radius_m`. The default of zero disables relief occlusion.
+
+Resolution ranges from 256 to 4096. Preview sizes range from 64 to 2048. The available views are `iso`, `low-iso`, `rear-iso`, `front`, `back`, `left`, `right`, `top` and `quad`. The CLI accepts `--select` followed by a JSON selector on `inspect` and `preview`. The latter isolates parts after baking the entire scene. Set `ao_radius_m` above zero to enable ray-traced ambient occlusion. `ao_samples` accepts 1 to 64. The CPU is the default. See [optional GPU acceleration](#experimental-opencl-ambient-occlusion) for large bakes. For quick changes start at 512 with AO off.
 
 ## Compose named masks
 
@@ -626,6 +638,7 @@ decal band part=engine_band kind=hazard projection=cylinder axis=z origin_m=[2.6
 | `axis`, `min_facing`, `depth_m` | Project from one of `x`, `-x`, `y`, `-y`, `z`, `-z`. Default `y` is top. The minimum normal dot product is 0.25. Limit depth from the front of the selected bounds to exclude more distant surfaces. |
 | `center`, `angle` | [u,v] fraction of the selection's projected bounds. Origin is upper left. Defaults to [0.5,0.5]. Angle is clockwise in degrees. |
 | `size_m`, `size` | Use [width,height] in metres or fractions of the selection. Omit both to auto-fit. A disconnected selection can include empty space. |
+| `wear` | From 0 (intact, default) to 1 (heavy wear). Chips follow the ink outline, including holes in letters. The recipe seed controls abrasion across the model. Layer `dirt` deposits grime over the remaining ink and exposed surface. |
 | `color`, `opacity`, `roughness`, `metallic` | Color tints image decals or fills stencils. Paint blends in linear light and changes the ORM channels by coverage. |
 | `count`, `text`, `thickness` | Repetitions for chevrons and hazard stripes. Stencils support A-Z, digits, spaces, slash, period and hyphen. A width of 0.8 times height per character works well. Thickness controls stroke width. |
 | `height_m` | Positive raises the mark, negative engraves it. Overlapping heights add. A height-only stamp requires a nonzero value. |
@@ -675,6 +688,30 @@ ctest --test-dir build/patina --output-on-failure
 Then [connect Codex or Claude Code](#connect-an-mcp-client).
 
 Use an output filesystem that supports unnamed temporary files (`O_TMPFILE`), such as Btrfs or ext4. Install Sculta in `~/.local/bin` or on `PATH` to enable direct `.sculta` imports. The integration test also looks for `sculta-mcp` on `PATH`.
+
+### Experimental OpenCL ambient occlusion
+
+The standard build and release ZIPs stay CPU-only. To try GPU ray tracing, install the OpenCL development files, including `CL/opencl.hpp`, and use a separate build directory. This build needs the OpenCL loader at launch even in CPU mode. The GPU driver must compile OpenCL C 1.2 and support FP32 denormals and correctly rounded division.
+
+```bash
+cmake -S . -B build/patina-opencl -G Ninja -DCMAKE_BUILD_TYPE=Release -DPATINA_OPENCL=ON
+cmake --build build/patina-opencl
+ctest --test-dir build/patina-opencl -L gpu --output-on-failure
+PATINA_AO_BACKEND=opencl PATINA_AO_LOG=1 build/patina-opencl/patina eval examples/relay.glb \
+  --recipe examples/relay.json --resolution 2048 --strict --out out/relay-gpu.glb
+```
+
+Set `PATINA_AO_BACKEND` for the CLI or the MCP server process. In Codex or Claude Code, point the server command at the OpenCL build and set the variable in the server environment. Restart the session after a change. Recipes and tool arguments stay the same.
+
+| Value | When a bake needs AO |
+| --- | --- |
+| `cpu` or unset | Run on the CPU without probing devices. |
+| `auto` | Try the GPU when atlas pixels × samples reaches 1,048,576. Use the CPU for smaller jobs or if OpenCL fails. |
+| `opencl` | Require a GPU for every AO pass. Report an error if unavailable. |
+
+`PATINA_AO_LOG=1` prints the GPU name to stderr after each successful dispatch. Leave it unset when parsing CLI errors as JSON. The GPU test compares raw AO, packed ORM, GLBs and MCP diagnostics against the CPU. Run it on each target driver before relying on byte-identical results. On a build machine without a GPU, use `ctest --test-dir build/patina-opencl -LE gpu` for the other checks.
+
+Only the AO rays move to the GPU. UV layout, sampling, material evaluation, high-to-low projection and export still run on the CPU. A bake with no AO work sees no speedup. See [timings for four 2048² bakes](ROADMAP.md#optional-gpu-baking-experiment).
 
 ## Build on Windows
 

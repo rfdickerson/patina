@@ -15,7 +15,7 @@ The pressure hoses leave brass sockets beneath the two side intakes. The sockets
 
 ## Follow Codex from HK-07 to HK-08
 
-The [offline replay](../../docs/index.html#workflow) follows Codex through a Patina MCP session. The [rescue edits](rescue.txt) change the hull to safety orange, darken the grime near the boots and update the front plate and rear number. With a deliberately short 1 mm projection cage, many rays miss the engine hose. Codex inspects the magenta marks in the issues view and retries at 10 mm, keeping the zero-miss limit.
+The [rescue edits](rescue.txt) change the hull to safety orange, darken the grime near the boots and update the front plate and rear number. With a deliberately short 1 mm projection cage, many rays miss the engine hose. Codex inspects the magenta marks in the issues view and retries at 10 mm, keeping the zero-miss limit.
 
 Download the [HK-08 game model](../../docs/demos/hk-08.glb) or the [rescue recipe ZIP](../../docs/demos/hk-08-recipe.zip). Compare `original.json` with `recipe.json` and follow the tool calls in `session.json`. The two robots share the same geometry and [displacement map](../../docs/demos/harbor-keeper.displacement.png). Each GLB includes its own normal map.
 
@@ -28,7 +28,7 @@ patina build pipeline.json --dry-run
 patina build pipeline.json --out builds
 ```
 
-The [pipeline](../../docs/index.html#bakeRecipe) applies the five [rescue edits](rescue.txt) only to HK-08. Both targets require normal and displacement maps, at most 24,000 triangles, zero projection misses and zero warnings. If either fails, Patina writes neither package. Check `builds/build.json` for the results and open `builds/harbor/model.glb` or `builds/rescue/model.glb` to inspect the assets.
+The [pipeline in the recipe ZIP](../../docs/demos/harbor-keeper-recipe.zip) applies the five [rescue edits](rescue.txt) only to HK-08. Both targets require normal and displacement maps, at most 24,000 triangles, zero projection misses and zero warnings. If either fails, Patina writes neither package. Check `builds/build.json` for the results and open `builds/harbor/model.glb` or `builds/rescue/model.glb` to inspect the assets.
 
 To iterate on HK-08, edit the rescue target in `pipeline.json` and run `patina build pipeline.json --target rescue --out revised`. Use a fresh output directory on each run.
 

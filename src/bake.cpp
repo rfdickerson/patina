@@ -490,6 +490,18 @@ float deposit(const Finish &f, Vec3 p, Vec2 edges, float visibility, uint8_t *ba
 
 } // namespace
 
+// Abrasion in model space keeps scratches continuous across adjacent printed marks.
+float inkRetention(Vec3 p, float wear, float edge, uint32_t seed) {
+    Vec3 q = p * 36.f;
+    float patch = noise(q, seed + 1901);
+    float grain = noise(q * 4.6f, seed + 1907);
+    float grit = noise(q * 11.2f, seed + 1913);
+    float drag = noise({q.x * .55f, q.y * 7.f, (q.z + .17f * q.x) * 9.f}, seed + 1931);
+    float damage = .31f * patch + .32f * grain + .23f * grit + .14f * drag;
+    float threshold = 1.06f - wear * (.39f + .20f * edge);
+    return 1 - ramp(threshold - .055f, threshold + .055f, damage);
+}
+
 std::vector<int> raster(const Model &model, int n) {
     UvRaster raster(n, 0, 0, n, n);
     for (int i = 0; i < int(model.triangles.size()); ++i)
@@ -512,8 +524,8 @@ void dilate(Maps &maps, std::vector<int> &owner, int n, int padding) {
                     int src = owner[yy * n + xx];
                     if (src == -1 || src == -step - 1)
                         continue;
-                    for (auto m :
-                         {&maps.base, &maps.orm, &maps.review, &maps.normal, &maps.emissive, &maps.mask})
+                    for (auto m : {&maps.base, &maps.orm, &maps.review, &maps.normal, &maps.emissive,
+                                   &maps.mask, &maps.undercoat})
                         if (!m->rgb.empty())
                             std::copy_n(m->at(xx, yy), 3, m->at(x, y));
                     for (auto &image : maps.mesh)
@@ -536,6 +548,8 @@ void dilate(Maps &maps, std::vector<int> &owner, int n, int padding) {
 Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
     int n = recipe.resolution;
     Maps maps{Image(n, n), Image(n, n), recipe.normals ? Image(n, n) : Image{}, Image(n, n), {}};
+    if (recipe.keepUndercoat)
+        maps.undercoat = Image(n, n);
     // Keep all intermediates for fast inspection up to 64 MiB. For larger
     // graphs only render the requested node and retain no extra planes.
     if (!recipe.graph.empty() && recipe.graph.size() * n * n <= 64u * 1024 * 1024) {
@@ -640,6 +654,16 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
                 }
                 paint(f, hood[index], p, normal, pitch.empty() ? 0 : pitch[index], edges, position.y,
                       maps.base.at(x, y), maps.orm.at(x, y));
+                if (recipe.keepUndercoat) {
+                    auto *under = maps.undercoat.at(x, y);
+                    std::copy_n(maps.base.at(x, y), 3, under);
+                    if (f.dirt > 0) {
+                        uint8_t orm[3];
+                        std::copy_n(maps.orm.at(x, y), 3, orm);
+                        deposit(f, p, edges, visibility.empty() ? 1 : visibility[y * n + x] / 255.f,
+                                under, orm);
+                    }
+                }
                 if (recipe.decals && recipe.decals->masks[index]) {
                     float h = project(*recipe.decals, index, p, normal, pitch[index], maps.base.at(x, y),
                                       maps.orm.at(x, y), counts[start].decals, maps.review.at(x, y)[1]);

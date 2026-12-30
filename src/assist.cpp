@@ -462,6 +462,8 @@ move badge 0)"},
     } else if (topic == "export") {
         usage =
             "Use path or paths with export, or an out array with eval. A .glb embeds the full scene. "
+            "For one GLB with one embedded color image, set single_texture=true. Optional floor_detail "
+            "reprojects decals on horizontal tops, e.g. [{\"part\":\"Concrete\",\"density\":320}]. "
             "A .json saves a recipe with PNGs. Request .base.png .orm.png .normal.png for raw atlases. "
             "With high_source add .displacement.png for signed geometry offsets. See topic normals. "
             "See topic dds for BC7/BC5 textures and mip previews or godot for the Godot 4 preset. "

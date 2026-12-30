@@ -1,12 +1,10 @@
-# Patina asset permissions
+# Patina example assets
 
-The MIT license covers Patina’s original software code only. Asset redistribution is pending owner review. This release candidate grants no additional license to the example content. Keep the full candidate and its asset downloads private until clearance is recorded.
+Patina’s MIT license covers its original software code. The models, scenes, recipes, pipelines, decals, textures, maps, renders and other example data in this repository and its downloads are published separately for the Patina demos. Publication does not grant an additional license to redistribute the example assets. For permission to reuse them, contact the project owner through [Patina on GitHub](https://github.com/rfdickerson/patina).
 
-| Material | Status |
-| --- | --- |
-| Sculta models, GLBs, scenes, recipes, pipelines and example data | Pending review, including source models embedded in ZIP downloads |
-| Decals, stencils, textures, maps, generated artwork, renders and demo media | Pending review, including the downloadable finishes and their artwork |
-| Field Notes UV comparisons | Pending review for the uploaded models, saved Meshy results and derived meshes in the Vera, Linea and Lido archives |
-| Hangar Interior panorama (`hangar_interior_2k.hdr`) | [Poly Haven](https://polyhaven.com/a/hangar_interior), photographed by Dimitrios Savva and processed by Jarod Guest, [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+## Credits and third-party terms
 
-Keep the existing license notices for third-party software. The source tree stores them in `third_party/` and binary distributions include them in `licenses/`.
+- **Field Notes UV studies** — Vera 66, Linea and Lido 125 were modeled in Sculta. UV unwrapping by [Meshy](https://www.meshy.ai/). The archives include the original Meshy results and derived meshes with cleaned materials or new UVs from Patina. Any [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) rights that apply to the original Meshy outputs remain in effect. See [Meshy’s attribution guidance](https://help.meshy.ai/en/articles/16102098-can-i-use-meshy-assets-commercially).
+- **Hangar Interior** — [Poly Haven](https://polyhaven.com/a/hangar_interior), photographed by Dimitrios Savva and processed by Jarod Guest. The panorama (`hangar_interior_2k.hdr`) is [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Third-party software keeps its own license. Notices are in `third_party/` in the source tree and `licenses/` in the binary packages.

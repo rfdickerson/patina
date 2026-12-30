@@ -1,3 +1,4 @@
+#include "color.hpp"
 #include "assist.hpp"
 #include "decals.hpp"
 #include <bit>
@@ -19,13 +20,6 @@ struct Sample {
 uint8_t unit(float x) {
     return uint8_t(sat(x) * 255 + .5f);
 }
-float linear(uint8_t v) {
-    float c = v / 255.f;
-    return c <= .04045f ? c / 12.92f : std::pow((c + .055f) / 1.055f, 2.4f);
-}
-uint8_t srgb(float c) {
-    return unit(c <= .0031308f ? 12.92f * c : 1.055f * std::pow(c, 1 / 2.4f) - .055f);
-}
 Sample sample(const Artwork &image, Vec2 uv, Vec2 size, float pitch) {
     const auto &levels = image.levels;
     size_t level = 0;
@@ -41,7 +35,7 @@ Sample sample(const Artwork &image, Vec2 uv, Vec2 size, float pitch) {
             auto *pix = l.rgba.data() + 4 * (min(int(y) + j, l.h - 1) * l.w + min(int(x) + i, l.w - 1));
             float k = (i ? x - int(x) : 1 - (x - int(x))) * (j ? y - int(y) : 1 - (y - int(y))) *
                       pix[3] / 255.f;
-            s.rgb += Vec3{linear(pix[0]), linear(pix[1]), linear(pix[2])} * k;
+            s.rgb += readSrgb(pix) * k;
             s.a += k;
         }
     if (s.a > 0)
@@ -290,6 +284,7 @@ Json decalSchema() {
         {"roughness", range(0, 1)},
         {"metallic", range(0, 1)},
         {"opacity", range(.001, 1)},
+        {"wear", range(0, 1)},
         {"color", {{"type", "string"}, {"minLength", 7}, {"maxLength", 7}}}};
     return {
         {"type", "object"},
@@ -362,8 +357,9 @@ int addProjection(DecalSet &result, const Model &model, const std::vector<int> &
 } // namespace
 
 std::shared_ptr<DecalSet> compileDecals(const Model &model, const Json &entries, const ArtworkFiles &art,
-                                        bool &normals) {
+                                        bool &normals, uint32_t seed) {
     auto result = std::make_shared<DecalSet>();
+    result->seed = seed;
     result->masks.resize(model.triangles.size());
     for (const auto &d : entries) {
         auto ids = selection(model, d.at("select"));
@@ -398,6 +394,7 @@ std::shared_ptr<DecalSet> compileDecals(const Model &model, const Json &entries,
         if (kind == "height" && s.height == 0)
             throw invalid_argument("A grayscale height stamp needs nonzero height_m");
         normals |= s.height != 0;
+        s.wear = d.value("wear", 0.f);
         s.opacity = d.value("opacity", 1.f);
         s.roughness = d.value("roughness", .48f);
         s.metallic = d.value("metallic", 0.f);
@@ -460,6 +457,16 @@ std::shared_ptr<DecalSet> compileDecals(const Model &model, const Json &entries,
     return result;
 }
 
+Vec3 grainDetail(const Artwork &art, Vec2 uv, Vec2 tile, float pitch) {
+    auto mirror = [](float p) { return std::abs(std::remainder(p, 2.f)); };
+    uv = {mirror(uv.x / tile.x), mirror(uv.y / tile.y)};
+    auto fine = sample(art, uv, tile, pitch);
+    auto broad = sample(art, uv, tile, std::max(pitch, 16.f * tile.x / art.levels.front().w));
+    auto d = (fine.rgb - broad.rgb) * (2.f * fine.a);
+    auto gain = [](float x) { return std::clamp(1 + x, .48f, 1.52f); };
+    return {gain(d.x), gain(d.y), gain(d.z)};
+}
+
 float project(const DecalSet &set, int id, Vec3 position, Vec3 normal, float pitch, uint8_t *base,
               uint8_t *orm, HitCounts &hits, uint8_t &coverage) {
     float relief = 0;
@@ -505,20 +512,32 @@ float project(const DecalSet &set, int id, Vec3 position, Vec3 normal, float pit
             else
                 uv.x = 1 - uv.x;
         }
-        Sample ink{s.color, 1};
-        if (s.art) {
-            ink = sample(*s.art, uv, s.size, pitch);
-            ink.rgb = ink.rgb * s.color;
-        } else {
-            // Compute the rectangular crop in metres so wide stripes have crisp ends.
-            float inset = (.5f - std::abs(uv.y - .5f)) * s.size.y;
-            // A full unrotated band is periodic. Fading the ends would cut a seam down the back.
-            if (!s.cylinder || s.size.x < s.box.width || std::abs(s.sine) > 1e-6f)
-                inset = min(inset, (.5f - std::abs(uv.x - .5f)) * s.size.x);
-            ink.a =
-                min(sat(.5f + inset / pitch), stencil(s.pattern, uv, pitch / min(s.size.x, s.size.y)));
-        }
+        // Probe the actual ink contour, including internal holes in lettering and artwork.
+        bool wraps = s.cylinder && s.size.x >= s.box.width && std::abs(s.sine) <= 1e-6f;
+        auto inkAt = [&](Vec2 at) -> Sample {
+            if (wraps && (at.x < 0 || at.x > 1))
+                at.x -= std::floor(at.x);
+            if (at.x < 0 || at.x > 1 || at.y < 0 || at.y > 1)
+                return {};
+            if (s.art) {
+                Sample ink = sample(*s.art, at, s.size, pitch);
+                return {ink.rgb * s.color, ink.a};
+            }
+            float inset = (.5f - std::abs(at.y - .5f)) * s.size.y;
+            if (!wraps)
+                inset = min(inset, (.5f - std::abs(at.x - .5f)) * s.size.x);
+            return {s.color, min(sat(.5f + inset / pitch),
+                                 stencil(s.pattern, at, pitch / min(s.size.x, s.size.y)))};
+        };
+        Sample ink = inkAt(uv);
         float a = ink.a * s.opacity;
+        if (s.wear > 0 && a > 0) {
+            float radius = min(.012f, .065f * min(s.size.x, s.size.y));
+            float du = radius / s.size.x, dv = radius / s.size.y;
+            float inner = min({inkAt({uv.x - du, uv.y}).a, inkAt({uv.x + du, uv.y}).a,
+                               inkAt({uv.x, uv.y - dv}).a, inkAt({uv.x, uv.y + dv}).a});
+            a *= inkRetention(position, s.wear, sat(ink.a - inner), set.seed);
+        }
         if (a < .5f / 255)
             continue;
         ++hits[i];
@@ -532,7 +551,7 @@ float project(const DecalSet &set, int id, Vec3 position, Vec3 normal, float pit
             continue;
         }
         relief += a * s.height;
-        Vec3 paint = mix({linear(base[0]), linear(base[1]), linear(base[2])}, ink.rgb, a);
+        Vec3 paint = mix(readSrgb(base), ink.rgb, a);
         base[0] = srgb(paint.x);
         base[1] = srgb(paint.y);
         base[2] = srgb(paint.z);

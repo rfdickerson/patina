@@ -96,7 +96,7 @@ Json changes(const Json &previous, const Json &now) {
         }
     }
     for (auto key : {"resolution", "uv_mode", "uv_padding", "texels_per_meter", "seed", "ao_radius_m",
-                     "ao_samples", "mesh_maps"})
+                     "ao_samples", "relief_ao_m", "mesh_maps"})
         if (previous.contains(key) != now.contains(key) ||
             (now.contains(key) && previous.at(key) != now.at(key)))
             diff["settings"].push_back(key);
@@ -481,6 +481,12 @@ Result Session::execute(const std::string &name, const Json &args, const BuildTa
     report["resolution"] = recipe.resolution;
     Delivery plan;
     plan.configureGodot(model, recipe.uv, args, report);
+    recipe.keepUndercoat = args.contains("floor_detail");
+    if (recipe.keepUndercoat) {
+        if (!args.value("single_texture", false) || recipe.uv.mode == "preserve")
+            throw invalid_argument("floor_detail requires single_texture and generated UVs");
+        plan.decals = recipe.decals;
+    }
     plan.render = name == "preview" || args.value("preview", false);
     if (name == "eval") {
         report["changes"] =
@@ -510,6 +516,9 @@ Result Session::execute(const std::string &name, const Json &args, const BuildTa
                 plan.add(resolve(value), name == "preview");
         }
     }
+    if (args.value("single_texture", false) &&
+        (plan.files.size() != 1 || plan.files.front().second != Product::Scene))
+        throw invalid_argument("single_texture requires one .glb output");
     if (!projection.high && (args.value("channel", "") == "displacement" ||
                              std::ranges::any_of(plan.files, [](const auto &file) {
                                  return file.second == Product::Displacement;
@@ -614,6 +623,7 @@ Result Session::execute(const std::string &name, const Json &args, const BuildTa
     Json atlas = source.layout;
     if (full) {
         bool hit =
+            (!recipe.keepUndercoat || !lastBake.maps.undercoat.rgb.empty()) &&
             lastBake.source.lock() == state.source && lastBake.recipe == state.recipe &&
             (recipe.maskView < 0 || lastBake.maps.maskStride || lastBake.maskView == recipe.maskView) &&
             lastBake.mesh == recipe.mesh && lastBake.art == state.art &&

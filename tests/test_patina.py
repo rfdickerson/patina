@@ -101,6 +101,53 @@ class Tests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.work = Path(tmp.name)
 
+    def test_single_texture(self):
+        src = self.work / "floor.glb"
+        mesh_fixture(src, [(0,0,0), (0,0,1), (1,0,0)])
+        out = self.work / "one.glb"
+        spec = json.dumps([dict(part="*", density=320)])
+        args = ("export", src, "--resolution", "256", "--out", out)
+        self.assertIn("single_texture", command(*args, "--floor-detail", spec, success=False))
+        recipe = self.work / "paint.json"
+        recipe.write_text(json.dumps({"decals": [dict(name="mark", kind="stripe", axis="y",
+            select={"part":"*"}, color="#FF0000", center=[.25,.25], size=[.15,.15])]}))
+        # The game export keeps the original atlas budget unless extra detail is requested.
+        game = self.work / "game.glb"
+        command("export", src, "--resolution", "256", "--recipe", recipe, "--single-texture",
+                "--godot", "--out", game)
+        compact = Glb(game)
+        color, = compact.doc["images"]
+        self.assertEqual(len(compact.doc["textures"]), 1)
+        self.assertEqual(struct.unpack_from(">II", compact.view(color["bufferView"]), 16), (256, 256))
+        self.assertEqual(compact.doc["samplers"][0]["minFilter"], 9987)
+
+        report = command(*args, "--single-texture", "--floor-detail", spec, "--recipe", recipe)
+        scene = Glb(out)
+        self.assertEqual(len(scene.doc["textures"]), 1)
+        image, = scene.doc["images"]
+        self.assertNotIn("uri", image)
+        width, height = struct.unpack_from(">II", scene.view(image["bufferView"]), 16)
+        self.assertEqual((width, height), (report["singleTexture"]["width"], report["singleTexture"]["height"]))
+        mat, = scene.doc["materials"]
+        self.assertNotIn("normalTexture", mat)
+        self.assertNotIn("occlusionTexture", mat)
+        pbr = mat["pbrMetallicRoughness"]
+        self.assertNotIn("metallicRoughnessTexture", pbr)
+        self.assertEqual(pbr["baseColorTexture"]["index"], 0)
+        tri, = scene.doc["meshes"][0]["primitives"]
+        uv = scene.corners(tri, "TEXCOORD_0")
+        for axis, size in enumerate((width, height)):
+            coords = [p[axis] * size for p in uv]
+            self.assertAlmostEqual(max(coords)-min(coords), 320, delta=.001)
+
+        # Check the projected mark in the new region, independently of the GLB writer.
+        png = self.work / "atlas.png"
+        png.write_bytes(scene.view(image["bufferView"]))
+        rows = list(pixels(png))
+        x, y = (round(min(p[i] for p in uv)*size + 80) for i, size in enumerate((width, height)))
+        self.assertEqual(rows[y][3*x:3*x+3], bytes([255, 0, 0]))
+        self.assertNotEqual(rows[y][3*x+120:3*x+123], bytes([255, 0, 0]))
+
     def test_mask_math(self):
         src = self.work/"ramp.glb"
         mesh_fixture(src, [(0,0,0), (1,0,0), (0,1,0)], [(0,0), (1,0), (0,1)])
@@ -622,6 +669,51 @@ paint layer all=true use_mask=result metallic=1
             path = self.work / "bad.json"
             path.write_text(json.dumps(obj))
             command("validate", MODEL, "--recipe", path, success=False)
+
+    def test_relief_occlusion(self):
+        recipe = json.loads((EXAMPLES / "service-panel.json").read_text())
+        stamp = next(d for d in recipe["decals"] if d["kind"] == "height")
+        shutil.copyfile(EXAMPLES / stamp["image"], self.work / stamp["image"])
+        path = self.work / "vent.json"
+        for name, options in [("off", {}), ("on", {"relief_ao_m": .055})]:
+            path.write_text(json.dumps(dict(decals=[stamp], **options)))
+            command("bake", EXAMPLES / "service-panel.glb", "--recipe", path, "--size", "96",
+                    "--resolution", "512", "--out", self.work / name)
+        off, on = self.work / "off", self.work / "on"
+        for name in ("baseColor.png", "normal.png"):
+            self.assertEqual((off / name).read_bytes(), (on / name).read_bytes())
+        changed = 0
+        for a, b in zip(pixels(off / "orm.png"), pixels(on / "orm.png"), strict=True):
+            self.assertEqual(a[1::3], b[1::3])
+            self.assertEqual(a[2::3], b[2::3])
+            for before, after in zip(a[::3], b[::3]):
+                self.assertLessEqual(after, before)
+                changed += before - after > 8
+        self.assertGreater(changed, 100)
+
+    def test_decal_wear(self):
+        panel = EXAMPLES / "service-panel.glb"
+        decal = dict(kind="image", image="falcon.png", select={"part": "skin"},
+                     size_m=[1.4, 1.4], height_m=.001)
+        shutil.copyfile(EXAMPLES / "falcon.png", self.work / "falcon.png")
+        recipe = self.work / "print.json"
+
+        def bake(name, seed, **settings):
+            recipe.write_text(json.dumps(dict(seed=seed, decals=[dict(decal, **settings)])))
+            folder = self.work / name
+            result = command("bake", panel, "--recipe", recipe, "--resolution", "512",
+                             "--size", "96", "--out", folder)
+            return (result["atlas"]["decalTexels"][0],
+                    (folder / "baseColor.png").read_bytes(), (folder / "normal.png").read_bytes())
+
+        fresh = bake("fresh", 41)
+        self.assertEqual(fresh, bake("zero", 41, wear=0))
+        worn = bake("worn", 41, wear=1)
+        self.assertTrue(0 < worn[0] < fresh[0])
+        self.assertNotEqual(worn[1], fresh[1])
+        self.assertNotEqual(worn[2], fresh[2])
+        self.assertEqual(worn, bake("repeat", 41, wear=1))
+        self.assertNotEqual(worn[1], bake("other", 42, wear=1)[1])
 
     def test_surface_stencils(self):
         src = RECIPE.with_name("service-panel.glb")

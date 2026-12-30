@@ -4,7 +4,7 @@ Use this build to texture your own static, untextured GLBs with Codex or Claude 
 
 ## Connect your client
 
-Extract the ZIP to a permanent location. Open a terminal in the extracted directory. The Windows x64 build includes the C++ runtime. The Linux x86-64 build is tested on Ubuntu 24.04. The helper uses Python 3.11+ with the standard library. On Windows, substitute `py -3` for `python3`. Choose an existing project directory for your input files and outputs.
+Download the runtime ZIP for your platform and its matching `.sha256` file from [GitHub Releases](https://github.com/rfdickerson/patina/releases/latest). Before extracting, check the SHA-256 digest with `sha256sum -c <filename>.zip.sha256` on Linux or compare `(Get-FileHash <filename>.zip -Algorithm SHA256).Hash` with the checksum on Windows. Extract the verified ZIP to a permanent location. Open a terminal in the extracted directory. The Windows x64 build includes the C++ runtime. The Linux x86-64 build is tested on Ubuntu 24.04. The helper uses Python 3.11+ with the standard library. On Windows, substitute `py -3` for `python3`. Choose an existing project directory for your input files and outputs.
 
 ```bash
 python3 register_mcp.py --check

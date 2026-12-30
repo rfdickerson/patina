@@ -62,7 +62,7 @@
   "layers": [
     {
       "axis": "y",
-      "bump_m": 0.001,
+      "bump_m": 0.00045,
       "name": "shell",
       "preset": "heat_tinted_titanium",
       "scale_m": 0.32,
@@ -70,8 +70,8 @@
       "select": {
         "material": "06 Ceramic"
       },
-      "wear": 0.97,
-      "width_m": 0.07
+      "wear": 0.48,
+      "width_m": 0.038
     },
     {
       "color": "#164959",

@@ -1,0 +1,4 @@
+[
+  {"part": "Concrete", "density": 560, "grain": "apron_grain", "tile_m": [2.5, 2.0]},
+  {"part": "WorkshopFloor", "density": 560, "grain": "shop_grain", "tile_m": [2.5, 2.0]}
+]

@@ -4,7 +4,7 @@
   "ao_samples": 6,
   "layers": [
     {"name": "shell", "select": {"material": "06 Ceramic"}, "preset": "chipped_enamel",
-     "color": "#FF7028", "scale_m": 0.32, "width_m": 0.07, "wear": 0.97, "seed": 126, "bump_m": 0.001},
+     "color": "#FF7028", "scale_m": 0.32, "width_m": 0.038, "wear": 0.48, "seed": 126, "bump_m": 0.00045},
     {"name": "trim", "select": {"material": "11 Signal"}, "color": "#164959", "roughness": 0.34},
     {"name": "rim", "select": {"part": "intake_rim"}, "preset": "oxidized_aluminum",
      "scale_m": 0.16, "width_m": 0.021, "oxide": 0.52},

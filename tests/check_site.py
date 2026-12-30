@@ -1,12 +1,14 @@
-"""Check the static website, dynamic asset paths and measured benchmark rows."""
+"""Check the offline demo, its links, dynamic asset paths and measured benchmark rows."""
 from hashlib import sha256
 from html.parser import HTMLParser
 from itertools import combinations, product
 import json
 from pathlib import Path
+import re
 from statistics import median
 import struct
 from tempfile import TemporaryDirectory
+from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
 from check_glb import Glb
@@ -14,14 +16,16 @@ from check_glb import Glb
 docs = Path(__file__).resolve().parents[1] / 'docs'
 
 
-class Site(HTMLParser):
-    def __init__(self):
+class Page(HTMLParser):
+    def __init__(self, name):
         super().__init__()
+        self.name = name
+        self.html = (docs / name).read_text(encoding='utf-8')
         self.files = set()
+        self.references = set()
         self.targets = set()
         self.ids = set()
         self.markings = []
-        self.normal_views = []
         self.comparisons = {}
         self.channels = []
         self.bake_views = []
@@ -29,45 +33,52 @@ class Site(HTMLParser):
         self.joint_positions = []
         self.rust_controls = {}
         self.steps = []
-        self.sources = []
         self.workflows = []
+        self.snippets = {}
+        self.snippet = None
         self.options = {}
         self.select = None
         self.downloads = set()
-        self.models = []
-        self.presets = []
         self.studies = []
         self.splits = set()
         self.uv_studies = []
         self.uv_views = []
-        self.uv_grids = []
         self.rows = []
         self.cell = None
+        self.feed(self.html)
+        self.close()
 
     def handle_starttag(self, tag, attrs):
         fields = dict(attrs)
         if 'id' in fields:
-            assert fields['id'] not in self.ids
+            assert fields['id'] and fields['id'] not in self.ids, (self.name, fields['id'])
             self.ids.add(fields['id'])
         for attr in ('src', 'href'):
-            url = fields.get(attr, '')
-            if url.startswith('#'):
-                self.targets.add(url[1:])
-            elif url and not url.startswith('https://'):
-                self.files.add(url)
+            if attr not in fields:
+                continue
+            url = urlsplit(fields[attr])
+            if tag == 'a' and url.scheme == 'https' and url.netloc:
+                continue
+            # Opening the package from disk must not depend on a host or an absolute path.
+            assert not url.scheme and not url.netloc, (self.name, fields[attr])
+            path = Path(unquote(url.path)) if url.path else Path(self.name)
+            assert not path.anchor and '..' not in path.parts, (self.name, fields[attr])
+            if url.path:
+                self.files.add(path.as_posix())
+            if url.fragment:
+                self.references.add((path.as_posix(), unquote(url.fragment)))
+        # Controls and their labels must share a page, even when IDs recur.
+        for attr in ('aria-controls', 'aria-labelledby', 'aria-describedby', 'for', 'data-copy'):
+            if attr in fields:
+                self.references.update((self.name, ref) for ref in fields[attr].split())
         if 'data-key' in fields:
-            baseline = fields.get('data-before', 'source')
-            self.comparisons[fields['data-key']] = baseline
-            for finish in (baseline, 'finish'):
-                self.files.add(f"{fields['data-key']}-{finish}.png")
+            key = fields['data-key']
+            pair = ('demos/field-notes/vera-clay.webp', 'demos/field-notes/vera-pbr.webp') if key == 'vera' else (
+                f'{key}-source.png', f'{key}-finish.png')
+            self.comparisons[key] = pair
+            self.files.update(pair)
         if 'download' in fields:
             self.downloads.add(fields['href'])
-        if 'data-model' in fields:
-            self.models.append(fields['data-model'])
-        if 'data-preset' in fields:
-            assert tag == 'button'
-            assert fields['aria-pressed'] == ('true' if fields['data-preset'] == 'chipped_enamel' else 'false')
-            self.presets.append(fields['data-preset'])
         if tag == 'button' and 'data-study' in fields:
             assert {fields['data-study'], 'fieldCode'} <= set(fields['aria-controls'].split())
             self.studies.append(fields['data-study'])
@@ -86,8 +97,6 @@ class Site(HTMLParser):
             self.files.update('rook-' + fields['data-look'] + ext for ext in ('.png', '.txt'))
         if 'data-img' in fields:
             self.files.add(fields['data-img'] + '.png')
-        if 'aria-controls' in fields:
-            self.targets.update(fields['aria-controls'].split())
         if 'data-frame' in fields:
             self.channels.append(fields['data-frame'])
             self.files.add(f"demos/{fields['data-frame']}.png")
@@ -101,12 +110,13 @@ class Site(HTMLParser):
             self.joint_positions = list(range(start, stop + 1, step))
         if tag == 'button' and 'data-step' in fields:
             self.steps.append(fields['data-step'])
-        if 'data-file' in fields:
-            self.sources.append(fields['data-file'])
         if 'data-code' in fields:
             assert tag == 'button'
             assert fields['aria-pressed'] == ('true' if fields['data-code'] == 'codex' else 'false')
             self.workflows.append(fields['data-code'])
+        if fields.get('id') in ('installPrompt', 'relayPipeline'):
+            self.snippet = fields['id'], tag
+            self.snippets[fields['id']] = ''
         if tag == 'select':
             self.select = fields['id']
             self.options[self.select] = []
@@ -122,8 +132,6 @@ class Site(HTMLParser):
             self.rust_controls[fields['id']] = tuple(int(fields[k]) for k in ('min', 'value', 'max'))
         if fields.get('name') == 'marking':
             self.markings.append(fields['value'])
-        if 'data-normal' in fields:
-            self.normal_views.append(fields['data-normal'])
         if tag == 'tr':
             self.rows.append([])
         if tag in ('td', 'th'):
@@ -132,8 +140,12 @@ class Site(HTMLParser):
     def handle_data(self, data):
         if self.cell is not None:
             self.cell += data
+        if self.snippet:
+            self.snippets[self.snippet[0]] += data
 
     def handle_endtag(self, tag):
+        if self.snippet and tag == self.snippet[1]:
+            self.snippet = None
         if tag == 'select':
             self.select = None
         if tag in ('td', 'th'):
@@ -141,41 +153,78 @@ class Site(HTMLParser):
             self.cell = None
 
 
-page = Site()
-html = (docs / 'index.html').read_text(encoding='utf-8')
-page.feed(html)
+home = Page('index.html')
+pages = {home.name: home}
+for target, fragment in home.references:
+    assert target == home.name and fragment in home.ids, f'{target}#{fragment}'
+    home.targets.add(fragment)
+assert {'patina.js', 'patina.css', 'showcase.js', 'showcase.css', 'guide.js', 'guide.css'} <= home.files
+assert 'demoViewer' not in home.html and 'comet' not in home.html.lower()
+assert {'studio', 'start', 'copyInstall', 'demos', 'finishes', 'cli', 'breakwater',
+        'harbor-keeper', 'lighting', 'decals', 'bake', 'field-notes', 'uv', 'joint', 'normals',
+        'masks', 'benchmarks'} <= home.ids
+assert {'workflow', 'playSession', 'watch', 'run', 'presets', 'uvMethod', 'bakeRecipe', 'light'}.isdisjoint(home.ids)
+assert re.findall(r'<section [^>]*?id="([^"]+)"', home.html)[:4] == ['studio', 'start', 'finishes', 'field-notes']
+assert {'demos/falcon.png', 'demos/hatch.png', 'demos/keeper-flat.png'} <= home.files
+assert home.downloads == {'rook-industrial.txt', 'demos/harbor-keeper.glb'}
+with ZipFile(docs / 'demos/service-panel.zip') as archive:
+    for name in ('service-panel.glb', 'service-panel.json', 'falcon.png', 'hatch.png'):
+        assert archive.read(name) == (docs.parent / 'examples' / name).read_bytes()
+        if name.endswith('.png'):
+            assert archive.read(name) == (docs / 'demos' / name).read_bytes()
+
+# The packaged guides and examples link directly into individual demos.
+for document in [*docs.parent.glob('*.md'), *(docs.parent / 'examples').rglob('*.md')]:
+    markdown = document.read_text(encoding='utf-8')
+    markdown = markdown.replace('](https://rfdickerson.github.io/patina/#', '](docs/index.html#')
+    for link in re.findall(r'\]\(((?:\.\./)*docs/[^)#]+\.html#[^)]+)\)', markdown):
+        path, fragment = link.split('#', 1)
+        target = (document.parent / path).resolve().relative_to(docs).as_posix()
+        assert target in pages and fragment in pages[target].ids, (document, link)
+
 version = json.loads((docs.parent / 'vcpkg.json').read_bytes())['version']
-assert f'V{version}' in html and f'CPU BENCHMARKS / Patina {version}' in html
+assert all(f'V{version}' in page.html for page in pages.values())
+assert f'CPU BENCHMARKS / Patina {version}' in home.html
 assert (docs.parent / 'README.md').read_text(encoding='utf-8').startswith(f'# Patina {version}\n')
-assert page.targets <= page.ids, page.targets - page.ids
 for notice in ('LICENSE', 'ASSETS.md'):
-    assert f'https://github.com/rfdickerson/patina/blob/HEAD/{notice}"' in html
+    assert f'https://github.com/rfdickerson/patina/blob/HEAD/{notice}"' in home.html
     assert (docs.parent / notice).is_file()
-assert {'start', 'snippet', 'copy', 'hint', 'commandOptions'} <= page.ids
-assert page.workflows == ['codex', 'claude', 'brief', 'bake', 'agent']
-assert page.options['shell'] == ['linux', 'windows']
-assert page.options['install'] == ['build', 'zip']
-script = (docs / 'patina.js').read_text(encoding='utf-8')
+assert 'href="#field-notes">PBR</a>' in home.html
+prompt = home.snippets['installPrompt'].strip()
+assert prompt in (docs.parent / 'README.md').read_text(encoding='utf-8')
+assert len(prompt.split()) <= 22 and 'docs/agent-setup.md' in prompt and 'rfdickerson/patina' in prompt
+setup = (docs / 'agent-setup.md').read_text(encoding='utf-8')
+assert 'https://raw.githubusercontent.com/rfdickerson/patina/main/docs/agent-setup.md' in prompt
+assert 'https://github.com/rfdickerson/patina/releases/latest' in home.html
+assert 'actions/runs/' not in setup and 'private repository' not in home.html.lower()
+for term in ('repos/rfdickerson/patina/releases/latest', '-Linux-runtime.zip', '-win64-runtime.zip', 'SHA-256',
+             'RUNTIME.md', '--check', '--install', '--root', '--client codex', '--client claude'):
+    assert term in setup
+assert (docs.parent / 'register_mcp.py').is_file()
+assert {'start', 'snippet', 'copy', 'hint', 'commandOptions'} <= home.ids
+assert home.workflows == ['codex', 'claude', 'brief', 'bake']
+assert home.options['shell'] == ['linux', 'windows']
+assert home.options['install'] == ['build', 'zip']
+script = (docs / 'guide.js').read_text(encoding='utf-8')
 for client, add in [('codex', 'codex mcp add patina -- '),
                     ('claude', 'claude mcp add --transport stdio --scope local patina -- ')]:
     assert add in script and f'{client} mcp get patina' in script
 assert 'mcp --root "$PWD"' in script
 for example in ('examples/peregrine.glb', 'examples/materials/peregrine.json', 'examples/rescue.json'):
     assert example in script and (docs.parent / example).is_file(), example
-assert set(page.comparisons) == {'peregrine', 'comet', 'rook', 'keeper'}
-assert 'comet' in page.targets and page.comparisons['comet'] == 'clean'
-assert 'presets' in page.targets and page.models == ['rook', 'peregrine']
-assert set(page.presets) == {
+assert set(home.comparisons) == {'peregrine', 'rook', 'vera'}
+
+# Keep checking the standalone material archive distributed with the examples.
+models = ['rook', 'peregrine']
+presets = {
     'chipped_enamel', 'salt_stained_paint', 'rusted_iron', 'aged_brass',
     'greased_steel', 'brushed_steel', 'oxidized_aluminum', 'heat_tinted_titanium',
     'weathered_wood', 'worn_leather', 'carbon_fiber', 'muddy_rubber',
 }
-assert {'surfaceEdit', 'copySurface', 'surfaceRecipe'} <= page.ids
-assert 'demos/rook-chipped_enamel.json' in page.downloads
 frames = set()
-for model, preset in product(page.models, page.presets):
+for model, preset in product(models, presets):
     stem = f'demos/{model}-{preset}'
-    page.files.update([stem + '.webp', stem + '.json'])
+    home.files.update([stem + '.webp', stem + '.json'])
     frames.add((docs / (stem + '.webp')).read_bytes())
     expected = json.loads((docs.parent / f'examples/materials/{model}.json').read_bytes())
     shell = next(layer for layer in expected['layers'] if layer['name'] == 'shell')
@@ -185,35 +234,37 @@ for model, preset in product(page.models, page.presets):
     if preset == 'heat_tinted_titanium':
         shell['axis'] = 'y'
     assert json.loads((docs / (stem + '.json')).read_bytes()) == expected, stem
-assert len(frames) == len(page.presets) * len(page.models)
-assert 'demos/smart-materials.zip' in page.downloads
+assert len(frames) == len(presets) * len(models)
 with ZipFile(docs / 'demos/smart-materials.zip') as archive:
-    assert set(json.loads(archive.read('presets.json'))) == set(page.presets)
+    library = json.loads(archive.read('presets.json'))
+    assert set(library) == set(presets)
+    data = (docs / 'demos/shell-inputs.js').read_text()
+    assert json.loads(data.removeprefix('const shellInputs = ').strip().removesuffix(';')) == {
+        key: [p['roughness'], p['metallic']] for key, p in library.items()}
     for name in ('materials/README.md', 'rook-12/rook-12.sculta', 'peregrine.glb'):
         assert archive.read(Path(name).name) == (docs.parent / 'examples' / name).read_bytes()
-    for model, preset in product(page.models, page.presets):
+    for model, preset in product(models, presets):
         name = f'{model}-{preset}.json'
         assert archive.read(name) == (docs / 'demos' / name).read_bytes()
 
 # Field Notes pairs each greyscale mesh with its PBR render and the commands used for that bake.
-assert 'field-notes' in page.targets and 'demos/field-notes/recipes.js' in page.files
+assert 'demos/field-notes/recipes.js' in home.files
 data = (docs / 'demos/field-notes/recipes.js').read_text(encoding='utf-8')
 recipes = json.loads(data.removeprefix('const fieldRecipes = ').strip().removesuffix(';'))
 studies = {'vera': ('camera', 2048), 'linea': ('typewriter', 3072), 'lido': ('scooter', 4096)}
-assert page.studies == list(studies) and recipes.keys() == studies.keys()
-assert page.splits == {key + 'Split' for key in studies}
+assert home.studies == list(studies) and recipes.keys() == studies.keys()
+assert home.splits == {key + 'Split' for key in studies}
 plates = set()
 for key, (asset, resolution) in studies.items():
     stem = f'demos/field-notes/{key}'
     source = docs.parent / 'examples/field-notes' / asset
     for stage in ('clay', 'pbr'):
         path = f'{stem}-{stage}.webp'
-        assert path in page.files, path
+        assert path in home.files, path
         plate = (docs / path).read_bytes()
         # The stripped, lossy WebPs store width and height in the VP8 keyframe header.
         assert plate[8:16] == b'WEBPVP8 ' and struct.unpack_from('<HH', plate, 26) == (1400, 1120), path
         plates.add(plate)
-    assert {stem + '.zip', stem + '.glb'} <= page.downloads
     with ZipFile(docs / (stem + '.zip')) as archive:
         mesh = f'{key.capitalize()}-mesh.glb'
         assert archive.read(mesh)[:4] == b'glTF'
@@ -240,14 +291,13 @@ def triangle_count(model):
                for p in doc['meshes'][node['mesh']]['primitives'])
 
 
-assert 'uv' in page.targets and sorted(page.uv_studies) == sorted(studies)
-assert 'demos/uv-study/linea-uv.zip' in page.downloads
-assert sorted(page.uv_views) == ['atlas', 'checker', 'stretch']
-assert sorted(page.uv_grids) == ['1024', '2048', '3072', '4096']
+assert 'uv' in home.targets and sorted(home.uv_studies) == sorted(studies)
+assert sorted(home.uv_views) == ['atlas', 'checker', 'stretch']
+grids = ['1024', '2048', '3072', '4096']
 views = set()
-for study in page.uv_studies:
+for study in home.uv_studies:
     folder = 'demos/uv-study' if study == 'linea' else f'demos/uv-study/{study}'
-    assert f'{folder}/results.js' in page.files
+    assert f'{folder}/results.js' in home.files
     data = (docs / folder / 'results.js').read_text(encoding='utf-8')
     uv = json.loads(data.removeprefix(f'const {study}UV = ').strip().removesuffix(';'))
     assert (uv['resolution'], uv['padding']) == (3072, 2)
@@ -259,14 +309,14 @@ for study in page.uv_studies:
         assert 0 <= uv[key]['overlapArea'] < uv[key]['uvArea'] <= 1
         assert (uv[key]['overlapArea'] > 0) == overlaps
         assert uv[key]['triangles'] == uv['meshy']['triangles'] and uv[key]['collapsed'] == 0
-        assert uv[key]['missed'].keys() == set(page.uv_grids)
+        assert uv[key]['missed'].keys() == set(grids)
         assert all(0 <= count <= uv[key]['triangles'] for count in uv[key]['missed'].values())
-        for view in page.uv_views:
+        for view in home.uv_views:
             path = f'{folder}/{key}-{view}.webp'
-            page.files.add(path)
+            home.files.add(path)
             views.add(sha256((docs / path).read_bytes()).digest())
     download = f'{folder}/{study}-uv.zip'
-    page.files.add(download)
+    home.files.add(download)
     with ZipFile(docs / download) as archive, TemporaryDirectory() as tmp:
         assert json.loads(archive.read('results.json')) == uv
         assert archive.read('README.md') == (docs.parent / 'examples/field-notes/uv-study.md').read_bytes()
@@ -300,27 +350,23 @@ for study in page.uv_studies:
         original = raw.corners(a, 'TEXCOORD_0')
         assert original == meshy.corners(b, 'TEXCOORD_0') == smart.corners(c, 'TEXCOORD_1')
         assert original != smart.corners(c, 'TEXCOORD_0')
-assert len(views) == 2 * len(page.uv_views) * len(page.uv_studies)
+assert len(views) == 2 * len(home.uv_views) * len(home.uv_studies)
 
-assert {'demos/rook-high.png', 'demos/rook-low.png', 'demos/rook-issues.png'} <= page.files
+assert {'demos/rook-high.png', 'demos/rook-low.png', 'demos/rook-issues.png'} <= home.files
 assert len({(docs / f'demos/rook-{view}.png').read_bytes()[16:24]
             for view in ('high', 'low', 'issues')}) == 1
-assert {'demos', 'harbor-keeper', 'lighting', 'decals', 'normals'} <= page.targets
-assert page.channels == ['keeper-shaded', 'keeper-base', 'keeper-roughness', 'keeper-metallic', 'keeper-normal']
-assert {'demos/harbor-keeper.glb', 'demos/harbor-keeper.normal.png'} <= page.downloads
-assert {'bake', 'bakeRecipe'} <= page.targets
-assert page.bake_views == ['result', 'mesh', 'transfer', 'shaded', 'normal', 'displacement']
-assert page.sources == ['build', 'agent', 'pipeline', 'report', 'command', 'finish', 'low', 'model']
-assert {'demos/harbor-keeper-recipe.zip', 'demos/harbor-keeper.displacement.png'} <= page.downloads
-assert 'workflow' in page.targets and 'demos/keeper-session.js' in page.files
-assert {'demos/hk-08.glb', 'demos/hk-08-recipe.zip'} <= page.downloads
-assert page.steps == ['brief', 'edit', 'inspect', 'failure', 'repair', 'export']
-assert 'joint' in page.targets and 'demos/keeper-joint.zip' in page.downloads
-assert {'demos/keeper-joint.js', 'demos/joint-321-oil.png'} <= page.files
-assert sorted(page.joint_views) == ['base', 'clean', 'mask', 'oil']
-assert 'breakwater' in page.targets and 'demos/breakwater.js' in page.files
-assert {'demos/breakwater.glb', 'demos/breakwater-recipe.zip'} <= page.downloads
-assert page.rust_controls == {'rustAmount': (0, 60, 100), 'rustColor': (0, 50, 100)}
+assert {'finishes', 'field-notes', 'uv', 'decals'} <= home.targets
+assert 'normals' in home.targets
+assert home.channels == ['keeper-shaded', 'keeper-base', 'keeper-roughness', 'keeper-metallic', 'keeper-normal']
+assert home.bake_views == ['mapped', 'normal', 'mesh', 'shaded']
+assert 'demos/keeper-session.js' not in home.files
+assert not home.steps
+assert 'data-client=' not in home.html and 'data-os=' not in home.html
+assert (docs / 'demos/keeper-joint.zip').is_file()
+assert {'demos/keeper-joint.js', 'demos/joint-321-oil.png'} <= home.files
+assert sorted(home.joint_views) == ['base', 'clean', 'mask', 'oil']
+assert 'demos/breakwater.js' in home.files
+assert home.rust_controls == {'rustAmount': (0, 60, 100), 'rustColor': (0, 50, 100)}
 data = (docs / 'demos/breakwater.js').read_text(encoding='utf-8')
 shield = json.loads(data.removeprefix('const breakwater = ').strip().removesuffix(';'))
 offsets = shield['shifts']
@@ -331,7 +377,7 @@ for amount, tone in product(range(0, 101, 20), range(3)):
     if amount == 0 and tone != 1:
         continue
     name = f'demos/breakwater-{amount}-{tone}.webp'
-    page.files.add(name)
+    home.files.add(name)
     renders.add(sha256((docs / name).read_bytes()).digest())
 assert len(renders) == 16
 with ZipFile(docs / 'demos/breakwater-recipe.zip') as archive:
@@ -349,22 +395,32 @@ for mesh in model.doc['meshes']:
     for primitive in mesh['primitives']:
         model.check_tangents(primitive)
 study_views = ['high-wire', 'game-wire', 'high', 'game', 'before', 'after', 'port-normal', 'displacement']
-page.files.update(f'demos/keeper-{frame}.png' for frame in study_views)
-assert page.normal_views == ['lit', 'flat', 'raw']
-assert {'demos/vent-base.png', 'demos/vent-normal.png'} <= page.files
-assert page.markings == ['badge', 'stripes', 'vent']
-for count in range(len(page.markings) + 1):
-    for enabled in combinations(page.markings, count):
-        page.files.add('demos/' + '-'.join(('panel', *enabled)) + '.webp')
-for name in page.files:
-    assert (docs / name).stat().st_size > 0, name
-    if name.endswith('.webp'):
-        assert (docs / name).read_bytes()[8:12] == b'WEBP', name
+home.files.update(f'demos/keeper-{frame}.png' for frame in study_views)
+flat, mapped = [(docs / f'demos/keeper-{view}.png').read_bytes() for view in ['flat', 'after']]
+assert flat != mapped and flat[16:24] == mapped[16:24] == struct.pack('>II', 1024, 1024)
+assert re.findall(r'data-print="(.*?)"', home.html) == ['badge', 'id', 'vent']
+for detail in ('badge', 'id', 'vent'):
+    pair = [f'demos/print-{detail}-{finish}.webp' for finish in ('fresh', 'aged')]
+    assert len({(docs / frame).read_bytes() for frame in pair}) == 2
+    home.files.update(pair)
+assert re.findall(r'data-vent="(.*?)"', home.html) == ['shadow', 'map', 'wear']
+assert 'demos/print-vent-ao.webp' in home.files
+home.files.add('demos/print-vent-no-ao.webp')
+assert len({(docs / f'demos/print-vent-{name}.webp').read_bytes()
+            for name in ('aged', 'no-ao', 'ao')}) == 3
+assert home.markings == ['badge', 'stripes', 'vent']
+for count in range(len(home.markings) + 1):
+    for enabled in combinations(home.markings, count):
+        home.files.add('demos/' + '-'.join(('panel', *enabled)) + '.webp')
 
 # Channel previews share a camera. The downloadable normal map must match the GLB atlas.
-channels = {(docs / f'demos/{frame}.png').read_bytes() for frame in page.channels}
-assert len(channels) == len(page.channels) and len({png[16:24] for png in channels}) == 1
+channels = {(docs / f'demos/{frame}.png').read_bytes() for frame in home.channels}
+assert len(channels) == len(home.channels) and len({png[16:24] for png in channels}) == 1
 keeper = Glb(docs / 'demos/harbor-keeper.glb')
+pbr = keeper.doc['materials'][0]['pbrMetallicRoughness']
+for slot, channel in [('baseColorTexture', 'baseColor'), ('metallicRoughnessTexture', 'orm')]:
+    path = f'demos/harbor-keeper.{channel}.png'
+    assert path in home.files and keeper.check_image(pbr[slot], docs / path) == 2048
 normal = keeper.doc['materials'][0]['normalTexture']
 assert all(material['normalTexture'] == normal for material in keeper.doc['materials'])
 assert keeper.check_image(normal, docs / 'demos/harbor-keeper.normal.png') == 2048
@@ -424,20 +480,20 @@ with ZipFile(gallery / 'harbor-keeper-recipe.zip') as archive:
 # Every cuff position must have four different views, a clean projection and grease on the piston alone.
 data = (gallery / 'keeper-joint.js').read_text(encoding='utf-8')
 joint = json.loads(data.removeprefix('const keeperJoint = ').strip().removesuffix(';'))
-assert [r['mm'] for r in joint['readings']] == page.joint_positions == [261, 291, 321, 351, 381]
+assert [r['mm'] for r in joint['readings']] == home.joint_positions == [261, 291, 321, 351, 381]
 piston = 'Keeper/Lift/lift_piston'
 digests = set()
 for reading in joint['readings']:
     paint = reading['contact']
     assert paint['texels'] > 0 and paint['byPart'] == {piston: paint['texels']}
     assert paint['unreportedTexels'] == reading['misses'] == 0
-    for view in page.joint_views:
+    for view in home.joint_views:
         name = f"demos/joint-{reading['mm']}-{view}.png"
         frame = (docs / name).read_bytes()
         assert frame.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack_from('>II', frame, 16) == (800, 800), name
         digests.add(sha256(frame).digest())
-        page.files.add(name)
-assert len(digests) == len(joint['readings']) * len(page.joint_views)
+        home.files.add(name)
+assert len(digests) == len(joint['readings']) * len(home.joint_views)
 with ZipFile(gallery / 'keeper-joint.zip') as archive:
     assert archive.read('joint.txt').decode().strip() == joint['code'] == (source / 'joint.txt').read_text().strip()
     extended = study['model'].replace('_extension_mm = 0', '_extension_mm = 140')
@@ -459,7 +515,7 @@ with ZipFile(gallery / 'keeper-joint.zip') as archive:
 data = (gallery / 'keeper-session.js').read_text(encoding='utf-8')
 session = json.loads(data.removeprefix('const keeperSession = ').strip().removesuffix(';'))
 calls = session['calls']
-assert list(dict.fromkeys(c['step'] for c in calls)) == page.steps
+assert list(dict.fromkeys(c['step'] for c in calls)) == ['brief', 'edit', 'inspect', 'failure', 'repair', 'export']
 failed, exported = [c for c in calls if c['name'] == 'bake']
 feed = 'Keeper/Engine/feed'
 assert failed['step'] == 'failure' and feed in failed['result']['error']
@@ -479,7 +535,7 @@ for name, size in frames.items():
     frame = (gallery / name).read_bytes()
     assert frame.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack_from('>II', frame, 16) == (size, size), name
     digests.add(sha256(frame).digest())
-    page.files.add('demos/' + name)
+    home.files.add('demos/' + name)
 assert len(digests) == len(previews) + 1
 issues = {c['step']: c for c in previews if c['arguments'].get('channel') == 'issues'}
 missed = issues['failure']['result']['atlas']['projection']['byPart'][feed]
@@ -525,18 +581,17 @@ embedded = robot.view(image['bufferView'])
 assert sha256(embedded).hexdigest() == checksums['normal.png']
 assert struct.unpack_from('>IIBB', embedded, 16) == (2048, 2048, 8, 2)
 
-# Both the comparison slider and the relighting filter need aligned images.
-comparisons = [(key, value, 'finish') for key, value in page.comparisons.items()]
-for model, baseline, result in comparisons + [('demos/vent', 'base', 'normal')]:
-    before = (docs / f'{model}-{baseline}.png').read_bytes()
-    after = (docs / f'{model}-{result}.png').read_bytes()
-    assert before[16:24] == after[16:24] and before != after, model
+# A wipe needs aligned source and finish frames.
+for model, pair in home.comparisons.items():
+    before, after = [(docs / path).read_bytes() for path in pair]
+    dimensions = slice(26, 30) if model == 'vera' else slice(16, 24)
+    assert before[dimensions] == after[dimensions] and before != after, model
 
 report = json.loads((docs / 'benchmarks.json').read_text())
 assert report['patina'] == f'Patina {version}'
 assert report['resolution'] == 2048 and len(report['runs']) == 9
-assert {row[0] for row in page.rows[1:]} == {r['asset'] for r in report['runs']}
-for name, *values in page.rows[1:]:
+assert {row[0] for row in home.rows[1:]} == {r['asset'] for r in report['runs']}
+for name, *values in home.rows[1:]:
     trials = [r for r in report['runs'] if r['asset'] == name]
     assert [r['trial'] for r in trials] == [1, 2, 3]
     assert len({r['glbBytes'] for r in trials}) == 1
@@ -547,4 +602,11 @@ for name, *values in page.rows[1:]:
         f"{trials[0]['glbBytes'] / 1048576:.1f} MiB",
     ]
     assert values == expected, (name, values, expected)
-print(f'Checked {len(page.files)} files, {len(page.targets)} anchors and 9 benchmark runs.')
+
+files = home.files
+for name in files:
+    assert (docs / name).is_file() and (docs / name).stat().st_size > 0, name
+    if name.endswith('.webp'):
+        assert (docs / name).read_bytes()[8:12] == b'WEBP', name
+anchors = len(home.targets)
+print(f'Checked {len(files)} files, {anchors} anchors on one page and 9 benchmark runs.')

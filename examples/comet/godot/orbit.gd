@@ -1,6 +1,6 @@
 extends Camera3D
 
-# The overview is an orthographic model study. The four detail views use
+# The overview is an orthographic model study. The detail views use
 # perspective, so their eye positions can sit in front of or inside the garage.
 var pivot := Vector3.ZERO
 var heading := 0.0
@@ -29,6 +29,10 @@ func show_view(number: int) -> void:
             detail(Vector3(1.05, 1.875, 2.96), Vector3(2.07, 1.61, -3.74), 42.4)
         5: # Tool board and vise
             detail(Vector3(5.58, 2.04, -3.48), Vector3(5.944, 1.96, -6.88), 53.0)
+        6: # Oil marks between the tire paths at the two service doors
+            detail(Vector3(10.9, 6.7, 10.3), Vector3(4.05, 1.65, 0.85), 46.2)
+        7: # Surface grain and oil at the open bay
+            detail(Vector3(6.6, 1.9, 2.65), Vector3(5.92, 0.21, 1.41), 43.0)
         _:
             return
     zoom = 1.0
@@ -64,6 +68,8 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_3, KEY_KP_3: show_view(3)
             KEY_4, KEY_KP_4: show_view(4)
             KEY_5, KEY_KP_5: show_view(5)
+            KEY_6, KEY_KP_6: show_view(6)
+            KEY_7, KEY_KP_7: show_view(7)
         return
     if event is InputEventMouseMotion:
         if event.button_mask & MOUSE_BUTTON_MASK_LEFT:

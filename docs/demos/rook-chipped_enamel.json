@@ -66,7 +66,7 @@
   ],
   "layers": [
     {
-      "bump_m": 0.00035,
+      "bump_m": 0.00014,
       "color": "#FF7028",
       "name": "shell",
       "preset": "chipped_enamel",
@@ -75,8 +75,8 @@
       "select": {
         "material": "01 Ochre enamel"
       },
-      "wear": 0.97,
-      "width_m": 0.022
+      "wear": 0.48,
+      "width_m": 0.012
     },
     {
       "color": "#174251",

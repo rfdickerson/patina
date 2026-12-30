@@ -509,6 +509,7 @@ Json recipeSchema() {
                      {"resolution", {{"type", "integer"}, {"minimum", 256}, {"maximum", 4096}}},
                      {"mesh_maps", {{"type", "boolean"}}},
                      {"ao_radius_m", number(0, 1000)},
+                     {"relief_ao_m", number(0, 1000)},
                      {"ao_samples", {{"type", "integer"}, {"minimum", 1}, {"maximum", 64}}},
                      {"decals", {{"type", "array"}, {"items", decalSchema()}, {"maxItems", 32}}},
                      {"layers", {{"type", "array"}, {"items", layer}, {"maxItems", 128}}}}}};
@@ -593,6 +594,7 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
         throw invalid_argument(
             "uv_mode=preserve fixes the layout. Remove texels_per_meter or set it to zero.");
     result.aoRadius = recipe.value("ao_radius_m", 0.f);
+    result.reliefAoRadius = recipe.value("relief_ao_m", 0.f);
     if (recipe.value("mesh_maps", false))
         result.mesh.set();
     result.samples = recipe.value("ao_samples", 8);
@@ -817,7 +819,7 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
         result.normals |= f.panel_m > 0 || f.bump_m > 0;
     }
     if (recipe.contains("decals") && !recipe.at("decals").empty())
-        result.decals = compileDecals(model, recipe.at("decals"), art, result.normals);
+        result.decals = compileDecals(model, recipe.at("decals"), art, result.normals, result.seed);
     return result;
 }
 

@@ -141,6 +141,23 @@ Json catalog(bool discovery = false, bool compact = false) {
          {"topic", {{"type", "string"}, {"enum", helpTopics()}}}});
     Json save = render;
     godotOptions(save);
+    save["single_texture"] = flag;
+    Json tile = {{"type", "array"},
+                 {"minItems", 2},
+                 {"maxItems", 2},
+                 {"items", {{"type", "number"}, {"minimum", .01}, {"maximum", 1000}}}};
+    Json floor = {{"type", "object"},
+                  {"additionalProperties", false},
+                  {"required", {"part", "density"}},
+                  {"properties",
+                   {{"part", part}, {"density", integer(1, 4096)}, {"grain", part}, {"tile_m", tile}}}};
+    save["floor_detail"] = {
+        {"type", "array"},
+        {"minItems", 1},
+        {"maxItems", 16},
+        {"items", floor},
+        {"description", "Single-texture GLB only. Reproject top faces at density in texels/m. Optional "
+                        "grain names an image decal to mirror at tile_m."}};
     save["path"] = path;
     save["paths"] = paths;
     save["out"] = path;
@@ -462,6 +479,7 @@ constexpr auto usage = "Patina " PATINA_VERSION R"(  |  procedural finishes for 
 MODEL is a .sculta source or a static untextured .glb.
 Smart materials: inspect --topic materials lists presets and defaults.
 Normal and displacement transfer: --high-source MODEL [--cage-m 0.02] [--match-parts] [--max-projection-miss 0..1]
+Standalone GLB: export --single-texture [--floor-detail JSON]
 Raw atlases: *.base.png, *.orm.png, *.normal.png, *.displacement.png (16-bit, requires --high-source)
 Godot 4: --godot [--lightmap-uv INDEX] on validate, eval, export and bake. Add --dds to bake for an import script.
 Options: --mesh-maps --recipe FILE.json --resolution 256..4096
@@ -525,13 +543,14 @@ int cli(const std::vector<std::string> &args) {
             key[3] = '_';
         if (key == "mask-view" || key == "mesh-maps" || key == "high-source" || key == "cage-m" ||
             key == "match-parts" || key == "max-projection-miss" || key == "lightmap-uv" ||
-            key == "uv-mode" || key == "uv-padding" || key == "texels-per-meter")
+            key == "single-texture" || key == "floor-detail" || key == "uv-mode" ||
+            key == "uv-padding" || key == "texels-per-meter")
             std::replace(key.begin(), key.end(), '-', '_');
         if (opts.contains(key) && !(name == "eval" && key == "out"))
             throw invalid_argument("Duplicate option " + key);
         if (key == "details" || key == "strict" || key == "dry_run" || key == "features" ||
             key == "lint" || key == "dds" || key == "match_parts" || key == "mesh_maps" ||
-            key == "godot") {
+            key == "single_texture" || key == "godot") {
             opts[key] = true;
             continue;
         }
@@ -547,7 +566,7 @@ int cli(const std::vector<std::string> &args) {
             opts[key] = value;
         } else if (key == "select" || key == "focus" || key == "zoom" || key == "sky_rotation" ||
                    key == "sky_exposure" || key == "cage_m" || key == "texels_per_meter" ||
-                   key == "max_projection_miss")
+                   key == "max_projection_miss" || key == "floor_detail")
             opts[key] = Json::parse(s);
         else if (name == "eval" && key == "out")
             opts["out"].push_back(s);

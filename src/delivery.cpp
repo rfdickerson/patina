@@ -1,3 +1,4 @@
+#include "single_texture.hpp"
 #include "delivery.hpp"
 #include "dds.hpp"
 #include "decals.hpp"
@@ -306,6 +307,13 @@ void Delivery::stage(Outputs &outputs, const Source &source, const Json &recipe,
         if (kind == Normal && !normals)
             throw invalid_argument(
                 "No normal map. Set bump_m, panel_m or decal height_m before exporting .normal.png");
+        if (kind == Scene && args.value("single_texture", false)) {
+            Model copy = model;
+            auto atlas =
+                singleTexture(copy, maps, decals.get(), args.value("floor_detail", Json::array()),
+                              report["singleTexture"]);
+            return outputs.add(path, writeGlb(copy, encode(atlas), {}, {}, godot));
+        }
         if ((kind == Base || kind == Scene) && base.empty())
             base = encode(maps.base);
         if ((kind == Orm || kind == Scene) && orm.empty())
