@@ -1,4 +1,4 @@
-# Patina 1.0.0
+# Patina 1.1.0
 
 Patina turns a GLB or Sculta model into a game-ready PBR asset. Describe the finish in Codex or Claude Code. Patina unwraps the mesh, applies materials and decals, and bakes the textures locally.
 

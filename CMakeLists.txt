@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(Patina VERSION 1.0.0 LANGUAGES CXX)
+project(Patina VERSION 1.1.0 LANGUAGES CXX)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_path(STB_INCLUDE stb_image_write.h PATH_SUFFIXES stb REQUIRED)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

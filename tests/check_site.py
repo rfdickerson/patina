@@ -197,7 +197,6 @@ for document in [*docs.parent.glob('*.md'), *(docs.parent / 'examples').rglob('*
 
 version = json.loads((docs.parent / 'vcpkg.json').read_bytes())['version']
 assert all(f'V{version}' in page.html for page in pages.values())
-assert f'CPU BENCHMARKS / Patina {version}' in home.html
 assert (docs.parent / 'README.md').read_text(encoding='utf-8').startswith(f'# Patina {version}\n')
 for notice in ('LICENSE', 'ASSETS.md'):
     assert f'https://github.com/rfdickerson/patina/blob/HEAD/{notice}"' in home.html
@@ -602,7 +601,9 @@ for model, pair in home.comparisons.items():
     assert before[dimensions] == after[dimensions] and before != after, model
 
 report = json.loads((docs / 'benchmarks.json').read_text())
-assert report['patina'] == f'Patina {version}'
+# Benchmarks describe the measured build, which can predate this release.
+assert re.fullmatch(r"Patina \d+\.\d+\.\d+", report["patina"])
+assert f"CPU BENCHMARKS / {report['patina']}" in home.html
 assert report['resolution'] == 2048 and len(report['runs']) == 9
 assert {row[0] for row in home.rows[1:]} == {r['asset'] for r in report['runs']}
 for name, *values in home.rows[1:]:

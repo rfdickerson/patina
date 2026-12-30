@@ -1,6 +1,12 @@
-# Patina 1.0.0
+# Patina 1.1.0
 
 ## Release notes
+
+- **Aged brass.** Directional scratches, hammer marks and tarnish add detail to worn metal. Use `fastener` and `near_fastener` to place corrosion around nuts, bolts and washers.
+- **Interactive demos.** Explore the [diving helmet](docs/index.html#abyssal) in 3D, inspect its fastener mask and preview [ray-traced ambient occlusion](docs/index.html#harbor-keeper).
+- **Material library.** The bundled presets and brass previews now match the runtime defaults.
+
+## Features introduced in 1.0
 
 - **Codex and Claude Code.** Use the [setup helper](REFERENCE.md#connect-an-mcp-client) from a checkout or an extracted ZIP. Both clients support the full and compact tool profiles. Each Patina stdio process keeps its own model and editing history.
 - **Runtime ZIP.** The [runtime package](RUNTIME.md) contains the same executable and helper as the full distribution, with notices and setup instructions. It excludes the site and sample assets. Patina's original software code is [MIT licensed](LICENSE). The [example assets](ASSETS.md) have separate terms.
@@ -9,13 +15,13 @@
 - **Smart materials.** Twelve presets work on named parts and source materials. The [recipe archive](docs/demos/smart-materials.zip) includes each finish on Rook and Peregrine with a downloadable recipe for each view. Use `patina inspect --topic materials` for defaults. Per-layer seeds isolate surface edits. The substrate has its own roughness and metallic response.
 - **Godot 4.** The opt-in [Godot export](REFERENCE.md#export-to-godot-4) routes lightmap UVs, enables mip filtering and supplies an editor import script with DDS packages. A new atlas invalidates old tangents even when the original bake has no relief.
 - **Normal transfer.** Projection diagnostics identify unmatched paths, missed rays and cross-part hits. The issues view highlights these areas. Use `--max-projection-miss` for a per-part limit. Patina retries edge misses at higher precision, so projected maps may differ from earlier builds.
-- **Examples and delivery.** The [product page](docs/index.html) includes Harbor Keeper’s five material views and game downloads, cockpit lighting and decal toggles. The [technical guide](docs/index.html) covers baking, UV comparisons and low-poly normal mapping. Run `patina --version` to check the executable. The full ZIP includes the page, recipes, example sources, dependency notices and tests.
+- **Examples and delivery.** The [product page](docs/index.html) includes Harbor Keeper’s six material views and game downloads, cockpit lighting and decal toggles. The [technical guide](docs/index.html) covers baking, UV comparisons and low-poly normal mapping. Run `patina --version` to check the executable. The full ZIP includes the page, recipes, example sources, dependency notices and tests.
 
-Existing recipes keep their material behavior by default. The new preset names and fields require 1.0. Reload the MCP server after upgrading. Use the original untextured mesh and your saved recipe to rebuild an asset.
+The aged_brass preset changes appearance in 1.1. The new fastener selectors, scoring, tarnish and hammer relief require Patina 1.1 or later. Reload the MCP server after upgrading. Use the original untextured mesh and your saved recipe to rebuild an asset.
 
 ## Release checklist
 
-1. Verify the version in `CMakeLists.txt`, `vcpkg.json`, `README.md`, `docs/index.html` and the [benchmark table](docs/index.html#benchmarks).
+1. Verify the version in `CMakeLists.txt`, `vcpkg.json`, `README.md`, `docs/index.html` and the site header. Keep the [benchmark table](docs/index.html#benchmarks) labeled with the measured build.
 2. Review [asset permissions](ASSETS.md) for any new examples, source files and artwork before publishing. The runtime ZIP contains no samples. After any notice changes, run `python3 scripts/render_demos.py notices` to refresh all downloadable archives and rerun the site checks.
 3. Check both Linux and Windows jobs for the candidate commit. For a local release, run the README build commands, then run `python3 register_mcp.py --check` from the checkout with Python 3.11+. Test direct Sculta loading and run the [client checks](#verify-the-installed-clients) on a machine with the clients installed.
 4. Generate the archive with `cmake --build build/patina --target package`. Run `python3 tests/check_package.py PATH_TO_ZIP` with the adjacent SHA256 file. This verifies the checksum, extracted version, relocated MCP setup, demo files, preset previews, building bake and mask export. Run `python3 scripts/package_runtime.py PATH_TO_ZIP` on that same platform to extract and test the runtime ZIP. Check the adjacent SHA256 files for both artifacts.
