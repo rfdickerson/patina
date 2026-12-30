@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <numbers>
+#include <map>
 #include <stdexcept>
 #include <thread>
 
@@ -32,7 +33,7 @@ struct Facet {
     }
 
     // Both sides of the surface cast occlusion.
-    float hit(Vec3 origin, Vec3 direction, float limit) const {
+    float hit(Vec3 origin, Vec3 direction, float limit, Vec3 *weights = nullptr) const {
         Vec3 h = cross(direction, b);
         float det = dot(a, h);
         if (det == 0)
@@ -46,7 +47,11 @@ struct Facet {
         if (v < 0 || u + v > 1)
             return limit;
         float t = dot(b, q) / det;
-        return t > 0 && t < limit ? t : limit;
+        if (!(t > 0 && t < limit))
+            return limit;
+        if (weights)
+            *weights = {1 - u - v, u, v};
+        return t;
     }
 };
 
@@ -127,7 +132,7 @@ class BVH : public DistanceField {
         return std::sqrt(best);
     }
 
-    float trace(Vec3 origin, Vec3 direction, int self, float radius) const {
+    template <class Visit> float trace(Vec3 origin, Vec3 direction, float radius, Visit visit) const {
         auto inv = [](float d) { return d == 0 ? 1.e30f : 1.f / d; };
         Vec3 inverse{inv(direction.x), inv(direction.y), inv(direction.z)};
         // Median splits bound depth by the bit width of the facet count.
@@ -143,11 +148,59 @@ class BVH : public DistanceField {
                 stack[pending++] = n.first + 1;
             } else {
                 for (int i = n.first; i < n.first + n.count; ++i)
-                    if (facets[i].id != self)
-                        limit = facets[i].hit(origin, direction, limit);
+                    limit = visit(facets[i], limit);
             }
         }
         return limit;
+    }
+
+    float trace(Vec3 origin, Vec3 direction, int self, float radius) const {
+        return trace(origin, direction, radius, [&](const Facet &f, float limit) {
+            return f.id == self ? limit : f.hit(origin, direction, limit);
+        });
+    }
+};
+
+class Projector final : public NormalProjector {
+    const Model &high;
+    BVH tree;
+    float distance;
+    std::vector<int> lowKeys, highKeys;
+
+  public:
+    Projector(const Model &low, const Model &detail, float range, bool match)
+        : high(detail), tree(detail), distance(range) {
+        if (match) {
+            std::map<std::string, int> keys;
+            for (const auto &part : low.parts)
+                lowKeys.push_back(keys.try_emplace(part.path, int(keys.size())).first->second);
+            for (const auto &part : high.parts) {
+                auto it = keys.find(part.path);
+                highKeys.push_back(it == keys.end() ? -1 : it->second);
+            }
+        }
+    }
+
+    Vec3 sample(Vec3 position, Vec3 normal, int part) const override {
+        // Cast from the outer cage so raised details win over their backing surface.
+        Vec3 origin = position + normal * distance;
+        Vec3 direction = normal * -1;
+        Vec3 result{};
+        tree.trace(origin, direction, distance * 2, [&](const Facet &f, float limit) {
+            const Triangle &t = high.triangles[f.id];
+            if (!lowKeys.empty() && lowKeys[part] != highKeys[t.part])
+                return limit;
+            Vec3 w;
+            float hit = f.hit(origin, direction, limit, &w);
+            if (hit == limit)
+                return limit;
+            Vec3 n = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
+            if (dot(n, normal) <= 0)
+                return limit;
+            result = n;
+            return hit;
+        });
+        return result;
     }
 };
 
@@ -192,14 +245,19 @@ float visibility(const BVH &tree, const Triangle &t, int id, Vec2 uv, uint32_t p
 }
 } // namespace
 
+std::unique_ptr<NormalProjector> normalProjector(const Model &low, const Model &high, float distance,
+                                                 bool matchParts) {
+    return std::make_unique<Projector>(low, high, distance, matchParts);
+}
+
 std::shared_ptr<const DistanceField> distanceField(const Model &model, const std::vector<int> &ids) {
     if (ids.empty())
         throw std::invalid_argument("near_part matched no triangles");
     return std::make_shared<BVH>(model, &ids);
 }
 
-void occlusion(const Model &model, Image &orm, const std::vector<int> &owner, float radius,
-               int samples) {
+void occlusion(const Model &model, Image &orm, const std::vector<int> &owner, float radius, int samples,
+               Image *raw) {
     if (samples <= 0 || radius <= 0 || model.triangles.empty())
         return;
     if (owner.size() != size_t(orm.width) * orm.height)
@@ -224,6 +282,8 @@ void occlusion(const Model &model, Image &orm, const std::vector<int> &owner, fl
                     continue;
                 Vec2 uv{(x + .5f) / orm.width, (y + .5f) / orm.height};
                 float factor = visibility(tree, model.triangles[id], id, uv, index, rays, radius);
+                if (raw)
+                    std::fill_n(raw->at(x, y), 3, uint8_t(255 * factor + .5f));
                 auto &ao = orm.rgb[index * 3];
                 ao = uint8_t(ao * factor + .5f);
             }

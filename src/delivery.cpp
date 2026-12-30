@@ -3,7 +3,6 @@
 #include "decals.hpp"
 #include "outputs.hpp"
 
-#include <cwctype>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
@@ -65,37 +64,51 @@ void portable(Outputs &outputs, const Path &target, const Json &recipe, const Ar
 }
 } // namespace
 
+static size_t meshSuffix(const Path &path) {
+    auto file = asciiLower(path.filename().u8string());
+    for (size_t i = 0; i < MeshCount; ++i) {
+        std::string suffix = "." + std::string(meshNames[i]) + ".png";
+        if (file.ends_with(std::u8string(suffix.begin(), suffix.end())))
+            return i;
+    }
+    return MeshCount;
+}
+
 void Delivery::add(const Path &path, bool previewOnly) {
-    auto filename = path.filename().wstring();
-    for (auto &c : filename)
-        c = static_cast<wchar_t>(std::towlower(c));
+    auto filename = asciiLower(path.filename().u8string());
     Product kind;
-    if (filename.ends_with(L".png")) {
+    if (filename.ends_with(u8".png")) {
         if (previewOnly)
             kind = Render;
-        else if (filename.ends_with(L".base.png"))
+        else if (filename.ends_with(u8".mask.png")) {
+            kind = RawMask;
+            rawMask = true;
+        } else if (auto i = meshSuffix(path); i < MeshCount) {
+            kind = Mesh;
+            mesh.set(i);
+        } else if (filename.ends_with(u8".base.png"))
             kind = Base;
-        else if (filename.ends_with(L".orm.png"))
+        else if (filename.ends_with(u8".orm.png"))
             kind = Orm;
-        else if (filename.ends_with(L".normal.png"))
+        else if (filename.ends_with(u8".normal.png"))
             kind = Normal;
         else
             kind = Render;
     } else if (previewOnly)
         throw invalid_argument("Preview expects a .png path");
-    else if (filename.ends_with(L".glb"))
+    else if (filename.ends_with(u8".glb"))
         kind = Scene;
-    else if (filename.ends_with(L".json"))
+    else if (filename.ends_with(u8".json"))
         kind = RecipeFile;
-    else if (filename.ends_with(L".dds")) {
-        filename = L"." + filename;
-        if (filename.ends_with(L".base.dds") || filename.ends_with(L".basecolor.dds"))
+    else if (filename.ends_with(u8".dds")) {
+        filename = u8"." + filename;
+        if (filename.ends_with(u8".base.dds") || filename.ends_with(u8".basecolor.dds"))
             kind = DdsBase;
-        else if (filename.ends_with(L".orm.dds"))
+        else if (filename.ends_with(u8".orm.dds"))
             kind = DdsOrm;
-        else if (filename.ends_with(L".normal.dds"))
+        else if (filename.ends_with(u8".normal.dds"))
             kind = DdsNormal;
-        else if (filename.ends_with(L".emissive.dds"))
+        else if (filename.ends_with(u8".emissive.dds"))
             kind = DdsEmissive;
         else
             throw invalid_argument("Use .base.dds, .orm.dds, .normal.dds or .emissive.dds");
@@ -138,7 +151,7 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
     if (render) {
         auto size = args.value("size", 1024);
         std::string view = args.value("view", bundled ? "quad" : "iso");
-        std::string channel = args.value("channel", "shaded");
+        std::string channel = args.contains("mask_view") ? "mask" : args.value("channel", "shaded");
         Model subset;
         if (!selector.empty()) {
             subset = isolate(model, selector);
@@ -180,6 +193,10 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
     auto stage = [&](const Path &path, Product kind) {
         if (auto texture = ddsTexture(kind))
             return outputs.add(path, dds.files.at(*texture));
+        if (kind == RawMask)
+            return outputs.add(path, encode(maps.mask));
+        if (kind == Mesh)
+            return outputs.add(path, encode(maps.mesh.at(meshSuffix(path))));
         if (kind == RecipeFile)
             return portable(outputs, path, recipe, art, report, bundled);
         if (kind == Render)
@@ -208,6 +225,12 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
             stage(package / "normal.png", Normal);
             report["files"].push_back("normal.png");
         }
+        if (recipe.value("mesh_maps", false))
+            for (size_t i = 0; i < MeshCount; ++i) {
+                auto name = std::string(meshNames[i]) + ".png";
+                outputs.add(package / name, encode(maps.mesh[i]));
+                report["files"].push_back(name);
+            }
         stage(package / "recipe.json", RecipeFile);
         for (auto &[kind, bytes] : dds.files) {
             auto file = std::string(textureName(kind)) + ".dds";

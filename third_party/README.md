@@ -6,3 +6,7 @@ These files are vendored unchanged for offline Windows builds. Both are used und
 - [bcdec](https://github.com/iOrange/bcdec/tree/80859ed3b7afb1c527a2a99d70c61457bea72d0c) by Sergii Kudlai supplies `bcdec.h` and `LICENSE`. Patina uses its BC5 and BC7 decoders for compressed previews.
 
 The BC5 encoder comes from `stb_dxt.h` in the same stb dependency as the PNG reader.
+
+## Build dependencies
+
+The distribution also includes the MIT notices for [nlohmann/json](https://github.com/nlohmann/json) and [stb](https://github.com/nothings/stb) in this directory. Their headers are supplied by the build environment. The bundled Hangar Interior environment and its attribution are described in the [README](../README.md).

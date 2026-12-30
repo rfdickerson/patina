@@ -1,14 +1,27 @@
-# Patina 0.6.0
+# Patina 0.7.0
 
-Patina turns an untextured GLB or Sculta model into a textured, self-contained GLB. It lays out UV islands, bakes PBR materials, applies decals and weathering, and exports BC7 and BC5 DDS textures with mipmaps. A single Windows x64 executable provides a command line and a stateful stdio MCP server. Baking and previews run on the CPU.
+**Local PBR texturing for AI game development.** Give an agent an untextured static GLB or Sculta model and a finish brief. Through MCP, the agent can inspect geometry, layer materials, preview individual masks and bake engine textures. Run the same recipe from the CLI for repeatable builds on Linux and Windows.
 
-![Weathered Peregrine rescue courier rendered with Patina’s 4K DDS textures and hangar reflections](docs/peregrine.png)
+[Agent quickstart](AGENT_GUIDE.md) · [Product page source](docs/index.html) · [Connect MCP](#connect-an-mcp-client) · [Build on Linux](#build-on-linux) · [Build on Windows](#build-on-windows) · [Roadmap](ROADMAP.md)
 
-[Build on Windows](#build-on-windows) · [Export DDS](#export-gpu-textures) · [Connect an MCP client](#connect-an-mcp-client) · [Recipe reference](#json-recipe-reference)
+| Peregrine · spacecraft | Northline 04 · building | Rook 12 · robot |
+| --- | --- | --- |
+| ![Peregrine](docs/peregrine-finish.png) | ![Northline](docs/relay-finish.png) | ![Rook](docs/rook-finish.png) |
+| [Rescue finish](examples/rescue.json) | [Weathering recipe](examples/relay.txt) | [High-to-low workflow](examples/rook-12/README.md) |
+
+## First bake
+
+After building, run from the repo root. Use a fresh output directory. This example needs no Sculta installation.
+
+```bash
+./build/patina/patina bake examples/relay.glb --recipe examples/relay.json --mesh-maps --dds --out out/relay
+```
+
+On Windows use `./build/patina/patina.exe`. In a binary package use `./patina` or `./patina.exe`. Open `out/relay/preview.png` and import `model.glb` into the engine. The package contains [mesh maps](#bake-mesh-maps), [GPU textures](#export-gpu-textures), a portable recipe and diagnostics. To explore the interactive product page locally, open `docs/index.html`.
 
 ## See the Peregrine rescue finish
 
-The [Rescue recipe](examples/rescue.json) uses all five surface masks. A cream stripe wraps around each inlet, warning bands follow the curved engine housings, and one text stencil labels both sides of the nose. The small **07** behind the cockpit uses automatic placement on both sides.
+The [Rescue recipe](examples/rescue.json) uses five surface masks. A cream stripe wraps around each inlet, warning bands follow the curved engine housings, and one text stencil labels both sides of the nose. The small **07** behind the cockpit uses automatic placement on both sides.
 
 Run these commands in PowerShell from the extracted Windows package. The first command writes the 4096² textures, self-contained model, recipe, artwork, four views and diagnostics. The next two render faster studies at lower texture resolution.
 
@@ -124,14 +137,60 @@ Compare `panel-files\preview.png` with `relief.png`. The ship's contact sheet is
 
 ## From Sculta to Patina
 
-- **Source file.** Substitute `examples\peregrine.sculta` for the ship's GLB. Patina runs the installed Sculta CLI with `--json --no-fs --strict --scene`, imports a temporary GLB and reports source warnings. Set `SCULTA_EXE` to the absolute path to your executable to override discovery in the per-user Sculta bin and PATH. Sculta 0.6.0 was tested.
+- **Source file.** Substitute `examples\peregrine.sculta` for the ship's GLB. Patina runs the installed Sculta CLI with `--json --no-fs --strict --scene`, imports a temporary GLB and reports source warnings. Set `SCULTA_EXE` to the absolute path to your executable to override discovery in the per-user Sculta bin and PATH. Sculta 0.7.0 was tested.
 - **Live Sculta session.** Export the whole scene to a GLB under the shared workspace root, then load it in Patina. This also works for scripts with disk imports that `--no-fs` would block. Each server has its own scene and history.
 - **Stable selection.** Name the Sculta parts, assign `group("Peregrine/Freight lock")` and keep the material labels. For example, `part=ramp_doors` addresses the doors and `group="Freight lock"` addresses the assembly. Selections survive changes in mesh order. Use `inspect` before reapplying a recipe to revised geometry.
 - **Coordinates.** Patina uses the imported glTF world frame in metres. For the Peregrine, Sculta's +Z up becomes +Y and +Y forward becomes -Z. The top of the ship faces `axis=y`. Sculta analytic surface kinds allow selectors such as `surface=plane`.
 
+## Bake high-poly normals onto a low-poly model
+
+Pass the low mesh as `source` and an aligned detail mesh as `high_source`. Each can be a Sculta script or an untextured GLB. Patina unwraps the low mesh, samples the high mesh in world space and writes glTF +Y tangent-space normals. The exported GLB keeps the low geometry, materials and silhouette. Layers and decals target the low mesh. Their relief combines with the transferred normals before padding and DDS compression.
+
+```bash
+patina bake low.glb --high-source high.sculta --cage-m 0.02 --resolution 2048 --out baked
+```
+
+The equivalent MCP `bake` arguments are
+
+```json
+{"source":"low.glb","high_source":"high.sculta","cage_m":0.02,"resolution":2048,"out":"baked"}
+```
+
+- For each covered texel, a ray starts `cage_m` metres outside the low surface and ends that far inside it. The first hit with a compatible shading normal wins. Start with the default 0.02 m and adjust for the scale of the detail.
+- Use `--match-parts` or `match_parts=true` for assemblies with identical full part paths. Leave it off to project separate high-poly details onto a simpler hull.
+- Check `atlas.projection` for hit, missed and changed texel counts. Misses retain the low surface and procedural relief. A full bake fails if every ray misses. For a coverage check without writing files, call `eval` with `strict=true` and `dry_run=true`.
+- MCP retains the loaded detail mesh across edits, undo and rebind. Pass `high_source` again to refresh it. Opening a fresh `source` clears the pairing. The bake manifest records the pairing. Supply it again when replaying a finish recipe in a new session.
+
+The [Rook example](examples/rook-12/README.md) generates both meshes from one Sculta design.
+
+## Bake mesh maps
+
+Use `--mesh-maps` to include six linear RGB8 PNGs in a bake directory. For a single atlas, use the channel name as a filename suffix. For a view of the map on the model, use the same name as a preview channel.
+
+```bash
+patina bake examples/service-panel.glb --mesh-maps --resolution 1024 --out panel-maps
+patina export examples/service-panel.glb --out panel.curvature.png
+patina preview examples/service-panel.glb --channel curvature --out panel-edges.png
+```
+
+Through MCP, call `bake` with `mesh_maps=true`, `export` with paths such as `panel.ao.png`, or `preview` with `channel="ao"`. A compact server can use `eval` with `out=["panel.ao.png","panel-view.png"]` and `channel="ao"`. The package setting persists in the recipe. Single-map previews and suffixes work without enabling the package setting.
+
+| Channel | What the PNG stores |
+| --- | --- |
+| `curvature` | Signed crease strength mapped from −1…1 to black…white. Flat is 128. Convex and open edges are bright. |
+| `cavity` | Inward crease strength. White marks strong concavity. Both edge maps use the layer’s `width_m` falloff. |
+| `world_normal` | Interpolated world XYZ normal encoded as RGB with each component remapped from −1…1 to 0…1. |
+| `position` | World XYZ scaled independently to the entire model’s bounds. A flat axis is 128. |
+| `ao` | Ray-traced visibility before weathering. White is open. With material AO disabled the standalone map uses a 0.1 m radius. |
+| `material_id` | Unique RGB code for each source material index. Sample with nearest filtering. Black is reserved for unused space. |
+
+The maps share the baked GLB’s UVs and padding. They describe the receiving mesh before paint, decals and normal transfer. A high source supplies the separate tangent-space normal map. For grime in gaps between separate parts, use inverted AO. Cavity measures creases within connected geometry. The existing `occlusion` preview shows the finished ORM red channel.
+
+Read `atlas.meshMaps` in the report or manifest for channel names, position bounds in metres, AO settings and the material index/name/RGB legend. The PNGs are sidecars and do not change the GLB or DDS payloads. At 4096², six RGB images require 288 MiB of extra pixel storage.
+
 ## Connect an MCP client
 
-Launch `patina.exe mcp --root ABSOLUTE_WORKSPACE_DIRECTORY` over stdio. The server reads one JSON-RPC message per line. Use relative source, recipe and output paths under that root. A repository build generates `build/patina/patina-mcp.toml` with the actual local paths. Copy that section into a compatible MCP client configuration to register the server. For clients using JSON, the corresponding entry looks like this.
+Launch `patina mcp --root ABSOLUTE_WORKSPACE_DIRECTORY` over stdio, using `patina.exe` on Windows. The server reads one JSON-RPC message per line. Use relative source, recipe and output paths under that root. A repository build generates `build/patina/patina-mcp.toml` with the actual local paths. Copy that section into a compatible MCP client configuration to register the server. For clients using JSON, the corresponding entry looks like this.
 
 ```json
 {
@@ -148,7 +207,7 @@ Launch `patina.exe mcp --root ABSOLUTE_WORKSPACE_DIRECTORY` over stdio. The serv
 
 The default server offers eight tools. Start it with `mcp --compact --root DIRECTORY` for five tools and smaller replies. This profile keeps `eval`, `inspect`, `export`, `tx` and `imagegen`. Use `eval(preview=true)` to render, `eval(dry_run=true,strict=true)` to validate and `export(paths=[...])` to save several products. Compact edits return counts, changed matches, texel density and warnings. Use `inspect(lint=true)` for full diagnostics or `inspect()` for the recipe. The default profile adds standalone `preview`, `validate` and `bake` tools and includes full match reports. Both use the same recipe and baker.
 
-Clients can discover three optional MCP prompts. Use `finish-sculta` for a complete finish, `imagegen-decal` to fit artwork or relief and `surface-review` to evaluate an existing design. Each accepts optional `part` and `brief` strings. Prompts give the host a workflow and leave execution to the agent.
+Clients can discover four optional MCP prompts. Start with `game-asset` for a game art brief. Use `finish-sculta` for a complete finish, `imagegen-decal` to fit artwork or relief and `surface-review` to evaluate an existing design. Each accepts optional `part` and `brief` strings. Prompts give the host a workflow and leave execution to the agent.
 
 Read the JSON resources `patina://spec` for examples, `patina://spec/code` for commands, `patina://spec/schema` for the recipe schema and `patina://session/recipe` for the current source and recipe. Each help topic other than quickstart has its own `patina://spec/<topic>` URI. Clients without resource support can request the same information through `inspect`.
 
@@ -212,7 +271,7 @@ set id angle=-8 height_m=.003
 move corners 0
 ```
 
-- `settings` changes top-level recipe fields. `paint` and `decal` create a named entry or replace its entire definition. Names must be unique across both stacks.
+- `settings` changes top-level recipe fields. `paint` and `decal` create a named entry or replace its entire definition. Names must be unique across masks, layers and decals.
 - `set enamel roughness=.35` keeps other fields. `set enamel wear=null` drops the wear override. Use `set @layer:0 grain=.1` or `set @decal:0 angle=15` for an unnamed entry in an existing recipe.
 - `move corners 0` moves that entry to the front of its own stack. Indices start at zero. `remove corners` drops one entry. `clear` clears the recipe.
 - Use `all=true` to deliberately target everything. Material commands require a selector and a finish property. A top-level `part` or `select` passed to `eval` filters the rendered view. Put selectors in the commands themselves to control painting.
@@ -294,6 +353,41 @@ The starting values come from the Sculta material. Later layers override only th
 
 Resolution ranges from 256 to 4096. Preview sizes range from 64 to 2048. The available views are `iso`, `low-iso`, `rear-iso`, `front`, `back`, `left`, `right`, `top` and `quad`. The CLI accepts `--select` followed by a JSON selector on `inspect` and `preview`. The latter isolates parts after baking the entire scene. Set `ao_radius_m` above zero to enable CPU ray-traced ambient occlusion. `ao_samples` accepts 1 to 64. For quick changes start at 512 with AO off.
 
+## Compose named masks
+
+Add `mask` commands in dependency order. The equivalent JSON is a top-level `masks` array. Each object has a unique `name`, an `op` and its options. [Northline’s recipe](examples/relay.json) shows the complete format. The original layer-level `mask` syntax still works.
+
+```text
+mask painted op=select material=Shell
+mask rim op=curvature mask_range=[.07,.64]
+mask flakes op=noise scale_m=.092 seed=8 threshold=.48 falloff=.18
+mask chips op=multiply a=rim b=flakes
+mask exposed op=multiply a=chips b=painted
+paint steel all=true use_mask=exposed color=#6A7878 roughness=.39 metallic=.86
+```
+
+| Operation | Inputs |
+| --- | --- |
+| [Surface masks](#paint-through-a-surface-mask) | Use the same input names and options, including `mask_axis`, `material_index` and `near_part`. AO needs positive `ao_radius_m`. |
+| `select` | Part, path, group, material, emissive or surface selectors. JSON uses a nested `select` object. |
+| `noise` | World-space value noise. `scale_m` defaults to 0.1 m. Node `seed` adds to the recipe seed. |
+| `copy` | An earlier mask named by `a`. |
+| `multiply`, `add`, `subtract`, `min`, `max` | Two earlier masks named by `a` and `b`. Subtraction computes a minus b. |
+| `mix` | Blend from `a` to `b` using `weight` from 0 to 1, default 0.5. |
+
+Each node maps its raw value through an optional smooth `mask_range` or a hard `threshold`. Positive `falloff` smooths the threshold over that distance on either side. Proximity uses a distance range. Without a remap, values clamp to [0,1]. Apply `invert=true` last. Use a range to preserve negative curvature or signed normals. A layer using `use_mask` can further narrow its selector and adjust opacity.
+
+The graph supports up to 64 nodes. Missing or forward references fail validation. Use `set`, `move` and `remove` by name. Inspect any step with MCP `mask_view` or the CLI. The atlas suffix is `.mask.png`. The server caches intermediate images up to 64 MiB and rebakes on demand for larger graphs.
+
+```bash
+patina preview examples/relay.glb --recipe examples/relay.json --mask-view exposed --out edge-view.png
+patina export examples/relay.glb --recipe examples/relay.json --mask-view soot --out station.mask.png
+```
+
+| Exposed edges | Dirt near the ground and in recesses |
+| --- | --- |
+| ![Edges](docs/relay-exposed.png) | ![Soot](docs/relay-soot.png) |
+
 ## Paint through a surface mask
 
 The selector chooses triangles. A mask blends individual texels on those triangles. Use the same flat keys in layer JSON or `eval.code`. For example, on the service panel the following batch darkens paint around the mounting bolts.
@@ -309,6 +403,11 @@ paint scuff part=skin mask=curvature mask_range=[.05,.8] wear=.92
 
 | Mask | Input |
 | --- | --- |
+| `position` | Position normalized per axis to the model bounds, dotted with `mask_axis` |
+| `world_normal` | Alias of `facing`. Uses signed components before PNG encoding |
+| `cavity` | Inward crease strength from 0 to 1 |
+| `ao` | Alias of `exposure`. Set a positive `ao_radius_m` for this mask |
+| `material_id` | 1 for the source `material_index` you specify and 0 elsewhere |
 | `height` | World position along `mask_axis` in metres from the origin |
 | `facing` | Interpolated surface normal dotted with `mask_axis`, from −1 to 1 |
 | `curvature` | Signed crease strength near the edges used by wear and grime. Positive is convex. Negative is concave. Set the falloff with `width_m` on an unmasked layer |
@@ -394,7 +493,20 @@ All rendered previews accept `zoom` from 1 to 16 and `focus=[u,v]` in the origin
 
 - Use a single-scene, static, uncompressed triangle GLB with untextured materials. The importer accepts up to 512 MiB and two million triangles including instances. Animated, skinned, sparse, textured and degenerate inputs are unsupported.
 - Each command batch accepts up to 64 KiB and 512 statements. Entry names can contain up to 64 bytes. A recipe can hold 128 material layers and 32 decals. JSON recipe files and single MCP requests are limited to 1 MiB each.
-- Choose up to 12 output paths per request. The Windows build produces GLB, PNG, DDS and JSON. On parts with over 4,096 sharp edge entries the wear mask uses local triangle edges to bound processing time.
+- Choose up to 12 output paths per request. Patina produces GLB, PNG, DDS and JSON files. On parts with over 4,096 sharp edge entries the wear mask uses local triangle edges to bound processing time.
+
+## Build on Linux
+
+Install a C++23 compiler, CMake 3.25+, Ninja, nlohmann-json and stb development headers. The tests also need Python 3.10+. From the repository root:
+
+```bash
+cmake -S . -B build/patina -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/patina
+ctest --test-dir build/patina --output-on-failure
+codex mcp add patina -- "$PWD/build/patina/patina" mcp --root "$PWD"
+```
+
+Use an output filesystem that supports unnamed temporary files (`O_TMPFILE`), such as Btrfs or ext4. Install Sculta in `~/.local/bin` or on `PATH` to enable direct `.sculta` imports. The integration test also looks for `sculta-mcp` on `PATH`.
 
 ## Build on Windows
 

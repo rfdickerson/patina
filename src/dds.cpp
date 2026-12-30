@@ -2,7 +2,6 @@
 
 #include <bit>
 #include <cstring>
-#include <dxgiformat.h>
 #include <thread>
 #include <bc7enc/bc7enc.h>
 #define BCDEC_IMPLEMENTATION
@@ -12,10 +11,13 @@
 
 namespace patina {
 namespace {
-DXGI_FORMAT format(Texture kind) {
+// DXGI format codes written to DDS_HEADER_DXT10.
+enum class DxgiFormat : uint32_t { Bc5Unorm = 83, Bc7Unorm = 98, Bc7UnormSrgb = 99 };
+
+DxgiFormat format(Texture kind) {
     if (kind == Texture::Normal)
-        return DXGI_FORMAT_BC5_UNORM;
-    return kind == Texture::Orm ? DXGI_FORMAT_BC7_UNORM : DXGI_FORMAT_BC7_UNORM_SRGB;
+        return DxgiFormat::Bc5Unorm;
+    return kind == Texture::Orm ? DxgiFormat::Bc7Unorm : DxgiFormat::Bc7UnormSrgb;
 }
 
 // BC5 stores unsigned +X and +Y. Recover the positive hemisphere, including
@@ -60,9 +62,9 @@ const char *textureName(Texture kind) {
 
 const char *formatName(Texture kind) {
     switch (format(kind)) {
-    case DXGI_FORMAT_BC5_UNORM:
+    case DxgiFormat::Bc5Unorm:
         return "BC5_UNORM";
-    case DXGI_FORMAT_BC7_UNORM:
+    case DxgiFormat::Bc7Unorm:
         return "BC7_UNORM";
     default:
         return "BC7_UNORM_SRGB";
@@ -88,7 +90,7 @@ Bytes ddsHeader(Texture kind, int size) {
     words[20] = 4;          // DDPF_FOURCC
     words[21] = 0x30315844; // "DX10"
     words[27] = 0x401008;   // texture, complex, mipmap
-    words[32] = format(kind);
+    words[32] = static_cast<uint32_t>(format(kind));
     words[33] = 3; // TEXTURE2D
     words[35] = 1; // one slice
     words[36] = 3; // opaque

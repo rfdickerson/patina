@@ -76,7 +76,8 @@ std::vector<Features> features(const Model &m, const Recipe &recipe) {
             auto &out = perFace[j];
             out.bounds = box;
             const Finish &f = recipe.finishes[j];
-            if (!f.wear && !f.grime && !f.dirt && (recipe.steps.empty() || recipe.steps[j].empty()))
+            if (!recipe.graphEdges && !recipe.mesh[Curvature] && !recipe.mesh[Cavity] && !f.wear &&
+                !f.grime && !f.dirt && (recipe.steps.empty() || recipe.steps[j].empty()))
                 continue;
             Region near;
             for (auto p : m.triangles[j].p)
@@ -118,18 +119,90 @@ Vec2 edgeStrength(const Features &region, Vec3 p, float width) {
     return {convex, cavity};
 }
 
+Vec3 unitPosition(const Region &box, Vec3 p) {
+    auto axis = [](float v, float lo, float hi) { return hi > lo ? sat((v - lo) / (hi - lo)) : .5f; };
+    return {axis(p.x, box.lo.x, box.hi.x), axis(p.y, box.lo.y, box.hi.y), axis(p.z, box.lo.z, box.hi.z)};
+}
+
+// Odd multiplication permutes 24-bit codes. Reserve black for unused atlas space.
+std::array<uint8_t, 3> materialColor(int index) {
+    uint32_t c = (uint32_t(index) + 1) * 0x9e3779u;
+    return {uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)};
+}
+
+void writeMeshPixel(Maps &maps, const MeshSet &requested, int x, int y, Vec2 edges, Vec3 normal,
+                    Vec3 position, int material) {
+    auto scalar = [&](MeshChannel channel, float value) {
+        std::fill_n(maps.mesh[channel].at(x, y), 3, byte(value));
+    };
+    auto vector = [&](MeshChannel channel, Vec3 v) {
+        auto rgb = maps.mesh[channel].at(x, y);
+        rgb[0] = byte(v.x);
+        rgb[1] = byte(v.y);
+        rgb[2] = byte(v.z);
+    };
+    if (requested[Curvature])
+        scalar(Curvature, .5f + .5f * (edges.x - edges.y));
+    if (requested[Cavity])
+        scalar(Cavity, edges.y);
+    if (requested[Position])
+        vector(Position, position);
+    if (requested[WorldNormal])
+        vector(WorldNormal, normal * .5f + Vec3{.5f, .5f, .5f});
+    if (requested[MaterialId]) {
+        auto rgb = materialColor(material);
+        std::copy(rgb.begin(), rgb.end(), maps.mesh[MaterialId].at(x, y));
+    }
+}
+
 struct Coverage {
     HitCounts decals{};
+    std::array<uint32_t, maxMasks> nodes{};
     std::array<uint32_t, 128> layers{};
 };
 void maskPaint(const Recipe &recipe, int id, Finish &f, Vec3 p, Vec3 n, Vec2 edges, float visibility,
-               uint8_t *review, Coverage &counts) {
-    for (auto step : recipe.steps[id]) {
-        if (!step.fields)
-            continue;
-        const Mask &m = recipe.masks[step.layer];
+               Vec3 position, int material, uint8_t *review, Coverage &counts, uint8_t *output,
+               uint8_t *single) {
+    std::array<float, maxMasks> values;
+    auto evaluate = [&](const Mask &m, size_t node) {
         float t = 0;
         switch (m.kind) {
+        case MaskKind::Selection:
+            t = recipe.selected[id][node] ? 1.f : 0.f;
+            break;
+        case MaskKind::Noise:
+            t = noise(p / m.scale, m.seed);
+            break;
+        case MaskKind::Multiply:
+            t = values[m.a] * values[m.b];
+            break;
+        case MaskKind::Add:
+            t = values[m.a] + values[m.b];
+            break;
+        case MaskKind::Subtract:
+            t = values[m.a] - values[m.b];
+            break;
+        case MaskKind::Min:
+            t = std::min(values[m.a], values[m.b]);
+            break;
+        case MaskKind::Max:
+            t = std::max(values[m.a], values[m.b]);
+            break;
+        case MaskKind::Mix:
+            t = std::lerp(values[m.a], values[m.b], m.weight);
+            break;
+        case MaskKind::Reference:
+            t = values[m.a];
+            break;
+        case MaskKind::Cavity:
+            t = edges.y;
+            break;
+        case MaskKind::MaterialId:
+            t = material == m.material ? 1.f : 0.f;
+            break;
+        case MaskKind::Position:
+            t = dot(position, m.axis);
+            break;
         case MaskKind::Height:
             t = dot(p, m.axis);
             break;
@@ -146,7 +219,25 @@ void maskPaint(const Recipe &recipe, int id, Finish &f, Vec3 p, Vec3 n, Vec2 edg
             t = visibility;
             break;
         }
-        float a = m.opacity * ramp(m.low, m.high, t);
+        float v = m.threshold ? float(t >= m.low) : m.remap ? ramp(m.low, m.high, t) : sat(t);
+        return m.invert ? 1.f - v : v;
+    };
+    for (size_t i = 0; i < recipe.graph.size(); ++i) {
+        values[i] = evaluate(recipe.graph[i], i);
+        if (values[i] > 0)
+            ++counts.nodes[i];
+        if (output)
+            output[i] = byte(values[i]);
+    }
+    if (single)
+        std::fill_n(single, 3, byte(values[recipe.maskView]));
+    if (recipe.steps.empty())
+        return;
+    for (auto step : recipe.steps[id]) {
+        if (!step.fields)
+            continue;
+        const Mask &m = recipe.masks[step.layer];
+        float a = m.opacity * evaluate(m, 0);
         if (a > 0) {
             blendFinish(f, m.target, step.fields, a);
             ++counts.layers[step.layer];
@@ -257,9 +348,16 @@ void dilate(Maps &maps, std::vector<int> &owner, int n, int padding) {
                     int src = owner[yy * n + xx];
                     if (src == -1 || src == -step - 1)
                         continue;
-                    for (auto m : {&maps.base, &maps.orm, &maps.review, &maps.normal, &maps.emissive})
+                    for (auto m :
+                         {&maps.base, &maps.orm, &maps.review, &maps.normal, &maps.emissive, &maps.mask})
                         if (!m->rgb.empty())
                             std::copy_n(m->at(xx, yy), 3, m->at(x, y));
+                    for (auto &image : maps.mesh)
+                        if (!image.rgb.empty())
+                            std::copy_n(image.at(xx, yy), 3, image.at(x, y));
+                    if (auto stride = maps.maskStride)
+                        std::copy_n(maps.maskValues.data() + stride * (yy * n + xx), stride,
+                                    maps.maskValues.data() + stride * (y * n + x));
                     cell = -step - 1;
                     break;
                 }
@@ -270,12 +368,49 @@ void dilate(Maps &maps, std::vector<int> &owner, int n, int padding) {
 Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
     int n = recipe.resolution;
     Maps maps{Image(n, n), Image(n, n), recipe.normals ? Image(n, n) : Image{}, Image(n, n), {}};
+    // Keep all intermediates for fast inspection up to 64 MiB. For larger
+    // graphs only render the requested node and retain no extra planes.
+    if (!recipe.graph.empty() && recipe.graph.size() * n * n <= 64u * 1024 * 1024) {
+        maps.maskStride = recipe.graph.size();
+        maps.maskValues.resize(maps.maskStride * n * n);
+    } else if (recipe.maskView >= 0)
+        maps.mask = Image(n, n);
+    Region bounds;
+    for (const auto &tri : model.triangles)
+        for (auto p : tri.p)
+            bounds.add(p);
+    for (size_t i = 0; i < MeshCount; ++i)
+        if (recipe.mesh[i]) {
+            maps.mesh[i] = Image(n, n);
+            stats["meshMaps"]["channels"].push_back(std::string(meshNames[i]));
+        }
+    if (recipe.mesh[Position]) {
+        stats["meshMaps"]["min_m"] = {bounds.lo.x, bounds.lo.y, bounds.lo.z};
+        stats["meshMaps"]["max_m"] = {bounds.hi.x, bounds.hi.y, bounds.hi.z};
+    }
+    if (recipe.mesh[MaterialId]) {
+        if (model.materials.size() > 0xffffffu)
+            throw std::invalid_argument("Too many material IDs for RGB8");
+        for (size_t i = 0; i < model.materials.size(); ++i)
+            stats["meshMaps"]["materials"].push_back(
+                {{"index", i}, {"name", model.materials[i].name}, {"rgb", materialColor(int(i))}});
+    }
     auto owner = raster(model, n);
+    auto rawAO = recipe.mesh[Ambient] ? &maps.mesh[Ambient] : nullptr;
+    if (rawAO) {
+        const float radius = recipe.aoRadius > 0 ? recipe.aoRadius : .1f;
+        stats["meshMaps"]["ao_radius_m"] = radius;
+        stats["meshMaps"]["ao_samples"] = recipe.samples;
+        // With material AO disabled, use the still-empty ORM as scratch.
+        // Only the separate raw visibility image survives the paint pass.
+        if (recipe.aoRadius <= 0)
+            occlusion(model, maps.orm, owner, radius, recipe.samples, rawAO);
+    }
     // Exposure needs unpainted visibility. Trace once and reuse the factor for final AO.
     Bytes visibility;
     if (recipe.exposure || (recipe.deposits && recipe.aoRadius > 0)) {
         std::fill(maps.orm.rgb.begin(), maps.orm.rgb.end(), 255);
-        occlusion(model, maps.orm, owner, recipe.aoRadius, recipe.samples);
+        occlusion(model, maps.orm, owner, recipe.aoRadius, recipe.samples, rawAO);
         visibility.resize(owner.size());
         for (size_t i = 0; i < visibility.size(); ++i)
             visibility[i] = maps.orm.rgb[3 * i];
@@ -315,15 +450,21 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
                 auto p = (t.p[0] * w.x + t.p[1] * w.y + t.p[2] * w.z) / (w.x + w.y + w.z);
                 Finish f = recipe.finishes[index];
                 auto edges = edgeStrength(hood[index], p, f.width);
-                if (!recipe.steps.empty() && !recipe.steps[index].empty()) {
-                    auto normal = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
+                auto normal = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
+                auto position = unitPosition(bounds, p);
+                int material = model.parts[t.part].material;
+                if (recipe.mesh.any())
+                    writeMeshPixel(maps, recipe.mesh, x, y, edges, normal, position, material);
+                if (!recipe.graph.empty() || (!recipe.steps.empty() && !recipe.steps[index].empty())) {
                     maskPaint(recipe, index, f, p, normal, edges,
-                              visibility.empty() ? 1 : visibility[y * n + x] / 255.f,
-                              maps.review.at(x, y), counts[start]);
+                              visibility.empty() ? 1 : visibility[y * n + x] / 255.f, position, material,
+                              maps.review.at(x, y), counts[start],
+                              maps.maskStride ? maps.maskValues.data() + maps.maskStride * (y * n + x)
+                                              : nullptr,
+                              maps.mask.rgb.empty() ? nullptr : maps.mask.at(x, y));
                 }
                 paint(f, hood[index], p, edges, recipe.seed, maps.base.at(x, y), maps.orm.at(x, y));
                 if (recipe.decals && recipe.decals->masks[index]) {
-                    auto normal = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
                     float h = project(*recipe.decals, index, p, normal, pitch[index], maps.base.at(x, y),
                                       maps.orm.at(x, y), counts[start].decals, maps.review.at(x, y)[1]);
                     if (!heights.empty())
@@ -342,6 +483,12 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
         std::vector<std::jthread> workers;
         for (int j = 0; j < jobs; ++j)
             workers.emplace_back(rows, j);
+    }
+    for (const auto &[name, id] : recipe.maskIds) {
+        size_t hits = 0;
+        for (const auto &c : counts)
+            hits += c.nodes[id];
+        stats["namedMaskTexels"][name] = hits;
     }
     for (size_t i = 0; i < recipe.matches.size(); ++i) {
         if (!recipe.matches[i].contains("mask"))
@@ -377,7 +524,7 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
         for (size_t i = 0; i < visibility.size(); ++i)
             maps.orm.rgb[3 * i] = uint8_t((maps.orm.rgb[3 * i] * visibility[i] + 127) / 255);
     } else if (recipe.aoRadius > 0)
-        occlusion(model, maps.orm, owner, recipe.aoRadius, recipe.samples);
+        occlusion(model, maps.orm, owner, recipe.aoRadius, recipe.samples, rawAO);
     maps.missed.assign(model.triangles.size(), 1);
     for (int t : owner)
         if (t >= 0)

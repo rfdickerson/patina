@@ -14,14 +14,38 @@ struct Finish {
     uint8_t seamLayer{}, rivetLayer{}, scaleLayer{}; // one-based, 0 denotes a default
 };
 class DistanceField;
-enum class MaskKind { Facing, Height, Curvature, Proximity, Exposure };
+enum class MaskKind {
+    Facing,
+    Height,
+    Curvature,
+    Proximity,
+    Exposure,
+    Cavity,
+    Position,
+    MaterialId,
+    Noise,
+    Selection,
+    Multiply,
+    Add,
+    Subtract,
+    Min,
+    Max,
+    Mix,
+    Reference
+};
 struct Mask {
     MaskKind kind{};
+    int material{};
+    int a = -1, b = -1;
+    float scale = .1f, weight = .5f;
+    uint32_t seed{};
+    bool invert = false, remap = true, threshold = false;
     Vec3 axis{0, 1, 0};
     float low{}, high{1}, opacity{1};
     Finish target;
     std::shared_ptr<const DistanceField> near;
 };
+inline constexpr size_t maxMasks = 64;
 struct MaskStep {
     uint8_t layer;
     uint16_t fields;
@@ -30,12 +54,26 @@ void blendFinish(Finish &f, const Finish &target, uint16_t fields, float weight)
 struct DecalSet;
 struct Artwork;
 using ArtworkFiles = std::map<std::string, std::shared_ptr<const Artwork>>;
+struct Projection {
+    std::shared_ptr<const Model> high;
+    std::string filename;
+    float distance = .02f;
+    bool matchParts = false;
+    bool operator==(const Projection &) const = default;
+};
 struct Recipe {
+    Projection projection;
     uint32_t seed{};
     int resolution = 1024;
     UvSettings uv;
     float aoRadius = 0;
     int samples = 8;
+    MeshSet mesh;
+    std::vector<Mask> graph;
+    std::map<std::string, int> maskIds;
+    std::vector<std::bitset<maxMasks>> selected;
+    bool graphEdges = false;
+    int maskView = -1;
     bool normals = false;
     std::shared_ptr<DecalSet> decals;
     std::vector<Finish> finishes;             // one per triangle
@@ -77,6 +115,7 @@ class Session {
         std::string filename;
         Json recipe = Json::object();
         ArtworkFiles art;
+        Projection projection;
     };
     Path root;
     State active;
@@ -84,6 +123,9 @@ class Session {
         std::weak_ptr<Source> source;
         Json recipe;
         ArtworkFiles art;
+        Projection projection;
+        MeshSet mesh;
+        int maskView = -1;
         Maps maps;
         Json atlas;
     } lastBake;
@@ -96,7 +138,7 @@ class Session {
 
   public:
     explicit Session(Path base = {}) : root(std::move(base)) {}
-    Json snapshot() const { return {{"source", active.filename}, {"recipe", active.recipe}}; }
+    Json snapshot() const;
     Result call(const std::string &name, const Json &args);
 };
 } // namespace patina

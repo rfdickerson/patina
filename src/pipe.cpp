@@ -107,7 +107,8 @@ struct Pipe {
         if (token == "null")
             return nullptr;
         // Numeric-looking hull numbers and selector globs must keep leading zeroes.
-        if (key == "text" || key == "image" || key == "name" || (selector(key) && key != "emissive"))
+        if (key == "a" || key == "b" || key == "use_mask" || key == "text" || key == "image" ||
+            key == "name" || (selector(key) && key != "emissive"))
             return token;
         if (token == "true" || token == "false")
             return token == "true";
@@ -145,7 +146,7 @@ struct Pipe {
     }
     Slot named(const std::string &name, size_t at) {
         Slot found;
-        for (auto stack : {"layers", "decals"}) {
+        for (auto stack : {"layers", "decals", "masks"}) {
             if (!recipe.contains(stack))
                 continue;
             auto &items = recipe.at(stack);
@@ -202,32 +203,34 @@ struct Pipe {
         }
         if (cmd == "settings") {
             auto args = fields();
-            if (args.contains("layers") || args.contains("decals"))
+            if (args.contains("masks") || args.contains("layers") || args.contains("decals"))
                 fail("settings cannot replace layer or decal stacks", at);
             recipe.merge_patch(args);
             return;
         }
-        bool fresh = cmd == "paint" || cmd == "decal";
+        bool fresh = cmd == "mask" || cmd == "paint" || cmd == "decal";
         if (!fresh && cmd != "set" && cmd != "remove" && cmd != "move")
-            fail("expected settings, paint, decal, set, move, remove or clear", at);
+            fail("expected settings, mask, paint, decal, set, move, remove or clear", at);
         size_t start = pos;
         bool byIndex = peek() == '@';
         auto target = peek() == '"' ? quoted() : word("a name or stack address");
         separator();
         if (fresh && byIndex)
-            fail("paint and decal require a name, use set to edit by index", start);
+            fail("mask, paint and decal require a name, use set to edit by index", start);
         Slot slot = byIndex ? address(target, start) : named(target, start);
         if (!fresh && slot.stack.empty())
             fail("unknown name '" + target + "'", start);
         if (fresh) {
-            std::string stack = cmd == "paint" ? "layers" : "decals";
+            std::string stack = cmd == "paint" ? "layers" : cmd == "mask" ? "masks" : "decals";
             if (!slot.stack.empty() && slot.stack != stack)
                 fail("'" + target + "' already belongs to the other stack", start);
             auto args = fields();
             if (args.contains("name"))
                 fail("give the name immediately after " + cmd, start);
             Json entry{{"name", target}, {"select", Json::object()}};
-            patch(entry, args, start, true);
+            if (cmd == "mask")
+                entry.erase("select");
+            patch(entry, args, start, cmd != "mask");
             if (slot.stack.empty())
                 recipe[stack].push_back(std::move(entry));
             else

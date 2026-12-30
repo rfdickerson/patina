@@ -1,4 +1,5 @@
 #include "relief.hpp"
+#include "occlusion.hpp"
 
 #include <stdexcept>
 #include <thread>
@@ -165,6 +166,7 @@ Vec2 decalSlope(const Model &model, const std::vector<int> &owner, const std::ve
 }
 
 struct Counts {
+    int hits{}, misses{}, changed{};
     int seams{}, rivets{}, bump{}, decals{}, perturbed{}, undersampled{};
 };
 
@@ -273,6 +275,10 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
         (!deposits.empty() && deposits.size() != owner.size()))
         throw std::runtime_error("Mismatched relief buffers");
     auto jobs = std::clamp(int(std::thread::hardware_concurrency()), 1, 8);
+    const auto &projection = recipe.projection;
+    auto projector = projection.high ? normalProjector(model, *projection.high, projection.distance,
+                                                       projection.matchParts)
+                                     : nullptr;
     std::vector<Counts> counts(jobs);
     auto worker = [&](int job) {
         Counts count;
@@ -285,7 +291,7 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                 if (index < 0)
                     continue;
                 const Finish &f = recipe.finishes[index];
-                if (!f.panel_m && !f.bump_m && decalHeight.empty())
+                if (!projector && !f.panel_m && !f.bump_m && decalHeight.empty())
                     continue;
                 Frame frame = surface(model.triangles[index], x, y, size);
                 auto detail = evaluate(f, frame.p, frame.n, frame.pixel, recipe.seed);
@@ -294,6 +300,20 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                     decal = decalSlope(model, owner, decalHeight, x, y, size, frame);
                 Vec3 n = normalize(Vec3{-dot(detail.slope, frame.t) - decal.x,
                                         -dot(detail.slope, frame.b) - decal.y, 1});
+                if (projector) {
+                    auto high = projector->sample(frame.p, frame.n, model.triangles[index].part);
+                    if (dot(high, high) == 0) {
+                        ++count.misses;
+                    } else {
+                        ++count.hits;
+                        Vec3 base{dot(high, frame.t), dot(high, frame.b), dot(high, frame.n)};
+                        count.changed += base.z < .99999f;
+                        // Reorient the procedural normal from +Z onto the transferred normal.
+                        Vec3 axis = base + Vec3{0, 0, 1};
+                        Vec3 reflected{-n.x, -n.y, n.z};
+                        n = normalize(axis * (dot(axis, reflected) / axis.z) - reflected);
+                    }
+                }
                 auto encode = [](float v) { return uint8_t(sat(v * .5f + .5f) * 255 + .5f); };
                 out[0] = encode(n.x);
                 out[1] = encode(n.y);
@@ -344,6 +364,13 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
             total += c.*field;
         return total;
     };
+    if (projector) {
+        if (!sum(&Counts::hits))
+            throw std::invalid_argument("No high_source hits. Check alignment, cage_m and match_parts.");
+        diagnostics["projection"] = {{"hitTexels", sum(&Counts::hits)},
+                                     {"missedTexels", sum(&Counts::misses)},
+                                     {"changedTexels", sum(&Counts::changed)}};
+    }
     diagnostics["relief"] = {{"seamTexels", sum(&Counts::seams)},
                              {"rivetTexels", sum(&Counts::rivets)},
                              {"bumpTexels", sum(&Counts::bump)},

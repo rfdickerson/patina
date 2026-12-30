@@ -1,0 +1,38 @@
+name: Build and verify Patina
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build nlohmann-json3-dev libstb-dev
+      - run: cmake -S . -B build/patina -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/patina --parallel 3
+      - run: ctest --test-dir build/patina --output-on-failure
+      - run: python3 register_mcp.py --check
+      - run: node --check docs/patina.js
+      - run: cmake --build build/patina --target package
+      - run: python3 tests/check_package.py build/patina/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patina-linux
+          path: build/patina/Patina-*.zip*
+          if-no-files-found: error
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: |
+          set "VCPKG_ROOT=%VCPKG_INSTALLATION_ROOT%"
+          call build.cmd
+      - run: python register_mcp.py --check
+      - run: cpack --config build/patina/CPackConfig.cmake -B build/patina
+      - run: python tests/check_package.py (Get-Item build/patina/Patina-*.zip).FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patina-win64
+          path: build/patina/Patina-*.zip*
+          if-no-files-found: error

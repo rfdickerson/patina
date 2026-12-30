@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <bitset>
+#include <string_view>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -13,6 +15,13 @@ namespace patina {
 using Json = nlohmann::json;
 using Bytes = std::vector<uint8_t>;
 using Path = std::filesystem::path;
+
+inline std::u8string asciiLower(std::u8string text) {
+    for (auto &c : text)
+        if (c >= u8'A' && c <= u8'Z')
+            c += u8'a' - u8'A';
+    return text;
+}
 
 struct Vec2 {
     float x{}, y{};
@@ -86,6 +95,13 @@ struct Image {
     uint8_t *at(int x, int y) { return rgb.data() + 3 * (size_t(y) * width + x); }
     const uint8_t *at(int x, int y) const { return rgb.data() + 3 * (size_t(y) * width + x); }
 };
+enum MeshChannel { Curvature, Cavity, WorldNormal, Position, Ambient, MaterialId, MeshCount };
+using MeshSet = std::bitset<MeshCount>;
+inline constexpr std::array<std::string_view, MeshCount> meshNames{"curvature", "cavity", "world_normal",
+                                                                   "position",  "ao",     "material_id"};
+inline size_t meshIndex(std::string_view name) {
+    return std::find(meshNames.begin(), meshNames.end(), name) - meshNames.begin();
+}
 struct Maps {
     Image base, orm; // sRGB base color, linear occlusion/roughness/metallic
     Image normal;    // Linear tangent-space normal, glTF +Y, optional
@@ -94,6 +110,11 @@ struct Maps {
     // DDS previews can sample baked emission instead of the GLB material factor.
     Image emissive{};
     float emissionScale = 1;
+    std::array<Image, MeshCount> mesh{};
+    Image mask{};
+    // Interleaved R8 previews, with the same island padding as the color atlas.
+    Bytes maskValues{};
+    size_t maskStride{};
 };
 
 Model readGlb(const Path &path);

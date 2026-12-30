@@ -1,0 +1,22 @@
+settings seed=42 resolution=2048 ao_radius_m=.72 ao_samples=12
+paint housing material=Shell color=#D7D4BF metallic=.15 roughness=.63 width_m=.085 grain=.42 grime=.54 dirt=.22 scale_m=.31 bump_m=.002
+paint beams material=Iron color=#425760 metallic=.66 roughness=.4 width_m=.066 wear=.88 scratches=.62 grime=.64 grain=.46 scale_m=.27
+paint seals material=Seal color=#192733 metallic=.33 roughness=.61
+paint signal material=Safety color=#FD5621 metallic=.25 roughness=.44 width_m=.051 grain=.36 wear=.42 scratches=.46
+paint panels part=walls panel_m=.68 seam_m=.051 recess_m=.006 rivet_m=.052 rivet_height_m=.006
+paint deck part=roof panel_m=.92 seam_m=.051 recess_m=.008
+mask painted op=select material=Shell
+mask rim op=curvature mask_range=[.07,.64]
+mask flakes op=noise scale_m=.092 seed=8 threshold=.48 falloff=.18
+mask chips op=multiply a=rim b=flakes
+mask exposed op=multiply a=chips b=painted
+mask shelter op=ao invert=true mask_range=[.29,.99]
+mask ground op=height mask_range=[2,.22]
+mask dirt_zone op=max a=shelter b=ground
+mask soot op=multiply a=dirt_zone b=flakes
+paint steel all=true use_mask=exposed color=#6A7878 roughness=.39 metallic=.86
+paint weather material=Shell use_mask=soot color=#70523B roughness=.84 opacity=.75
+decal bay_number part=sign kind=text axis=-z text=04 size_m=[1.19,.84] color=#FFF6CE
+decal relay part=cladding kind=text axis=-z text=RELAY center=[.705,.49] size_m=[1.44,.39] color=#16262D
+decal caution part=awning kind=hazard axis=-z count=14 size=[.96,.8] color=#1D2728
+decal side_id part=cladding kind=text axis=x text=NORTHLINE mirror=x size_m=[2.96,.51] color=#23393E

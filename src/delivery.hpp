@@ -11,6 +11,8 @@ enum class Product {
     Orm,
     Normal,
     Render,
+    Mesh,
+    RawMask,
     DdsBase,
     DdsOrm,
     DdsNormal,
@@ -20,6 +22,8 @@ struct Delivery {
     std::vector<std::pair<Path, Product>> files;
     Path package;
     std::optional<Skybox> skybox;
+    MeshSet mesh;
+    bool rawMask = false;
     bool render = false;
     bool requiresMaps = false;
 

@@ -1,12 +1,23 @@
 #include "finish.hpp"
 #include <fstream>
-#include <cwctype>
 #include <sstream>
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <cstdlib>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+#endif
 
 namespace patina {
 namespace fs = std::filesystem;
 namespace {
+#ifdef _WIN32
 // Only the explicitly configured Sculta or an installed copy may run. Never
 // resolve an executable relative to an MCP client's asset directory.
 Path scultaExe() {
@@ -51,7 +62,7 @@ struct Scratch {
     }
 };
 
-Json evaluate(const Path &src, const Path &out, const Path &log) {
+bool runSculta(const Path &src, const Path &out, const Path &log) {
     auto exe = scultaExe();
     SECURITY_ATTRIBUTES attr{sizeof(attr), nullptr, TRUE};
     Handle file{
@@ -86,9 +97,90 @@ Json evaluate(const Path &src, const Path &out, const Path &log) {
     GetExitCodeProcess(process.h, &code);
     CloseHandle(file.h);
     file.h = nullptr;
+    return code == 0;
+}
+#else
+Path scultaExe() {
+    if (const char *configured = std::getenv("SCULTA_EXE"); configured && *configured) {
+        Path exe = configured;
+        if (!exe.is_absolute() || !fs::is_regular_file(exe) || access(exe.c_str(), X_OK) != 0)
+            throw std::runtime_error("SCULTA_EXE must point to an installed executable (absolute path)");
+        return exe;
+    }
+    if (const char *home = std::getenv("HOME"); home && *home) {
+        Path exe = Path(home) / ".local/bin/sculta";
+        if (exe.is_absolute() && fs::is_regular_file(exe) && access(exe.c_str(), X_OK) == 0)
+            return exe;
+    }
+    const char *search = std::getenv("PATH");
+    std::istringstream dirs(search ? search : "");
+    std::string dir;
+    while (std::getline(dirs, dir, ':')) {
+        Path exe = Path(dir) / "sculta";
+        if (exe.is_absolute() && fs::is_regular_file(exe) && access(exe.c_str(), X_OK) == 0)
+            return exe;
+    }
+    throw std::runtime_error("Install Sculta, set SCULTA_EXE or pass an exported .glb");
+}
+
+struct Scratch {
+    Path directory;
+    ~Scratch() {
+        std::error_code ec;
+        fs::remove_all(directory, ec);
+    }
+};
+
+bool runSculta(const Path &src, const Path &out, const Path &log) {
+    auto exe = scultaExe().string();
+    std::vector<std::string> args{exe, "eval", "--json", "--no-fs", "--strict",
+                                  "--scene", "--out", out.string(), src.string()};
+    std::vector<char *> argv;
+    for (auto &arg : args)
+        argv.push_back(arg.data());
+    argv.push_back(nullptr);
+    auto *program = exe.c_str();
+    auto *arguments = argv.data();
+    auto *logName = log.c_str();
+    pid_t pid = fork();
+    if (pid < 0)
+        throw std::runtime_error("Failed to start Sculta");
+    if (pid == 0) {
+        int input = open("/dev/null", O_RDONLY);
+        int output = open(logName, O_WRONLY | O_CREAT | O_EXCL, 0600);
+        if (input < 0 || output < 0 || dup2(input, STDIN_FILENO) < 0 ||
+            dup2(output, STDOUT_FILENO) < 0 || dup2(output, STDERR_FILENO) < 0)
+            _exit(126);
+        if (input > STDERR_FILENO)
+            close(input);
+        if (output > STDERR_FILENO)
+            close(output);
+        execv(program, arguments);
+        _exit(127);
+    }
+
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(120);
+    int status = 0;
+    while (std::chrono::steady_clock::now() < deadline) {
+        pid_t result = waitpid(pid, &status, WNOHANG);
+        if (result == pid)
+            return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+        if (result < 0 && errno != EINTR)
+            throw std::runtime_error("Failed to wait for Sculta");
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    kill(pid, SIGKILL);
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    }
+    throw std::runtime_error("Sculta timed out after 120 seconds");
+}
+#endif
+
+Json evaluate(const Path &src, const Path &out, const Path &log) {
+    bool success = runSculta(src, out, log);
     std::ifstream f(log, std::ios::binary);
     auto data = Json::parse(f, nullptr, false);
-    if (code || !data.is_object() || !data.value("ok", false)) {
+    if (!success || !data.is_object() || !data.value("ok", false)) {
         f.clear();
         f.seekg(0);
         std::string error(1500, ' ');
@@ -103,18 +195,26 @@ Json evaluate(const Path &src, const Path &out, const Path &log) {
 Source loadSource(const Path &path) {
     if (!fs::is_regular_file(path))
         throw std::invalid_argument("Source file does not exist");
-    auto ext = path.extension().wstring();
-    for (auto &c : ext)
-        c = static_cast<wchar_t>(std::towlower(c));
-    if (ext == L".glb")
+    auto ext = asciiLower(path.extension().u8string());
+    if (ext == u8".glb")
         return {readGlb(path)};
-    if (ext != L".sculta")
+    if (ext != u8".sculta")
         throw std::invalid_argument("Source must be .sculta or .glb");
+#ifdef _WIN32
     wchar_t temp[MAX_PATH + 1]{};
     if (!GetTempFileNameW(fs::temp_directory_path().c_str(), L"pat", 0, temp))
         throw std::runtime_error("Cannot reserve temporary file");
     Scratch lock{temp}, glb{Path(temp).concat(L".glb")}, log{Path(temp).concat(L".log")};
     auto warnings = evaluate(fs::absolute(path), glb.file, log.file);
     return {readGlb(glb.file), std::move(warnings)};
+#else
+    auto pattern = (fs::temp_directory_path() / "patina-XXXXXX").string();
+    if (!mkdtemp(pattern.data()))
+        throw std::runtime_error("Cannot reserve temporary directory");
+    Scratch scratch{Path(pattern)};
+    auto glb = scratch.directory / "source.glb";
+    auto warnings = evaluate(fs::absolute(path), glb, scratch.directory / "sculta.log");
+    return {readGlb(glb), std::move(warnings)};
+#endif
 }
 } // namespace patina

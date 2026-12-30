@@ -186,6 +186,17 @@ Vec3 shade(const Model &model, const Maps &maps, const Contacts &contacts, const
             }
         return mix(color, {1, .33f, .045f}, sat(1.35f - distance));
     }
+    if (auto i = meshIndex(channel); i < MeshCount) {
+        const auto &image = maps.mesh[i];
+        if (i == MaterialId) {
+            auto rgb = image.at(std::clamp(int(uv.x * image.width), 0, image.width - 1),
+                                std::clamp(int(uv.y * image.height), 0, image.height - 1));
+            return Vec3{float(rgb[0]), float(rgb[1]), float(rgb[2])} / 255.f;
+        }
+        return sample(image, uv, false);
+    }
+    if (channel == "mask")
+        return sample(maps.mask, uv, false);
     if (channel == "normal")
         return sample(maps.normal, uv, false);
     if (channel == "base")

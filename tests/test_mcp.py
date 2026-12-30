@@ -88,6 +88,89 @@ class MCP(unittest.TestCase):
                 self.assertEqual(struct.unpack_from(">II", data, 16), (png, png))
         return report
 
+    def test_named_masks(self):
+        code = """
+mask body op=select part=skin
+mask chips op=noise seed=7 scale_m=.16 threshold=.5 falloff=.18
+mask exposed op=multiply a=body b=chips
+paint metal all=true use_mask=exposed metallic=1 roughness=.31
+"""
+        r = self.call("eval", source=PANEL, resolution=256, code=code, strict=True)
+        counts = r["atlas"]["namedMaskTexels"]
+        self.assertGreater(counts["exposed"], 0)
+        self.assertLess(counts["exposed"], counts["body"])
+        self.assertEqual(counts["exposed"], r["atlas"]["maskTexels"]["0"])
+        for key in counts:
+            r = self.call("preview", mask_view=key, size=64, png=64)
+            self.assertTrue(r["cacheHit"])
+        def export(name):
+            file = name+".mask.png"
+            self.call("export", path=file, mask_view="exposed")
+            return (self.root/file).read_bytes()
+        original = export("first")
+        for bad in ("mask loop op=copy a=loop", "remove chips", "mask bad op=add a=chips",
+                    "mask bad op=noise falloff=.2", "set chips mask_range=[0,1]",
+                    "mask bad op=select part=missing", "set metal mask=facing",
+                    "mask bad op=copy a=body b=chips", "move chips 2"):
+            self.call("eval", code=bad, fail=True)
+        self.call("preview", mask_view="missing", fail=True)
+        self.call("export", path="bad.mask.png", fail=True)
+        self.assertFalse((self.root/"bad.mask.png").exists())
+        self.assertEqual(export("unchanged"), original)
+        result = self.call("eval", code="set chips seed=23", strict=True)
+        self.assertFalse(result["cacheHit"])
+        self.assertIn("chips", result["changes"]["updated"])
+        self.assertNotEqual(export("changed"), original)
+        self.call("tx", action="undo")
+        self.assertEqual(export("restored"), original)
+        self.call("export", path="portable.json")
+        self.call("eval", source=PANEL, recipe_file="portable.json")
+        self.assertEqual(export("replay"), original)
+
+    def test_mesh_maps(self):
+        names = ["curvature", "cavity", "world_normal", "position", "ao", "material_id"]
+        self.call("eval", source=PANEL, resolution=256, strict=True)
+        one = self.call("export", path="single.cavity.png")
+        self.assertFalse(one["cacheHit"])
+        self.assertEqual(one["atlas"]["meshMaps"]["channels"], ["cavity"])
+        self.assertTrue(self.call("preview", channel="cavity", size=64, png=64)["cacheHit"])
+        result = self.call("bake", out="maps", mesh_maps=True, size=64)
+        self.assertEqual(result["atlas"]["meshMaps"]["channels"], names)
+        self.call("export", paths=[f"test.{n}.png" for n in names])
+        for n in names:
+            self.assertEqual((self.root/f"test.{n}.png").read_bytes(),
+                             (self.root/"maps"/f"{n}.png").read_bytes())
+            self.assertTrue(self.call("preview", channel=n, size=64, png=64)["cacheHit"])
+        self.call("preview", channel="ao", mip=0, fail=True)
+        self.call("eval", code="paint bad all=true mask=material_id wear=.3", fail=True)
+        masked = self.call("eval", strict=True, code="""
+settings ao_radius_m=.1 mesh_maps=false
+paint a all=true mask=world_normal mask_axis=z wear=.4
+paint b all=true mask=position mask_axis=x roughness=.6
+paint c all=true mask=ao metallic=.1
+paint d all=true mask=material_id material_index=0 color=#00ffff
+paint e all=true mask=cavity grime=.5
+""")
+        self.assertNotIn("meshMaps", masked["atlas"])
+        self.assertEqual(len(masked["atlas"]["maskTexels"]), 5)
+        for key in ("1", "2", "3"):
+            self.assertGreater(masked["atlas"]["maskTexels"][key], 0)
+
+    def test_high_source_history(self):
+        self.call("eval", source=PANEL, resolution=256, strict=True)
+        self.call("eval", high_source="../outside.glb", fail=True)
+        self.call("eval", cage_m=.03, fail=True)
+        first = self.call("eval", high_source=PANEL, match_parts=True, strict=True)
+        self.assertFalse(first["cacheHit"])
+        self.assertGreater(first["atlas"]["projection"]["hitTexels"], 0)
+        self.call("eval", cage_m=.04, dry_run=True, strict=True)
+        self.assertAlmostEqual(self.call("inspect")["cage_m"], .02)
+        self.call("tx", action="undo")
+        self.assertFalse(self.call("eval", strict=True)["normalMap"])
+        self.call("tx", action="redo")
+        self.assertTrue(self.call("eval", strict=True)["normalMap"])
+        self.assertTrue(self.call("export", path="transfer.normal.png")["cacheHit"])
+
     def test_dds_exports_and_rollback(self):
         args = dict(source=PANEL, resolution=300)
         bundle = self.call("bake", **args, dds=True, size=64, out="cooked")
@@ -294,7 +377,7 @@ paint tint part=skin color=#00A0B0
         self.assertEqual(snap["recipe"]["layers"][0]["name"], "tape")
         available = self.request("prompts/list")["prompts"]
         self.assertEqual({p["name"] for p in available},
-                         {"finish-sculta", "imagegen-decal", "surface-review"})
+                         {"game-asset", "finish-sculta", "imagegen-decal", "surface-review"})
         for workflow in available:
             response = self.request("prompts/get", {"name": workflow["name"],
                                     "arguments": {"part": "skin", "brief": "teal enamel"}})

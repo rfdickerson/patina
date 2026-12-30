@@ -8,3 +8,8 @@
 *.user
 __pycache__/
 *.py[cod]
+/.aws/
+/.codex/
+/.agents/
+.env
+.env.*

@@ -205,7 +205,10 @@ Json recipeSchema() {
     fields["panel_offset_m"] = {
         {"type", "array"}, {"minItems", 3}, {"maxItems", 3}, {"items", number(-10000, 10000)}};
     fields["mask"] = {{"type", "string"},
-                      {"enum", {"facing", "height", "curvature", "proximity", "exposure"}}};
+                      {"enum",
+                       {"facing", "height", "curvature", "proximity", "exposure", "cavity",
+                        "world_normal", "position", "ao", "material_id"}}};
+    fields["material_index"] = {{"type", "integer"}, {"minimum", 0}, {"maximum", 16777214}};
     fields["mask_range"] = {
         {"type", "array"},
         {"minItems", 2},
@@ -215,6 +218,25 @@ Json recipeSchema() {
     fields["mask_axis"] = fields.at("axis");
     fields["near_part"] = selectorSchema().at("properties").at("part");
     fields["opacity"] = number(0, 1);
+    fields["use_mask"] = fields.at("name");
+    Json nodeFields = Json::object();
+    for (auto key :
+         {"name", "select", "scale_m", "mask_axis", "mask_range", "near_part", "material_index"})
+        nodeFields[key] = fields.at(key);
+    nodeFields["op"] = fields.at("mask");
+    for (auto op : {"noise", "select", "multiply", "add", "subtract", "min", "max", "mix", "copy"})
+        nodeFields["op"]["enum"].push_back(op);
+    for (auto key : {"a", "b"})
+        nodeFields[key] = fields.at("name");
+    nodeFields["weight"] = number(0, 1);
+    nodeFields["threshold"] = number(-100000, 100000);
+    nodeFields["falloff"] = number(0, 100000);
+    nodeFields["invert"] = {{"type", "boolean"}};
+    nodeFields["seed"] = {{"type", "integer"}, {"minimum", 0}, {"maximum", 4294967295u}};
+    Json node = {{"type", "object"},
+                 {"properties", nodeFields},
+                 {"required", {"name", "op"}},
+                 {"additionalProperties", false}};
     Json layer = {{"type", "object"},
                   {"required", {"select"}},
                   {"properties", fields},
@@ -225,10 +247,12 @@ Json recipeSchema() {
                    {"properties",
                     {{"seed", {{"type", "integer"}, {"minimum", 0}, {"maximum", 4294967295u}}},
                      {"resolution", {{"type", "integer"}, {"minimum", 256}, {"maximum", 4096}}},
+                     {"mesh_maps", {{"type", "boolean"}}},
                      {"ao_radius_m", number(0, 1000)},
                      {"ao_samples", {{"type", "integer"}, {"minimum", 1}, {"maximum", 64}}},
                      {"decals", {{"type", "array"}, {"items", decalSchema()}, {"maxItems", 32}}},
                      {"layers", {{"type", "array"}, {"items", layer}, {"maxItems", 128}}}}}};
+    schema["properties"]["masks"] = {{"type", "array"}, {"items", node}, {"maxItems", maxMasks}};
     schema["properties"].update(uvSchema());
     return schema;
 }
@@ -285,7 +309,7 @@ void checkSchema(const Json &schema, const Json &value, const std::string &name)
 Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) {
     checkSchema(recipeSchema(), recipe, "recipe");
     std::set<std::string> names;
-    for (auto stack : {"layers", "decals"}) {
+    for (auto stack : {"layers", "decals", "masks"}) {
         if (!recipe.contains(stack))
             continue;
         for (const auto &item : recipe.at(stack)) {
@@ -294,7 +318,7 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
             auto &name = item.at("name").get_ref<const std::string &>();
             if (!names.insert(name).second)
                 throw invalid_argument("Duplicate name '" + name +
-                                       "'. Each layer and decal needs a distinct name.");
+                                       "'. Each mask, layer and decal needs a distinct name.");
             if (item.size() == 2 && item.contains("select"))
                 throw invalid_argument("Layer '" + name + "' needs a finish property");
         }
@@ -309,6 +333,8 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
         throw invalid_argument(
             "uv_mode=preserve fixes the layout. Remove texels_per_meter or set it to zero.");
     result.aoRadius = recipe.value("ao_radius_m", 0.f);
+    if (recipe.value("mesh_maps", false))
+        result.mesh.set();
     result.samples = recipe.value("ao_samples", 8);
     result.finishes.resize(model.triangles.size());
     for (const auto &part : model.parts) {
@@ -321,10 +347,124 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
     }
     std::map<std::string, std::shared_ptr<const DistanceField>> distances;
     size_t references = 0, proximityTriangles = 0;
+    auto reference = [&](const Json &node, const char *key) {
+        auto name = node.value(key, "");
+        auto found = result.maskIds.find(name);
+        if (found == result.maskIds.end())
+            throw invalid_argument(std::string(key) + " must reference an earlier mask, got '" + name +
+                                   "'");
+        return found->second;
+    };
+    auto configure = [&](Mask &m, const Json &l, const std::string &kind) {
+        if (kind == "height")
+            m.kind = MaskKind::Height;
+        if (kind == "curvature")
+            m.kind = MaskKind::Curvature;
+        if (kind == "cavity")
+            m.kind = MaskKind::Cavity;
+        if (kind == "position")
+            m.kind = MaskKind::Position;
+        if (kind == "material_id") {
+            m.kind = MaskKind::MaterialId;
+            m.material = l.value("material_index", -1);
+            if (m.material < 0 || size_t(m.material) >= model.materials.size())
+                throw invalid_argument("material_id needs a valid source material_index");
+        } else if (l.contains("material_index"))
+            throw invalid_argument("material_index requires material_id");
+        if (kind == "exposure" || kind == "ao") {
+            if (result.aoRadius <= 0)
+                throw invalid_argument("Exposure mask requires positive ao_radius_m");
+            m.kind = MaskKind::Exposure;
+            result.exposure = true;
+        }
+        if (kind == "proximity") {
+            if (!l.contains("near_part"))
+                throw invalid_argument("Proximity mask requires near_part");
+            auto name = l.at("near_part").get<std::string>();
+            auto &tree = distances[name];
+            if (!tree) {
+                auto ids = selection(model, {{"part", name}});
+                if ((proximityTriangles += ids.size()) > 2000000)
+                    throw invalid_argument("Proximity targets exceed two million triangles");
+                tree = distanceField(model, ids);
+            }
+            m.kind = MaskKind::Proximity;
+            m.near = tree;
+            m.low = .2f;
+            m.high = 0;
+        } else if (l.contains("near_part"))
+            throw invalid_argument("near_part requires a proximity mask");
+        if (l.contains("mask_axis") && kind != "height" && kind != "facing" && kind != "position" &&
+            kind != "world_normal")
+            throw invalid_argument("mask_axis requires height, facing, position or world_normal");
+        m.axis = direction(l.value("mask_axis", "y"));
+        if (l.contains("mask_range")) {
+            auto &range = l.at("mask_range");
+            m.low = range[0].get<float>();
+            m.high = range[1].get<float>();
+            if (m.low == m.high || (m.near && std::min(m.low, m.high) < 0))
+                throw invalid_argument("Use distinct mask_range endpoints and nonnegative distances");
+        }
+    };
+    // Resolve references once, in declaration order. Cycles and forward references fail here.
+    for (const auto &node : recipe.value("masks", Json::array())) {
+        const auto op = node.at("op").get<std::string>();
+        const int id = int(result.graph.size());
+        Mask m;
+        configure(m, node, op);
+        static const std::map<std::string, MaskKind> operators = {
+            {"multiply", MaskKind::Multiply}, {"add", MaskKind::Add}, {"subtract", MaskKind::Subtract},
+            {"min", MaskKind::Min},           {"max", MaskKind::Max}, {"mix", MaskKind::Mix},
+            {"copy", MaskKind::Reference}};
+        if (auto it = operators.find(op); it != operators.end()) {
+            m.kind = it->second;
+            m.a = reference(node, "a");
+            if (op != "copy")
+                m.b = reference(node, "b");
+            m.weight = node.value("weight", .5f);
+        }
+        if ((m.a < 0 && node.contains("a")) || (m.b < 0 && node.contains("b")) ||
+            (op != "mix" && node.contains("weight")))
+            throw invalid_argument("Invalid mask operands for " + op);
+        if (op == "noise") {
+            m.kind = MaskKind::Noise;
+            m.scale = node.value("scale_m", .1f);
+            m.seed = result.seed + node.value("seed", 0u);
+        } else if (node.contains("scale_m") || node.contains("seed"))
+            throw invalid_argument("scale_m and seed require noise");
+        if (op == "select") {
+            m.kind = MaskKind::Selection;
+            if (!node.contains("select"))
+                throw invalid_argument("select mask needs a selector");
+            auto ids = selection(model, node.at("select"));
+            if (ids.empty())
+                throw invalid_argument("Mask selector matched no triangles");
+            if (result.selected.empty())
+                result.selected.resize(model.triangles.size());
+            for (int tri : ids)
+                result.selected[tri].set(id);
+        } else if (node.contains("select"))
+            throw invalid_argument("Mask selector requires op=select");
+        m.invert = node.value("invert", false);
+        m.remap = node.contains("mask_range") || op == "proximity";
+        if (node.contains("threshold")) {
+            if (node.contains("mask_range") || op == "proximity")
+                throw invalid_argument("Use mask_range for proximity or instead of threshold");
+            float center = node.at("threshold"), radius = node.value("falloff", 0.f);
+            m.low = center - radius;
+            m.high = center + radius;
+            m.threshold = m.low == m.high;
+            m.remap = true;
+        } else if (node.contains("falloff"))
+            throw invalid_argument("falloff needs threshold");
+        result.graphEdges |= op == "curvature" || op == "cavity";
+        result.maskIds.emplace(node.at("name").get<std::string>(), id);
+        result.graph.push_back(m);
+    }
     for (const auto &l : recipe.value("layers", Json::array())) {
         const auto &sel = l.at("select");
         auto layer = uint8_t(result.matches.size());
-        const bool masked = l.contains("mask");
+        const bool masked = l.contains("mask") || l.contains("use_mask");
         const auto fields = paintFields(l);
         result.deposits |= l.value("dirt", 0.f) > 0;
         if (masked) {
@@ -332,8 +472,8 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
                 throw invalid_argument("A mask needs a color, PBR factor or weathering strength");
             for (const auto &[key, value] : l.items())
                 if (key != "select" && key != "name" && key != "mask" && key != "mask_axis" &&
-                    key != "mask_range" && key != "near_part" && key != "opacity" &&
-                    std::ranges::find(paintKeys, key) == paintKeys.end())
+                    key != "mask_range" && key != "near_part" && key != "opacity" && key != "use_mask" &&
+                    key != "material_index" && std::ranges::find(paintKeys, key) == paintKeys.end())
                     throw invalid_argument("Set " + key + " on an unmasked layer");
             if (result.steps.empty())
                 result.steps.resize(model.triangles.size());
@@ -341,47 +481,18 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
             Mask &m = result.masks.back();
             applyFinish(m.target, l, layer + 1);
             m.opacity = l.value("opacity", 1.f);
-            const auto &kind = l.at("mask");
-            if (kind == "height")
-                m.kind = MaskKind::Height;
-            if (kind == "curvature")
-                m.kind = MaskKind::Curvature;
-            if (kind == "exposure") {
-                if (result.aoRadius <= 0)
-                    throw invalid_argument("Exposure mask requires positive ao_radius_m");
-                m.kind = MaskKind::Exposure;
-                result.exposure = true;
-            }
-            if (kind == "proximity") {
-                if (!l.contains("near_part"))
-                    throw invalid_argument("Proximity mask requires near_part");
-                auto name = l.at("near_part").get<std::string>();
-                auto &tree = distances[name];
-                if (!tree) {
-                    auto ids = selection(model, {{"part", name}});
-                    if ((proximityTriangles += ids.size()) > 2000000)
-                        throw invalid_argument("Proximity targets exceed two million triangles");
-                    tree = distanceField(model, ids);
-                }
-                m.kind = MaskKind::Proximity;
-                m.near = tree;
-                m.low = .2f;
-                m.high = 0;
-            } else if (l.contains("near_part"))
-                throw invalid_argument("near_part requires a proximity mask");
-            if (l.contains("mask_axis") && kind != "height" && kind != "facing")
-                throw invalid_argument("mask_axis requires a height or facing mask");
-            m.axis = direction(l.value("mask_axis", "y"));
-            if (l.contains("mask_range")) {
-                auto &range = l.at("mask_range");
-                m.low = range[0].get<float>();
-                m.high = range[1].get<float>();
-                if (m.low == m.high || (m.near && std::min(m.low, m.high) < 0))
+            if (l.contains("use_mask")) {
+                if (l.contains("mask") || l.contains("mask_axis") || l.contains("near_part") ||
+                    l.contains("material_index") || l.contains("mask_range"))
                     throw invalid_argument(
-                        "Use distinct mask_range endpoints and nonnegative distances");
-            }
+                        "use_mask accepts opacity. Put mask options on the named mask.");
+                m.kind = MaskKind::Reference;
+                m.a = reference(l, "use_mask");
+                m.remap = false;
+            } else
+                configure(m, l, l.at("mask"));
         } else if (l.contains("mask_range") || l.contains("near_part") || l.contains("mask_axis") ||
-                   l.contains("opacity"))
+                   l.contains("opacity") || l.contains("material_index"))
             throw invalid_argument("Mask options require a mask");
         size_t parts = 0, total = 0;
         for (const auto &part : model.parts) {
@@ -411,7 +522,7 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
                                    " matched no triangles: " + sel.dump() + ". " + suggest(model, sel));
         result.matches.push_back({{"select", sel}, {"parts", parts}, {"triangles", total}});
         if (masked)
-            result.matches.back()["mask"] = l.at("mask");
+            result.matches.back()["mask"] = l.at(l.contains("use_mask") ? "use_mask" : "mask");
         if (l.contains("name"))
             result.matches.back()["name"] = l.at("name");
     }

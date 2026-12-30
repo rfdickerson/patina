@@ -1,0 +1,18 @@
+mask enamel_parts op=select material="*enamel"
+mask ridges op=curvature mask_range=[.05,.52]
+mask flaking op=noise scale_m=.032 seed=17 threshold=.51 falloff=.16
+mask broken_edges op=multiply a=ridges b=flaking
+mask steel_exposure op=multiply a=broken_edges b=enamel_parts
+mask shelter op=ao invert=true mask_range=[.37,.97]
+mask grooves op=cavity mask_range=[.02,.46]
+mask pockets op=max a=shelter b=grooves
+mask grit_pattern op=noise scale_m=.065 seed=31 mask_range=[.12,.67]
+mask trapped_dirt op=multiply a=pockets b=grit_pattern
+mask upward op=world_normal mask_axis=y threshold=.62 falloff=.28
+mask open_sky op=ao mask_range=[.55,.98]
+mask open_top op=multiply a=upward b=open_sky
+mask dust_field op=mix a=flaking b=grit_pattern weight=.78
+mask settled_dust op=multiply a=open_top b=dust_field
+paint bare_metal all=true use_mask=steel_exposure color=#A4A8AB metallic=.94 roughness=.33 wear=0 grime=0 dirt=0
+paint joint_dirt all=true use_mask=trapped_dirt color=#3F2B1E metallic=.03 roughness=.89 opacity=.69
+paint road_dust all=true use_mask=settled_dust color=#CEA574 roughness=.88 metallic=.04 opacity=.39

@@ -58,7 +58,7 @@ def pixels(path):
         last = row
 
 
-def mesh_fixture(path, positions, uvs=None, normalized=False):
+def mesh_fixture(path, positions, uvs=None, normalized=False, split=False):
     """Small nonindexed GLB with optional float or normalized u16 texture coordinates."""
     data, views, accessors = bytearray(), [], []
     def attr(values, kind, integer=False):
@@ -78,6 +78,13 @@ def mesh_fixture(path, positions, uvs=None, normalized=False):
     doc = dict(asset=dict(version="2.0"), scenes=[dict(nodes=[0])], nodes=[dict(mesh=0)],
                meshes=[dict(primitives=[dict(attributes=attributes)])],
                buffers=[dict(byteLength=len(data))], bufferViews=views, accessors=accessors)
+    if split:
+        doc["materials"] = [{"name": "A"}, {"name": "B"}]
+        doc["meshes"][0]["primitives"] = [
+            dict(attributes={"POSITION": attr(positions[i:i+3], "VEC3"),
+                             "TEXCOORD_0": attr(uvs[i:i+3], "VEC2")}, material=i//3)
+            for i in (0, 3)]
+        doc["buffers"][0]["byteLength"] = len(data)
     meta = json.dumps(doc).encode()
     meta += b" " * (-len(meta)%4)
     path.write_bytes(struct.pack("<4sIII4s", b"glTF", 2, 28+len(meta)+len(data), len(meta), b"JSON") +
@@ -89,6 +96,86 @@ class Tests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(dir=EXE.parent, prefix="test patina ")
         self.addCleanup(tmp.cleanup)
         self.work = Path(tmp.name)
+
+    def test_mask_math(self):
+        src = self.work/"ramp.glb"
+        mesh_fixture(src, [(0,0,0), (1,0,0), (0,1,0)], [(0,0), (1,0), (0,1)])
+        rules = """
+mask xval op=position mask_axis=x
+mask flipped op=copy a=xval invert=true
+mask sharp op=copy a=xval threshold=.25
+mask fade op=copy a=xval threshold=.25 falloff=.25
+mask upper op=max a=xval b=flipped
+mask lower op=min a=xval b=flipped
+mask delta op=subtract a=upper b=lower
+mask total op=add a=xval b=flipped
+mask blend op=mix a=xval b=flipped weight=.25
+mask result op=multiply a=sharp b=blend
+paint base all=true metallic=0
+paint layer all=true use_mask=result metallic=1
+"""
+        for name, value in (("sharp",255),("fade",129),("delta",127),("total",255),
+                            ("blend",96),("result",96)):
+            atlas = self.work/(name+".mask.png")
+            orm = self.work/(name+".orm.png")
+            command("eval",src,"--resolution","256","--uv-mode","preserve","--code",rules,
+                    "--mask-view",name,"--out",atlas,"--out",orm)
+            row = next(pixels(atlas))
+            self.assertAlmostEqual(row[3*64], value, delta=1)
+            if name=="result":
+                self.assertEqual(row[3*63], 0)
+                self.assertEqual(row[::3],next(pixels(orm))[2::3])
+
+    def test_mesh_maps(self):
+        src = self.work/"fold.glb"
+        args = ("--resolution", "256", "--uv-mode", "preserve", "--size", "64")
+        for sign in (1, -1):
+            # Two materials share the fold at y=0. +Z on the second leg is concave.
+            mesh_fixture(src, [(0,0,0),(1,0,0),(0,1,0), (1,0,0),(0,0,0),(0,0,sign)],
+                         [(0,0),(1,0),(0,.45), (1,.55),(0,.55),(0,1)], split=True)
+            dest = self.work/str(sign)
+            report = command("bake", src, *args, "--mesh-maps", "--out", dest)
+            meta = report["atlas"]["meshMaps"]
+            def pixel(name, y, x=48):
+                row = next(row for i,row in enumerate(pixels(dest/(name+".png"))) if i==y)
+                return list(row[x*3:x*3+3])
+            self.assertEqual(pixel("world_normal", 32), [128,128,255])
+            self.assertEqual(pixel("position", 32), [48,72,0 if sign>0 else 255])
+            self.assertEqual(pixel("curvature",32), [128]*3)
+            self.assertEqual(pixel("cavity",32), [0]*3)
+            self.assertEqual(pixel("curvature",0)[0] < 64, sign>0)
+            self.assertEqual(pixel("cavity",0)[0] > 180, sign>0)
+            self.assertEqual(pixel("ao",32), [255]*3)
+            self.assertEqual(pixel("ao",0)[0] < 255, sign>0)
+            ids = [pixel("material_id",y) for y in (32,165)]
+            self.assertNotEqual(*ids)
+            self.assertEqual(ids, [m["rgb"] for m in meta["materials"]])
+            plain = self.work/f"plain{sign}"
+            command("bake", src, *args, "--out", plain)
+            self.assertEqual((plain/"model.glb").read_bytes(), (dest/"model.glb").read_bytes())
+
+    def test_high_to_low_normals(self):
+        low, high = self.work/"low.glb", self.work/"high.glb"
+        mesh_fixture(low, [(0,0,0), (1,0,0), (0,1,0)], [(0,0), (1,0), (0,1)])
+        # The donor slopes upward along U. A second, flat surface lies underneath.
+        mesh_fixture(high, [(0,0,.01), (1,0,.51), (0,1,.01),
+                            (0,0,0), (1,0,0), (0,1,0)])
+        dest = self.work/"baked"
+        args = ("--resolution", "256", "--uv-mode", "preserve", "--high-source", high)
+        r = command("bake", low, *args, "--cage-m", "0.6", "--size", "64", "--out", dest)
+        self.assertEqual((r["triangles"], r["highTriangles"]), (1, 2))
+        projection = r["atlas"]["projection"]
+        self.assertGreater(projection["changedTexels"], 32000)
+        pixel = list(pixels(dest/"normal.png"))[48][144:147]
+        for actual, expected in zip(pixel, (70, 128, 242)):
+            self.assertAlmostEqual(actual, expected, delta=1)
+        model = Glb(dest/"model.glb")
+        self.assertEqual(len(model.doc["meshes"]), 1)
+        model.check_tangents(model.doc["meshes"][0]["primitives"][0])
+        mesh_fixture(high, [(0,0,.3), (1,0,.3), (0,1,.3)])
+        missing = self.work/"missing"
+        self.assertIn("high_source", command("bake", low, *args, "--out", missing, success=False))
+        self.assertFalse(missing.exists())
 
     def test_dds_peregrine(self):
         recipe = self.work/"wear.json"
@@ -429,8 +516,17 @@ class Tests(unittest.TestCase):
     def test_live_source(self):
         src = command("validate", SOURCE, "--recipe", RECIPE)
         glb = command("validate", MODEL, "--recipe", RECIPE)
-        for field in ("layers", "parts", "triangles", "atlas"):
+        for field in ("layers", "parts", "triangles"):
             self.assertEqual(src[field], glb[field])
+        self.assertEqual(src["atlas"].keys(), glb["atlas"].keys())
+        # Re-exporting the model can round vertex positions differently across Sculta builds.
+        measured = {"coverage", "seamLength_m", "texelsPerMeter"}
+        for key, expected in glb["atlas"].items():
+            if key in measured:
+                self.assertAlmostEqual(src["atlas"][key], expected,
+                                       delta=abs(expected) * 1e-8)
+            else:
+                self.assertEqual(src["atlas"][key], expected)
         broken = self.work / "bad source.sculta"
         broken.write_text("missing = does_not_exist(42)\n")
         self.assertIn("Sculta", command("inspect", broken, success=False))

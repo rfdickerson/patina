@@ -14,7 +14,7 @@ using std::invalid_argument;
 
 Json loadRecipe(const Path &p) {
     if (!fs::is_regular_file(p) || fs::file_size(p) > 1024 * 1024 ||
-        _wcsicmp(p.extension().c_str(), L".json") != 0)
+        asciiLower(p.extension().u8string()) != u8".json")
         throw invalid_argument("Expected a .json recipe up to 1 MiB");
     std::ifstream file(p);
     return Json::parse(file, [](int depth, Json::parse_event_t, Json &) {
@@ -49,14 +49,16 @@ struct Entry {
 };
 auto entries(const Json &doc) {
     std::map<std::string, Entry> result;
-    for (std::string stack : {"layers", "decals"}) {
+    for (std::string stack : {"layers", "decals", "masks"}) {
         if (!doc.contains(stack))
             continue;
         size_t i = 0;
         for (auto &item : doc.at(stack)) {
             auto fallback = (stack == "layers" ? "@layer:" : "@decal:") + std::to_string(i);
-            result.emplace(item.value("name", fallback),
-                           Entry{item, i++, stack == "layers" ? "layers" : "decals"});
+            result.emplace(item.value("name", fallback), Entry{item, i++,
+                                                               stack == "layers"  ? "layers"
+                                                               : stack == "masks" ? "masks"
+                                                                                  : "decals"});
         }
     }
     return result;
@@ -82,7 +84,7 @@ Json changes(const Json &previous, const Json &now) {
         }
     }
     for (auto key : {"resolution", "uv_mode", "uv_padding", "texels_per_meter", "seed", "ao_radius_m",
-                     "ao_samples"})
+                     "ao_samples", "mesh_maps"})
         if (previous.contains(key) != now.contains(key) ||
             (now.contains(key) && previous.at(key) != now.at(key)))
             diff["settings"].push_back(key);
@@ -121,6 +123,15 @@ Json warnings(const Source &source, const Json &atlas) {
     return result;
 }
 
+void describeProjection(const Projection &projection, Json &report) {
+    if (projection.high) {
+        report["high_source"] = projection.filename;
+        report["cage_m"] = projection.distance;
+        report["match_parts"] = projection.matchParts;
+        report["highTriangles"] = projection.high->triangles.size();
+    }
+}
+
 void prepare(Source &source, const Recipe &recipe) {
     // A failed unwrap can leave partial UVs. Invalidate the key first, including for dry runs.
     if (source.uvResolution != recipe.resolution || source.uvSettings != recipe.uv) {
@@ -137,6 +148,12 @@ void prepare(Source &source, const Recipe &recipe) {
 }
 } // namespace
 
+Json Session::snapshot() const {
+    Json report = {{"source", active.filename}, {"recipe", active.recipe}};
+    describeProjection(active.projection, report);
+    return report;
+}
+
 Path Session::resolve(const std::string &name) const {
     Path p(std::u8string(name.begin(), name.end()));
     if (root.empty())
@@ -151,7 +168,8 @@ Path Session::resolve(const std::string &name) const {
 }
 
 void Session::set(State next) {
-    if (active.source == next.source && active.recipe == next.recipe && active.art == next.art)
+    if (active.source == next.source && active.recipe == next.recipe && active.art == next.art &&
+        active.projection == next.projection)
         return;
     if (active.source)
         history.push_back(active);
@@ -200,6 +218,7 @@ Result Session::transaction(const Json &args) {
                    {"redoDepth", future.size()},
                    {"checkpoints", bookmarks.size()},
                    {"tags", tags}};
+    describeProjection(active.projection, report);
     if (action != "list")
         report["recipe"] = active.recipe;
     return {std::move(report), {}};
@@ -224,7 +243,7 @@ void Session::edit(State &state, const Json &args) const {
         checkSchema(recipeSchema(), incoming, "recipe");
         incomingImages = images(incoming);
         if (append) {
-            for (auto key : {"layers", "decals"})
+            for (auto key : {"layers", "decals", "masks"})
                 if (incoming.contains(key)) {
                     for (auto &item : incoming.at(key))
                         state.recipe[key].push_back(item);
@@ -238,7 +257,7 @@ void Session::edit(State &state, const Json &args) const {
     }
     if (args.contains("code"))
         applyCode(state.recipe, args.at("code").get_ref<const std::string &>());
-    for (auto key : {"resolution", "uv_mode", "uv_padding", "texels_per_meter"})
+    for (auto key : {"resolution", "uv_mode", "uv_padding", "texels_per_meter", "mesh_maps"})
         if (args.contains(key))
             state.recipe[key] = args.at(key);
     checkSchema(recipeSchema(), state.recipe, "recipe");
@@ -304,11 +323,25 @@ Result Session::call(const std::string &name, const Json &args) {
     }
     if (!state.source)
         throw invalid_argument("Pass source to open a .sculta or .glb, or inspect topic='quickstart'");
+    auto &projection = state.projection;
+    if (args.contains("high_source")) {
+        projection.filename = args.at("high_source");
+        auto high = loadSource(resolve(projection.filename));
+        // Only world geometry is needed after import.
+        high.model.doc = nullptr;
+        high.model.bin = Bytes{};
+        projection.high = std::make_shared<Model>(std::move(high.model));
+    }
+    if (!projection.high && (args.contains("cage_m") || args.contains("match_parts")))
+        throw invalid_argument("cage_m and match_parts require high_source");
+    projection.distance = args.value("cage_m", projection.distance);
+    projection.matchParts = args.value("match_parts", projection.matchParts);
     auto &source = *state.source;
     auto &model = source.model;
     Result result{summary(source), {}};
     auto &report = result.report;
     report["source"] = state.filename;
+    describeProjection(projection, report);
     if (rebind)
         report["reboundFrom"] = active.filename;
     if (name == "imagegen") {
@@ -350,6 +383,8 @@ Result Session::call(const std::string &name, const Json &args) {
         edit(state, args);
 
     auto recipe = compile(model, state.recipe, state.art);
+    recipe.projection = projection;
+    recipe.normals |= bool(projection.high);
     report["layers"] = recipe.matches;
     report["normalMap"] = recipe.normals;
     if (recipe.decals)
@@ -405,6 +440,24 @@ Result Session::call(const std::string &name, const Json &args) {
                        {"sky_exposure", ev},
                        {"backdrop", backdrop}});
     }
+    if (args.contains("mask_view")) {
+        auto name = args.at("mask_view").get<std::string>();
+        auto it = recipe.maskIds.find(name);
+        if (it == recipe.maskIds.end())
+            throw invalid_argument("Unknown named mask '" + name + "'");
+        if (args.contains("channel") || args.contains("mip") || args.contains("compare") ||
+            args.contains("skybox"))
+            throw invalid_argument("mask_view requires a standalone mask preview or export");
+        if (!plan.render && !plan.rawMask)
+            throw invalid_argument("Use mask_view with preview or .mask.png output");
+        recipe.maskView = it->second;
+        report["mask_view"] = name;
+    } else if (plan.rawMask)
+        throw invalid_argument("A .mask.png export requires mask_view");
+    recipe.mesh |= plan.mesh;
+    auto previewMap = meshIndex(args.value("channel", "shaded"));
+    if (previewMap < MeshCount)
+        recipe.mesh.set(previewMap);
     prepare(source, recipe);
     Maps before;
     bool compareDds = args.value("compare", "") == "dds";
@@ -414,20 +467,22 @@ Result Session::call(const std::string &name, const Json &args) {
         if ((recipe.resolution >> args.value("mip", 0)) == 0)
             throw invalid_argument("DDS mip out of range for this resolution");
         auto channel = args.value("channel", "shaded");
-        if (channel == "issues" || channel == "uv" || channel == "coverage")
+        if (previewMap < MeshCount || channel == "issues" || channel == "uv" || channel == "coverage")
             throw invalid_argument("DDS mip previews require a material channel");
     }
     if (args.contains("compare") && !compareDds) {
         const auto &mode = args.at("compare");
         Json baseline = Json::object();
         const ArtworkFiles *art = &state.art;
+        Projection priorProjection = projection;
         if (mode == "previous") {
             const State *prior = &active;
             if (active.source == state.source && active.recipe == state.recipe &&
-                active.art == state.art)
+                active.art == state.art && active.projection == projection)
                 prior = history.empty() ? nullptr : &history.back();
             if (!prior || prior->source != state.source)
                 throw invalid_argument("compare=previous requires a prior edit on the same model");
+            priorProjection = prior->projection;
             baseline = prior->recipe;
             art = &prior->art;
         } else if (mode == "decals") {
@@ -441,6 +496,13 @@ Result Session::call(const std::string &name, const Json &args) {
                 baseline[key] = state.recipe.at(key);
         }
         auto original = compile(model, baseline, *art);
+        if (mode != "source") {
+            original.projection = priorProjection;
+            original.normals |= bool(priorProjection.high);
+        }
+        original.mesh.reset();
+        if (previewMap < MeshCount)
+            original.mesh.set(previewMap);
         prepare(source, original);
         auto layout = source.layout;
         before = bake(model, original, layout);
@@ -448,13 +510,28 @@ Result Session::call(const std::string &name, const Json &args) {
     Json atlas = source.layout;
     bool full = rebind || lint || args.value("strict", false) || plan.render || plan.requiresMaps;
     if (full) {
-        bool hit = lastBake.source.lock() == state.source && lastBake.recipe == state.recipe &&
-                   lastBake.art == state.art;
+        bool hit =
+            lastBake.source.lock() == state.source && lastBake.recipe == state.recipe &&
+            (recipe.maskView < 0 || lastBake.maps.maskStride || lastBake.maskView == recipe.maskView) &&
+            lastBake.mesh == recipe.mesh && lastBake.art == state.art &&
+            lastBake.projection == projection;
         if (!hit) {
             auto maps = bake(model, recipe, atlas);
-            lastBake = {state.source, state.recipe, state.art, std::move(maps), atlas};
+            lastBake = {state.source, state.recipe,    state.art,       projection,
+                        recipe.mesh,  recipe.maskView, std::move(maps), atlas};
         } else
             atlas = lastBake.atlas;
+        if (recipe.maskView >= 0 && lastBake.maps.maskStride &&
+            (lastBake.maps.mask.rgb.empty() || lastBake.maskView != recipe.maskView)) {
+            auto &maps = lastBake.maps;
+            int n = recipe.resolution;
+            if (maps.mask.rgb.empty())
+                maps.mask = Image(n, n);
+            for (int i = 0; i < n * n; ++i)
+                std::fill_n(maps.mask.rgb.data() + 3 * i, 3,
+                            maps.maskValues[i * maps.maskStride + recipe.maskView]);
+            lastBake.maskView = recipe.maskView;
+        }
         if (name != "bake")
             report["cacheHit"] = hit;
     }

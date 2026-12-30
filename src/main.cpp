@@ -3,8 +3,10 @@
 #include "finish.hpp"
 #include <iostream>
 #include <charconv>
+#ifdef _WIN32
 #include <io.h>
 #include <fcntl.h>
+#endif
 
 namespace patina {
 namespace {
@@ -52,6 +54,17 @@ Json catalog(bool discovery = false, bool compact = false) {
     };
     Json edit = {{"source", path}, {"recipe_file", path}, {"resolution", integer(256, 4096)}};
     edit.update(uvSchema());
+    edit["high_source"] = path;
+    edit["high_source"]["description"] =
+        "Aligned high-poly .glb or .sculta for normal transfer. source is the low mesh.";
+    edit["cage_m"] = {{"type", "number"},
+                      {"minimum", .000001},
+                      {"maximum", 10000},
+                      {"description", "Outward and inward projection range in metres, default 0.02"}};
+    edit["mesh_maps"] = flag;
+    edit["mesh_maps"]["description"] = "Bake all six raw mesh maps as PNGs in a package.";
+    edit["match_parts"] = flag;
+    edit["match_parts"]["description"] = "Only project between identical full part paths.";
     Json shot = edit;
     shot["view"] = {
         {"type", "string"},
@@ -82,10 +95,16 @@ Json catalog(bool discovery = false, bool compact = false) {
         {"enum", {"source", "decals", "previous", "dds"}},
         {"description",
          "Left baseline, right current. dds compares uncompressed and decoded at the same mip."}};
+    shot["mask_view"] = {{"type", "string"},
+                         {"minLength", 1},
+                         {"maxLength", 64},
+                         {"description", "Preview a named recipe mask or export it to .mask.png"}};
     shot["channel"] = {{"type", "string"},
                        {"enum",
                         {"shaded", "base", "occlusion", "roughness", "metallic", "normal", "relief",
                          "coverage", "issues", "uv"}}};
+    for (auto name : meshNames)
+        shot["channel"]["enum"].push_back(std::string(name));
     Json render = shot;
     render["select"] = selectorSchema();
     render["part"] = part;
@@ -132,7 +151,8 @@ Json catalog(bool discovery = false, bool compact = false) {
     save["out"] = path;
     add("export",
         "Write path or paths[] (legacy out string). .glb full scene, .json recipe with artwork, "
-        ".base.png .orm.png .normal.png raw maps, .base.dds .orm.dds .normal.dds .emissive.dds "
+        ".base.png .orm.png .normal.png and mesh channel suffixes like .curvature.png export raw maps, "
+        ".base.dds .orm.dds .normal.dds .emissive.dds "
         "compressed mip chains, other .png rendered. part or select isolates renders "
         "only. "
         "Use inline=false to skip PNG response. New files only.",
@@ -366,8 +386,10 @@ int serve(const Path &root, bool compact) {
     if (!fs::is_directory(root))
         throw invalid_argument("Expected an existing MCP root directory");
     Server server(fs::canonical(root), compact);
+#ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY);
     _setmode(_fileno(stdin), _O_BINARY);
+#endif
     std::string line;
     while (std::getline(std::cin, line)) {
         Json reply;
@@ -401,10 +423,13 @@ constexpr auto usage = "Patina " PATINA_VERSION R"(  |  procedural finishes for 
   patina schema
 
 MODEL is a .sculta source or a static untextured .glb.
-Options: --recipe FILE.json --resolution 256..4096
+Normal transfer: --high-source MODEL [--cage-m 0.02] [--match-parts]
+Options: --mesh-maps --recipe FILE.json --resolution 256..4096
 UV atlas: --uv-mode smart|legacy|preserve --uv-padding 1..32 --texels-per-meter NUMBER
 Preview and bake: --size 64..2048 --view iso|low-iso|rear-iso|quad|front|back|left|right|top
 Preview channels: shaded|base|occlusion|roughness|metallic|normal|relief|coverage|issues|uv
+Named masks: --mask-view NAME for a rendered preview or .mask.png atlas
+Mesh channels and .NAME.png exports: curvature|cavity|world_normal|position|ao|material_id
 Inspection: --zoom 1..16 --focus [0.5,0.5] --compare source|decals|dds
 DDS: bake --dds adds all BC7/BC5 maps with mips. Use --mip LEVEL for a decoded preview.
 Individual exports: *.base.dds, *.orm.dds, *.normal.dds, *.emissive.dds
@@ -452,12 +477,13 @@ int cli(const std::vector<std::string> &args) {
             key = "dry_run";
         if (key == "sky-rotation" || key == "sky-exposure")
             key[3] = '_';
-        if (key == "uv-mode" || key == "uv-padding" || key == "texels-per-meter")
+        if (key == "mask-view" || key == "mesh-maps" || key == "high-source" || key == "cage-m" ||
+            key == "match-parts" || key == "uv-mode" || key == "uv-padding" || key == "texels-per-meter")
             std::replace(key.begin(), key.end(), '-', '_');
         if (opts.contains(key) && !(name == "eval" && key == "out"))
             throw invalid_argument("Duplicate option " + key);
         if (key == "details" || key == "strict" || key == "dry_run" || key == "features" ||
-            key == "lint" || key == "dds") {
+            key == "lint" || key == "dds" || key == "match_parts" || key == "mesh_maps") {
             opts[key] = true;
             continue;
         }
@@ -472,7 +498,7 @@ int cli(const std::vector<std::string> &args) {
                 throw invalid_argument("Invalid integer");
             opts[key] = value;
         } else if (key == "select" || key == "focus" || key == "zoom" || key == "sky_rotation" ||
-                   key == "sky_exposure" || key == "texels_per_meter")
+                   key == "sky_exposure" || key == "cage_m" || key == "texels_per_meter")
             opts[key] = Json::parse(s);
         else if (name == "eval" && key == "out")
             opts["out"].push_back(s);
@@ -489,12 +515,17 @@ int cli(const std::vector<std::string> &args) {
 } // namespace
 } // namespace patina
 
+#ifdef _WIN32
 int wmain(int argc, wchar_t **argv) try {
     std::vector<std::string> args;
     for (int i = 0; i < argc; ++i) {
         auto s = std::filesystem::path(argv[i]).u8string();
         args.emplace_back(s.begin(), s.end());
     }
+#else
+int main(int argc, char **argv) try {
+    std::vector<std::string> args(argv, argv + argc);
+#endif
     return patina::cli(args);
 } catch (const std::exception &e) {
     std::cerr << nlohmann::json{{"error", e.what()}}.dump(-1, ' ', false,

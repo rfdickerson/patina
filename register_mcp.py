@@ -5,7 +5,6 @@ Run with Python 3.11+ after build.cmd. No external packages required.
 import argparse
 import base64
 import json
-import msvcrt
 import os
 from pathlib import Path
 import subprocess
@@ -15,7 +14,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build/patina"
-SERVER = BUILD / "patina.exe"
+SERVER = BUILD / ("patina.exe" if os.name == "nt" else "patina")
 EXPECTED = {"command": SERVER.as_posix(), "args": ["mcp", "--root", ROOT.as_posix()]}
 
 
@@ -67,13 +66,11 @@ def register(path, install):
     original = path.read_bytes()
     current = parse(original)
     servers = current.get("mcp_servers", {})
-    if "sculta" not in servers:
-        raise ValueError("No Sculta entry in this Codex configuration. Check CODEX_HOME.")
     if "patina" in servers:
         if servers["patina"] != EXPECTED:
             raise ValueError("An existing Patina entry differs. No changes made.")
         check(servers["patina"])
-        print(f"Already registered alongside Sculta in {path}.")
+        print(f"Already registered in {path}.")
         return
     snippet = (BUILD / "patina-mcp.toml").read_text(encoding="utf-8").strip()
     newline = "\r\n" if b"\r\n" in original else "\n"
@@ -87,7 +84,12 @@ def register(path, install):
         return
     # Append only. Lock the original and the new bytes and refuse concurrent edits.
     with path.open("r+b", buffering=0) as stream:
-        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, len(original) + len(addition))
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, len(original) + len(addition))
+        else:
+            import fcntl
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         if stream.read() != original:
             raise ValueError("Config changed during preflight. Retry with the current version.")
         try:
@@ -101,18 +103,22 @@ def register(path, install):
             stream.truncate(len(original))
             raise
     saved = parse(path.read_bytes())["mcp_servers"]
-    if saved["sculta"] != servers["sculta"]:
+    if saved.get("sculta") != servers.get("sculta"):
         raise ValueError("Sculta settings changed concurrently. Check the config.")
     check(saved["patina"])
-    print(f"Registered Patina alongside Sculta in {path}. Start a new Codex session.")
+    print(f"Registered Patina in {path}. Start a new Codex session.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", action="store_true", help="Save after a successful check.")
+    parser.add_argument("--check", action="store_true", help="Test the local server without reading client settings.")
     args = parser.parse_args()
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     try:
-        register(home / "config.toml", args.install)
+        if args.check:
+            check(parse((BUILD / "patina-mcp.toml").read_bytes())["mcp_servers"]["patina"])
+        else:
+            register(home / "config.toml", args.install)
     except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as exc:
         sys.exit(f"Registration check failed. {exc}")

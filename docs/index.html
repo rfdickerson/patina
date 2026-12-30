@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patina — PBR texturing for AI game development</title>
+<meta name="description" content="Give your AI agent a local MCP server for hard-surface game art. Bake PBR materials, layered weathering and decals for ships, buildings and robots.">
+<meta name="theme-color" content="#10151b">
+<link rel="stylesheet" href="patina.css">
+<script defer src="patina.js"></script>
+</head>
+<body>
+<header><nav class="wrap"><a class="logo" href="#top"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff8548" d="M2 10 18 1l16 9-16 9zm0 5 16 9 16-9v6l-16 9-16-9zM2 26l12 7v3L2 30z"/></svg>Patina</a>
+<a href="#studio">Examples</a><a href="#masks">Masks</a><a href="#start">Quickstart</a>
+<a class="git" href="https://github.com/rfdickerson/patina">GitHub ↗</a></nav></header>
+<main id="top">
+<section class="hero wrap" id="studio">
+<div class="intro">
+<div class="eyebrow"><i></i> MCP SERVER &nbsp; / &nbsp; CLI &nbsp; / &nbsp; V0.7.0</div>
+<h1>Texture game <br>assets with<br><em>AI agents.</em></h1>
+<p>Give your agent a local PBR texture baker. Turn a static model into worn metal, chipped enamel and painted markings with a recipe you can replay.</p>
+<div class="buttons"><a class="primary" href="#start">Get started <span>↓</span></a><a href="https://github.com/rfdickerson/patina/blob/HEAD/AGENT_GUIDE.md">Agent guide ↗</a></div>
+</div>
+<div class="studio">
+<div class="toolbar"><span id="assetName">01 &nbsp; / &nbsp; PEREGRINE</span><span>DRAG TO COMPARE</span></div>
+<div class="viewer" id="viewer">
+<img id="finished" src="peregrine-finish.png" alt="Finished Peregrine rescue ship with teal panels and markings">
+<img id="source" src="peregrine-source.png" alt="Peregrine with plain source materials">
+<div class="divider"><b>‹&nbsp;›</b></div>
+<input type="range" aria-label="Source material coverage" min="0" max="100" value="31">
+<span class="tag left">Source</span><span class="tag right">Patina</span>
+</div>
+<div class="switch" aria-label="Choose model" role="group">
+<button aria-pressed="true" data-key="peregrine">Spaceship</button><button aria-pressed="false" data-key="relay">Building</button><button aria-pressed="false" data-key="rook">Robot</button>
+</div></div>
+</section>
+<div class="strip"><div class="wrap"><span>GLB + Sculta input</span><span>Automatic UVs</span><span>High-to-low normals</span><span>BC7 / BC5 DDS</span></div></div>
+<section class="wrap split" id="masks">
+<div><div class="eyebrow">01 &nbsp; / &nbsp; LAYER INSPECTOR</div>
+<h2>See where the<br>paint wears off.</h2>
+<p>Rook’s finish uses 15 named masks. Inspect the layers that expose steel along the enamel edges, collect dirt in joints and settle dust on top.</p>
+<div class="layers" role="group" aria-label="Inspect Rook masks">
+<button aria-pressed="true" data-img="rook-finish">Finished robot</button>
+<button aria-pressed="false" data-img="steel_exposure">Exposed steel</button>
+<button aria-pressed="false" data-img="trapped_dirt">Trapped dirt</button>
+<button aria-pressed="false" data-img="settled_dust">Settled dust</button>
+</div></div>
+<figure><img id="mask" src="rook-finish.png" alt="Finished robot" loading="lazy"><figcaption><span id="maskName">ROOK 12</span><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/masks.txt">View recipe ↗</a></figcaption></figure>
+</section>
+<section class="wrap split" id="start">
+<div><div class="eyebrow">02 &nbsp; / &nbsp; QUICKSTART</div>
+<h2>Run your first bake.</h2>
+<p>Build Patina on Linux or Windows, then run these commands from the repository root. The relay station includes a GLB and a complete recipe. You can run it locally without Sculta or an API key.</p>
+<a class="accent" href="https://github.com/rfdickerson/patina#build-on-linux">Build instructions ↗</a></div>
+<div class="codebox">
+<div class="switch" role="group" aria-label="Choose workflow"><button data-code="linux" aria-pressed="true">Linux</button><button data-code="windows" aria-pressed="false">Windows</button><button data-code="agent" aria-pressed="false">Agent prompt</button></div>
+<pre id="snippet">./build/patina/patina bake examples/relay.glb --recipe examples/relay.json --mesh-maps --dds --out out/relay</pre>
+<div class="toolbar"><span id="hint">USE A FRESH OUTPUT PATH</span><button id="copy" aria-live="polite">Copy</button></div>
+</div>
+</section>
+</main>
+<footer class="wrap"><strong>Patina</strong><a href="https://github.com/rfdickerson/patina#connect-an-mcp-client">Connect MCP ↗</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/ROADMAP.md">Roadmap ↗</a></footer>
+</body></html>

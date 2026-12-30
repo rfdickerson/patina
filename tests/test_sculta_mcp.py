@@ -14,9 +14,10 @@ sys.dont_write_bytecode = True
 from check_glb import Glb
 
 PATINA = Path(sys.argv.pop(1)).resolve()
-SCULTA = Path.home() / "AppData/Local/sculta/bin/sculta-mcp.exe"
-if not SCULTA.is_file():
-    SCULTA = shutil.which("sculta-mcp.exe")
+SCULTA = shutil.which("sculta-mcp") or shutil.which("sculta-mcp.exe")
+if not SCULTA:
+    installed = Path.home() / "AppData/Local/sculta/bin/sculta-mcp.exe"
+    SCULTA = installed if installed.is_file() else None
 
 
 def session(command, cwd, calls):
@@ -38,7 +39,7 @@ def session(command, cwd, calls):
     return [r["result"]["content"] for r in replies[1:]]
 
 
-@unittest.skipUnless(SCULTA, "Optional sculta-mcp.exe is not installed")
+@unittest.skipUnless(SCULTA, "Optional sculta-mcp is not installed")
 class ScultaMcpTest(unittest.TestCase):
     def test_finish_survives_geometry_revision(self):
         temp = tempfile.TemporaryDirectory(dir=PATINA.parent, prefix="Sculta to Patina ")

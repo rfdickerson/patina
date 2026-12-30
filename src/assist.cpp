@@ -229,10 +229,9 @@ Json topicHelp(const std::string &topic) {
         return {{"topic", topic}, {"schema", recipeSchema()}};
     std::string usage;
     if (topic == "quickstart") {
-        usage =
-            "Paths are relative to the MCP root. Examples use the package or repository root. "
-            "Loading a .sculta or untextured .glb resets edits. "
-            "Omit source to keep working. Ask inspect for another topic.";
+        usage = "Paths are relative to the MCP root. Examples use the package or repository root. "
+                "Loading a .sculta or untextured .glb resets edits. "
+                "Omit source to keep working. Ask inspect for another topic.";
         call("inspect", {{"source", "examples/service-panel.glb"}, {"part", "skin"}});
         call("eval", {{"code", "settings resolution=512\npaint hull part=skin color=#EDD9BD wear=.24"},
                       {"preview", true},
@@ -242,7 +241,8 @@ Json topicHelp(const std::string &topic) {
     } else if (topic == "code") {
         usage =
             "Separate commands by newline or semicolon. Use bare values or JSON quotes. settings edits "
-            "global fields. paint and decal create or replace named entries. set edits fields, null "
+            "global fields. mask, paint and decal create or replace named entries. set edits fields, "
+            "null "
             "unsets. move reorders one stack from index 0. Address unnamed entries as @layer:0 or "
             "@decal:0. remove deletes one, clear resets all. strict bakes, dry_run skips writes and "
             "commits. Use rebind=true to reload the current or supplied source and check this finish on "
@@ -281,14 +281,25 @@ move badge 0)"},
     } else if (topic == "masks") {
         usage = "Use mask=facing (signed normal), height (metres), curvature (signed crease), "
                 "proximity (distance to near_part in metres), or exposure (visibility with positive "
-                "ao_radius_m). "
+                "ao_radius_m). Mesh masks also accept cavity, world_normal (facing), position "
+                "(normalized XYZ), ao (exposure) and material_id with material_index. "
                 "mask_range=[zero,full] ramps smoothly. Reverse for the inverse. mask_axis defaults to "
-                "y for facing and height. "
+                "y for facing, world_normal, height and position. "
                 "Mask color, substrate, roughness, metallic, wear, grime, dirt, scratches, heat or "
                 "grain with "
                 "optional opacity. "
                 "Keep dimensions, axis and relief settings on unmasked layers. Check atlas.maskTexels "
-                "by layer index.";
+                "by layer index. Define up to 64 named masks in order. op accepts the same inputs, "
+                "select with a selector, noise with scale_m and seed, copy with a, or multiply, add, "
+                "subtract, min, max and mix with earlier names a and b. mix accepts weight. "
+                "Use threshold with optional falloff or mask_range, then invert=true. Paint with "
+                "use_mask=NAME. Preview mask_view=NAME or write .mask.png. See atlas.namedMaskTexels.";
+        call("eval",
+             {{"code",
+               "mask rim op=curvature mask_range=[.05,.6]\nmask chips op=noise scale_m=.04 seed=2\nmask "
+               "broken op=multiply a=rim b=chips\npaint steel part=skin use_mask=broken metallic=.9"},
+              {"mask_view", "broken"},
+              {"preview", true}});
         call("eval", {{"code", "paint shade part=skin mask=proximity near_part=bolts "
                                "mask_range=[.28,.03] color=#97421D opacity=.6"},
                       {"preview", true},
@@ -344,6 +355,9 @@ move badge 0)"},
                       {"view", "right"}});
     } else if (topic == "normals") {
         usage =
+            "Pass source=low.glb and high_source=high.sculta for high-to-low normal baking. "
+            "cage_m sets the range on either side in metres (default 0.02). "
+            "match_parts=true restricts hits to identical part paths. Check atlas.projection. "
             "Panel seams, bump or decal height enable linear glTF +Y tangent normals. panel_m sets grid "
             "pitch and panel_offset_m shifts XYZ. Pitch must exceed seam_m + 4*rivet_m. recess_m sets "
             "groove depth, rivet_m head diameter, rivet_height_m rise. Check relief for features below "
@@ -384,6 +398,9 @@ move badge 0)"},
             "Use path or paths with export, or an out array with eval. A .glb embeds the full scene. "
             "A .json saves a recipe with PNGs. Request .base.png .orm.png .normal.png for raw atlases. "
             "See topic dds for BC7/BC5 textures and mip previews. "
+            "Mesh suffixes .curvature.png .cavity.png .world_normal.png .position.png .ao.png "
+            ".material_id.png also work as preview channels without dots or png. Set mesh_maps=true "
+            "on bake to export all six. "
             "Other PNGs show the requested view and channel. part/select filters rendered views only. "
             "Use fresh paths. The full profile also has bake for a directory with manifest.";
         call("export", {{"paths", {"results/panel.glb", "results/panel.json", "results/panel.png"}},
