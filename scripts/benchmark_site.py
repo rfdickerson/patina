@@ -34,5 +34,5 @@ with tempfile.TemporaryDirectory(dir='build') as temp:
                              lint={x['code']:x.get('count',1) for x in result['lint']}))
             print(json.dumps(runs[-1]), file=sys.stderr, flush=True)
 print(json.dumps(dict(cpu=cpu, os=platform.freedesktop_os_release()['PRETTY_NAME'],
-                      patina=subprocess.check_output([binary,'--help'],text=True).splitlines()[0],
+                      patina=subprocess.check_output([binary, '--version'], text=True).strip(),
                       resolution=2048, runs=runs), indent=2))

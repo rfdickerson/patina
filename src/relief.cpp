@@ -79,7 +79,7 @@ void panel(Detail &d, const Finish &f, float x, float y, Vec3 u, Vec3 v, float w
     }
 }
 
-Detail evaluate(const Finish &f, Vec3 p, Vec3 n, float pixel, uint32_t seed) {
+Detail evaluate(const Finish &f, Vec3 p, Vec3 n, float pixel) {
     Detail d;
     if (f.panel_m > 0) {
         // Triplanar blending keeps edges continuous over curved Sculta surfaces.
@@ -93,8 +93,8 @@ Detail evaluate(const Finish &f, Vec3 p, Vec3 n, float pixel, uint32_t seed) {
         panel(d, f, q.x, q.y, X, Y, w.z, pixel);
     }
     if (f.bump_m > 0) {
-        d.slope += grainSlope(p, seed + 97, f.scale * .25f, f.bump_m * .65f, pixel);
-        d.slope += grainSlope(p, seed + 647, f.scale * .083f, f.bump_m * .35f, pixel);
+        d.slope += grainSlope(p, f.seed + 97, f.scale * .25f, f.bump_m * .65f, pixel);
+        d.slope += grainSlope(p, f.seed + 647, f.scale * .083f, f.bump_m * .35f, pixel);
     }
     return d;
 }
@@ -102,6 +102,7 @@ Detail evaluate(const Finish &f, Vec3 p, Vec3 n, float pixel, uint32_t seed) {
 struct Frame {
     Vec3 p, n, t, b, dx, dy;
     float pixel;
+    Vec3 weights;
 };
 
 Frame surface(const Triangle &face, int x, int y, int size) {
@@ -126,7 +127,7 @@ Frame surface(const Triangle &face, int x, int y, int size) {
         t = dx;
     t = normalize(t - n * dot(n, t));
     Vec3 b = cross(n, t) * (interp(face.handedness) < 0 ? -1.f : 1.f);
-    return {interp(face.p), n, t, b, dx, dy, std::sqrt((dot(dx, dx) + dot(dy, dy)) * .5f)};
+    return {interp(face.p), n, t, b, dx, dy, std::sqrt((dot(dx, dx) + dot(dy, dy)) * .5f), w};
 }
 
 // Neighbor samples must stay on this UV island. In particular, a decal clipped at
@@ -165,10 +166,50 @@ Vec2 decalSlope(const Model &model, const std::vector<int> &owner, const std::ve
     return {(d * xDiff - b * yDiff) / det, (a * yDiff - c * xDiff) / det};
 }
 
+struct ProjectionCounts {
+    int hits{}, misses{}, changed{}, crossPart{};
+
+    void add(const ProjectionCounts &other) {
+        hits += other.hits;
+        misses += other.misses;
+        changed += other.changed;
+        crossPart += other.crossPart;
+    }
+
+    Json report() const {
+        int samples = hits + misses;
+        return {{"hitTexels", hits},
+                {"missedTexels", misses},
+                {"changedTexels", changed},
+                {"crossPartTexels", crossPart},
+                {"missFraction", samples ? Json(double(misses) / samples) : Json(nullptr)}};
+    }
+};
+
 struct Counts {
-    int hits{}, misses{}, changed{};
+    std::vector<ProjectionCounts> projection;
     int seams{}, rivets{}, bump{}, decals{}, perturbed{}, undersampled{};
 };
+
+Json projectionReport(const Model &model, const std::vector<Counts> &counts) {
+    // One path may span several GLB primitives. Merge them before checking a part's budget.
+    std::map<std::string, ProjectionCounts> paths;
+    ProjectionCounts total;
+    for (size_t i = 0; i < model.parts.size(); ++i) {
+        auto &part = paths[model.parts[i].path];
+        for (auto &job : counts) {
+            part.add(job.projection[i]);
+            total.add(job.projection[i]);
+        }
+    }
+    if (!total.hits)
+        throw std::invalid_argument("No high_source hits. Check alignment, cage_m and match_parts.");
+    auto report = total.report();
+    auto &byPart = report["byPart"] = Json::object();
+    for (auto &[path, part] : paths)
+        byPart[path] = part.report();
+    return report;
+}
 
 // The texel footprint is affine within a triangle. Attribute each failed test to
 // the last layer that supplied its width, even when other layers override color.
@@ -280,8 +321,13 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                                                        projection.matchParts)
                                      : nullptr;
     std::vector<Counts> counts(jobs);
+    if (projector) {
+        maps.projectionIssues.resize(owner.size());
+        for (auto &job : counts)
+            job.projection.resize(model.parts.size());
+    }
     auto worker = [&](int job) {
-        Counts count;
+        auto count = std::move(counts[job]);
         for (int y = job; y < size; y += jobs)
             for (int x = 0; x < size; ++x) {
                 int index = owner[y * size + x];
@@ -294,20 +340,29 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                 if (!projector && !f.panel_m && !f.bump_m && decalHeight.empty())
                     continue;
                 Frame frame = surface(model.triangles[index], x, y, size);
-                auto detail = evaluate(f, frame.p, frame.n, frame.pixel, recipe.seed);
+                auto detail = evaluate(f, frame.p, frame.n, frame.pixel);
                 Vec2 decal{};
                 if (!decalHeight.empty())
                     decal = decalSlope(model, owner, decalHeight, x, y, size, frame);
                 Vec3 n = normalize(Vec3{-dot(detail.slope, frame.t) - decal.x,
                                         -dot(detail.slope, frame.b) - decal.y, 1});
                 if (projector) {
-                    auto high = projector->sample(frame.p, frame.n, model.triangles[index].part);
-                    if (dot(high, high) == 0) {
-                        ++count.misses;
+                    int part = model.triangles[index].part;
+                    auto &rays = count.projection[part];
+                    auto hit = projector->sample(frame.p, frame.n, model.triangles[index], frame.weights);
+                    if (hit.part < 0) {
+                        ++rays.misses;
+                        maps.projectionIssues[y * size + x] = ProjectionIssue::Miss;
                     } else {
-                        ++count.hits;
+                        ++rays.hits;
+                        if (!projection.matchParts &&
+                            model.parts[part].path != projection.high->parts[hit.part].path) {
+                            ++rays.crossPart;
+                            maps.projectionIssues[y * size + x] = ProjectionIssue::CrossPart;
+                        }
+                        auto high = hit.normal;
                         Vec3 base{dot(high, frame.t), dot(high, frame.b), dot(high, frame.n)};
-                        count.changed += base.z < .99999f;
+                        rays.changed += base.z < .99999f;
                         // Reorient the procedural normal from +Z onto the transferred normal.
                         Vec3 axis = base + Vec3{0, 0, 1};
                         Vec3 reflected{-n.x, -n.y, n.z};
@@ -350,7 +405,7 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                     ++count.undersampled;
                 }
             }
-        counts[job] = count;
+        counts[job] = std::move(count);
     };
     {
         std::vector<std::jthread> threads;
@@ -364,13 +419,8 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
             total += c.*field;
         return total;
     };
-    if (projector) {
-        if (!sum(&Counts::hits))
-            throw std::invalid_argument("No high_source hits. Check alignment, cage_m and match_parts.");
-        diagnostics["projection"] = {{"hitTexels", sum(&Counts::hits)},
-                                     {"missedTexels", sum(&Counts::misses)},
-                                     {"changedTexels", sum(&Counts::changed)}};
-    }
+    if (projector)
+        diagnostics["projection"] = projectionReport(model, counts);
     diagnostics["relief"] = {{"seamTexels", sum(&Counts::seams)},
                              {"rivetTexels", sum(&Counts::rivets)},
                              {"bumpTexels", sum(&Counts::bump)},

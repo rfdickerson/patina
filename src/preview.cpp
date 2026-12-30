@@ -217,6 +217,17 @@ Vec3 shade(const Model &model, const Maps &maps, const Contacts &contacts, const
         if (channel == "issues") {
             if (maps.missed.at(t.sourceIndex))
                 return {1, .72f, .025f};
+            if (!maps.projectionIssues.empty()) {
+                // Categorical data, so use the nearest texel even when relief is undersampled.
+                int size = maps.review.width;
+                int col = std::clamp(int(uv.x * size), 0, size - 1);
+                int row = std::clamp(int(uv.y * size), 0, size - 1);
+                auto issue = maps.projectionIssues[row * size + col];
+                if (issue == ProjectionIssue::Miss)
+                    return {1, .01f, 1};
+                if (issue == ProjectionIssue::CrossPart)
+                    return {.01f, 1, 1};
+            }
             return mix(neutral, {1, .029f, .03f}, review.z);
         }
         Vec3 masks = mix(neutral, Vec3{1, .26f, .02f} * (.5f + .5f * light), review.x);

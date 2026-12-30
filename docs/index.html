@@ -3,55 +3,156 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Patina — PBR texturing for AI game development</title>
-<meta name="description" content="Give your AI agent a local MCP server for hard-surface game art. Bake PBR materials, layered weathering and decals for ships, buildings and robots.">
+<title>Patina 1.0 — PBR texturing for AI game development</title>
+<meta name="description" content="Try four smart materials on a robot and a spacecraft. Bake layered finishes, decals and Godot-ready textures locally with Patina 1.0 for MCP and the CLI.">
 <meta name="theme-color" content="#10151b">
 <link rel="stylesheet" href="patina.css">
 <script defer src="patina.js"></script>
 </head>
 <body>
 <header><nav class="wrap"><a class="logo" href="#top"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff8548" d="M2 10 18 1l16 9-16 9zm0 5 16 9 16-9v6l-16 9-16-9zM2 26l12 7v3L2 30z"/></svg>Patina</a>
-<a href="#workflow">Workflow</a><a href="#finishes">Finishes</a><a href="#benchmarks">Benchmarks</a><a href="#start">Connect</a>
+<a href="#presets">Materials</a><a href="#demos">Demos</a><a href="#normals">Normal maps</a><a href="#finishes">Finishes</a><a href="#benchmarks">Benchmarks</a><a href="#start">Connect</a>
 <a class="git" href="https://github.com/rfdickerson/patina">GitHub</a></nav></header>
 <main id="top">
 <section class="hero wrap" id="studio">
 <div class="intro">
-<div class="eyebrow"><i></i> PBR TEXTURING &nbsp; / &nbsp; V0.7.0</div>
+<div class="eyebrow">PBR TEXTURING &nbsp; / &nbsp; V1.0.0</div>
 <h1>Give your agent a <em>texture studio.</em></h1>
-<p>Describe the finish you want for a 3D game asset. Your agent builds an editable recipe for the paint, markings and wear. Patina bakes the textures locally on your CPU.</p>
-<div class="buttons"><a class="primary" href="#start">Connect your agent</a><a href="#workflow">See how it works</a></div>
+<p>Describe the paint, markings and wear on a 3D model. Your agent turns that brief into an editable recipe. Patina bakes the textures on your CPU.</p>
+<div class="buttons"><a class="primary" href="#presets">Try smart materials</a><a href="#start">Connect your agent</a></div>
 </div>
-<div class="studio">
+<div class="studio" id="comet">
 <div class="toolbar"><span id="assetName">PEREGRINE</span><span>DRAG TO COMPARE</span></div>
 <div class="viewer" id="viewer">
 <img id="finished" src="peregrine-finish.png" alt="Finished Peregrine rescue ship with teal panels and markings">
 <img id="source" src="peregrine-source.png" alt="Peregrine with plain source materials">
-<div class="divider"><b>‹&nbsp;›</b></div>
+<div class="divider" aria-hidden="true"><b>‹&nbsp;›</b></div>
 <input type="range" aria-label="Source material coverage" min="0" max="100" value="31">
 <span class="tag left">Source</span><span class="tag right">Patina</span>
 </div>
 <div class="switch" aria-label="Choose model" role="group">
-<button aria-pressed="true" data-key="peregrine">Spaceship</button><button aria-pressed="false" data-key="relay">Building</button><button aria-pressed="false" data-key="rook">Robot</button>
+<button aria-pressed="true" data-key="peregrine">Spaceship</button><button aria-pressed="false" data-key="comet" data-before="clean">Gas station</button><button aria-pressed="false" data-key="rook">Robot</button><button aria-pressed="false" data-key="radio">Radio</button>
 </div></div>
 </section>
 <div class="strip"><div class="wrap"><span>GLB + Sculta</span><span>Local CPU baking</span><span>MCP + CLI</span><span>Linux + Windows</span></div></div>
-<section class="wrap split" id="workflow">
+<section class="wrap split" id="presets" aria-labelledby="presetsTitle">
 <div>
-<div class="eyebrow">AGENT WALKTHROUGH / Northline 04</div>
-<h2>Direct the finish.<br><em>Then revise it.</em></h2>
-<p>“Give the relay station chipped metal edges, orange safety panels and a stenciled bay number.”</p>
-<div class="layers" role="group" aria-label="Northline workflow">
-<button aria-pressed="false" data-step="source">Inspect the model</button>
-<button aria-pressed="false" data-step="exposed">Check exposed edges</button>
-<button aria-pressed="true" data-step="finish">Review the first finish</button>
-<button aria-pressed="false" data-step="revised">Request a revision</button>
+<div class="eyebrow">SMART MATERIALS / NEW IN 1.0</div>
+<h2 id="presetsTitle">One finish.<br>Two machines.</h2>
+<p>Pick a material for Rook’s shell, then switch to Peregrine. The same preset follows the edges and recesses of each model.</p>
+<div class="looks" role="group" aria-label="Shell material">
+<button data-preset="chipped_enamel" aria-pressed="true">Chipped enamel</button>
+<button data-preset="oxidized_aluminum" aria-pressed="false">Oxidized aluminum</button>
+<button data-preset="greased_steel" aria-pressed="false">Greased steel</button>
+<button data-preset="muddy_rubber" aria-pressed="false">Muddy rubber</button>
 </div>
-<p class="note">Step through saved Patina renders. No agent runs in the browser.</p>
+<p id="surfaceNote" aria-live="polite">Orange paint breaks away along raised edges, exposing the darker metal underneath.</p>
 </div>
 <figure>
-<img id="stage" src="relay-finish.png" alt="Northline with orange safety panels" loading="lazy">
-<figcaption><span id="stageTitle">First finish</span><button id="play">Play walkthrough</button></figcaption>
-<p id="stageText" aria-live="polite">The agent checks the shaded preview. The bay number reads 04 and the orange panels stand out against the pale shell.</p>
+<div class="switch" role="group" aria-label="Compare models">
+<button data-model="rook" aria-pressed="true">Rook 12</button>
+<button data-model="peregrine" aria-pressed="false">Peregrine</button>
+</div>
+<img id="surface" fetchpriority="low" src="demos/rook-chipped_enamel.webp" alt="Chipped enamel on Rook 12’s front hatch">
+<figcaption><span id="surfaceName">Chipped enamel</span><a id="surfaceRecipe" download href="demos/rook-chipped_enamel.json">Download recipe (JSON)</a></figcaption>
+</figure>
+</section>
+<section class="wrap split" id="demos" aria-labelledby="demosTitle">
+<div>
+<div class="eyebrow">INTERACTIVE DEMOS</div>
+<h2 id="demosTitle">Look closer.</h2>
+<div class="demo-menu" role="group" aria-label="Choose a demo">
+<button aria-pressed="true" aria-controls="materials">
+  <img fetchpriority="low" src="demos/radio-shaded.webp" alt=""><span>Material channels<small>Coast 88 radio</small></span>
+</button>
+<button aria-pressed="false" aria-controls="lighting">
+  <img fetchpriority="low" src="demos/hangar-240.webp" alt=""><span>Hangar lighting<small>Peregrine</small></span>
+</button>
+<button aria-pressed="false" aria-controls="decals">
+  <img fetchpriority="low" src="demos/panel-badge-stripes-vent.webp" alt=""><span>Decals &amp; relief<small>Service panel 07</small></span>
+</button>
+<button aria-pressed="false" aria-controls="workshop">
+  <img fetchpriority="low" src="demos/open-bay.webp" alt=""><span>Workshop tour<small>Comet Motor Service</small></span>
+</button>
+</div>
+</div>
+<figure id="materials">
+<img fetchpriority="low" src="demos/radio-shaded.webp" alt="Close-up of the Coast 88 radio with orange enamel, brass trim and an ivory face">
+<div class="switch" role="group" aria-label="Coast 88 material channel">
+<button aria-pressed="true" data-frame="radio-shaded">Shaded</button>
+<button aria-pressed="false" data-frame="radio-base" data-note="Base color shows the printed dial, worn paint and grille without studio lighting.">Base color</button>
+<button aria-pressed="false" data-frame="radio-roughness" data-note="Rough surfaces appear lighter. Compare the dark, glossy dial with the matte grille.">Roughness</button>
+<button aria-pressed="false" data-frame="radio-metallic" data-note="Brass trim and steel hardware show up bright against the painted case.">Metallic</button>
+</div>
+<figcaption><p aria-live="polite">Switch channels to see why the brass trim reflects light differently from the enamel.</p>
+<a href="demos/coast-88.zip" download>Model &amp; recipe (ZIP)</a></figcaption>
+</figure>
+<figure id="lighting" hidden>
+<img fetchpriority="low" src="demos/hangar-240.webp" alt="Peregrine cockpit reflecting the hangar lights at 240 degrees">
+<div class="switch rotation">
+<label for="angle">Rotate skybox</label>
+<input id="angle" type="range" min="0" max="360" step="15" value="240" aria-valuetext="240 degrees">
+<output for="angle">240°</output>
+</div>
+<figcaption><p>Rotate the light in 15° steps. Watch the hangar windows move across the canopy while the camera stays fixed.</p>
+<a href="https://github.com/rfdickerson/patina#light-the-canopy-with-a-skybox">Lighting setup</a></figcaption>
+</figure>
+<figure id="decals" hidden>
+<img fetchpriority="low" src="demos/panel-badge-stripes-vent.webp" alt="Service panel with a falcon badge, stripes, number 07 and a raised vent">
+<div class="switch markings" role="group" aria-label="Toggle panel details">
+<label><input type="checkbox" name="marking" value="badge" checked>Falcon badge</label>
+<label><input type="checkbox" name="marking" value="stripes" checked>Stripes &amp; ID</label>
+<label><input type="checkbox" name="marking" value="vent" checked>Raised vent</label>
+</div>
+<figcaption><p>Toggle the markings one at a time. The vent gets its depth from a grayscale stamp on the flat panel.</p>
+<a href="#normals">Light the vent</a></figcaption>
+</figure>
+<figure id="workshop" hidden>
+<img fetchpriority="low" src="demos/open-bay.webp" alt="Comet’s open service bay with a hydraulic lift and striped ramps">
+<div class="switch" role="group" aria-label="Comet workshop camera">
+<button aria-pressed="true" data-frame="open-bay">Bay 02</button>
+<button aria-pressed="false" data-frame="workshop" data-note="From the lift, look past the ramps to the whitewall tires and the engine on its stand.">Lift</button>
+<button aria-pressed="false" data-frame="tools" data-note="The workbench light catches the steel tools. The wall behind them shows stains and chipped paint.">Tools</button>
+<button aria-pressed="false" data-frame="glazing" data-note="Look through the glass of bay 01 to see the engine behind the rusted door frame.">Bay 01</button>
+</div>
+<figcaption><p aria-live="polite">Godot uses Patina’s rust mask to add fine chips to the door frame. Inside, the sheltered lift keeps its paint.</p>
+<a href="#comet">Compare finishes</a></figcaption>
+</figure>
+</section>
+<section class="wrap split" id="normals">
+<div>
+<div class="eyebrow">NORMAL MAPPING / SERVICE PANEL 07</div>
+<h2>Move the light.<br><em>Watch the vent.</em></h2>
+<p>The panel is flat. Patina bakes the vent and screws into a normal map. Each pixel tells the renderer which way the surface faces.</p>
+<div class="switch" role="group" aria-label="Normal mapping view">
+<button aria-pressed="true" data-normal="lit">Map on</button>
+<button aria-pressed="false" data-normal="flat">Map off</button>
+<button aria-pressed="false" data-normal="raw">View map</button>
+</div>
+<div class="switch rotation">
+<label for="light">Light angle</label>
+<input id="light" type="range" min="0" max="360" value="315">
+<output for="light">315°</output>
+</div>
+<p class="note" id="normalHint" aria-live="polite">Drag the slider to move the highlights along the slats. Turn the map off to see the flat paint.</p>
+<a class="accent" href="https://github.com/rfdickerson/patina/blob/HEAD/examples/service-panel.json">View panel recipe</a>
+</div>
+<figure>
+<svg width="0" height="0" aria-hidden="true">
+<filter id="relight" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+  <feColorMatrix id="diffuse" type="matrix"/>
+  <feComponentTransfer>
+    <feFuncR type="table" tableValues=".15 .27 .49 .71 .84 .91 1"/>
+    <feFuncG type="table" tableValues=".19 .32 .55 .75 .87 .95 1"/>
+    <feFuncB type="table" tableValues=".25 .40 .62 .8 .94 1 1"/>
+  </feComponentTransfer>
+</filter>
+</svg>
+<div class="vent">
+<img fetchpriority="low" src="demos/vent-base.png" alt="">
+<img fetchpriority="low" src="demos/vent-normal.png" alt="Vent and four screws shaded using the service panel normal map">
+</div>
+<figcaption><span id="normalTitle">Mapped surface</span><a download href="demos/vent-normal.png">Download normal preview</a></figcaption>
 </figure>
 </section>
 <section class="wrap split reverse" id="finishes">
@@ -70,23 +171,8 @@
 <p id="lookText" aria-live="polite">Safety yellow enamel wears through to dark metal around the edges. Dirt collects near the tracks.</p>
 <a class="accent" href="#replay">How to run these recipes</a>
 </div>
-<figure><img id="robot" loading="lazy" src="rook-industrial.png" alt="Industrial Rook 12">
+<figure><img id="robot" fetchpriority="low" src="rook-industrial.png" alt="Industrial Rook 12">
 <figcaption><span id="lookTitle">Industrial</span><a id="recipe" download href="rook-industrial.txt">Download recipe</a></figcaption></figure>
-</section>
-<section class="wrap split" id="recipes">
-<div>
-<div class="eyebrow">MATERIALS AS CODE</div>
-<h2>Keep the work.<br>Change the brief.</h2>
-<p>“Switch the safety panels to teal. Take the dirt higher up the walls. Keep the lettering.”</p>
-<p>Your agent can checkpoint the first finish, edit two named entries and preview the result before baking. Save the JSON alongside your model in Git to review changes or rebuild later.</p>
-<a class="accent" download href="relay-revised.json">Download revised Northline recipe</a>
-</div>
-<div class="codebox">
-<div class="toolbar"><span>NORTHLINE 04</span>RECIPE EDIT</div>
-<div class="pair"><img loading="lazy" src="relay-finish.png" alt="Original orange panels"><img loading="lazy" src="relay-revised.png" alt="Revised teal panels"></div>
-<pre>set signal color=#18D3CD
-set ground mask_range=[3,0.22]</pre>
-</div>
 </section>
 <section class="wrap split" id="masks">
 <div><div class="eyebrow">LAYER INSPECTOR / ROOK 12</div>
@@ -97,29 +183,37 @@ set ground mask_range=[3,0.22]</pre>
 <button aria-pressed="false" data-img="steel_exposure">Exposed steel</button>
 <button aria-pressed="false" data-img="trapped_dirt">Trapped dirt</button>
 <button aria-pressed="false" data-img="settled_dust">Settled dust</button>
-</div></div>
-<figure><img id="mask" src="rook-finish.png" alt="Finished robot" loading="lazy"><figcaption><span id="maskName">ROOK 12</span><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/masks.txt">View recipe</a></figcaption></figure>
+</div>
+<div id="transfer" class="eyebrow">NORMAL TRANSFER / 2K</div>
+<div class="switch" role="group" aria-label="Inspect normal transfer">
+<button aria-pressed="false" data-img="demos/rook-high" data-note="The original has 55,336 triangles. Look at the round lens and the edges of the tracks.">Original</button>
+<button aria-pressed="false" data-img="demos/rook-low" data-note="The lighter mesh keeps 28,072 triangles and all 32 decals. The normal map carries the surface detail. The silhouette of the lens is more angular.">Game mesh</button>
+<button aria-pressed="false" data-img="demos/rook-issues" data-note="Magenta marks 3,775 missed rays, mostly around the tracks. Red marks details too fine for the atlas.">Issues</button>
+</div>
+<p id="transferNote" aria-live="polite">Compare the two meshes under the same light. Patina found a matching surface for 99.84% of the normal samples.</p>
+</div>
+<figure><img id="mask" src="rook-finish.png" alt="Finished robot" fetchpriority="low"><figcaption><span id="maskName">ROOK 12</span><a id="studyLink" href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/masks.txt">View recipe</a></figcaption></figure>
 </section>
-<section class="wrap band" id="pipeline">
-<div class="eyebrow">PRODUCTION WORKFLOW</div>
+<section class="wrap band" id="workflow">
+<div class="eyebrow" id="pipeline">PRODUCTION WORKFLOW</div>
 <h2>From mesh to game engine.</h2>
 <ol class="pipeline">
 <li><strong>Bring a model</strong>Use a static, untextured GLB or a Sculta source. Your agent inspects parts and materials.</li>
-<li><strong>Direct the surfaces</strong>Describe the look. The agent writes a recipe, reviews masks and checks shaded previews.</li>
-<li><strong>Bake locally</strong>Patina unwraps UVs and bakes base color, normals and packed occlusion, roughness and metallic maps.</li>
-<li><strong>Import the result</strong>Load the textured GLB in your engine or use separate PNGs or BC7 and BC5 DDS maps with mip levels.</li>
+<li><strong>Choose a finish</strong>Give a material a color, scale and wear level. Layer masks and decals over it and review a shaded preview.</li>
+<li><strong>Check the bake</strong>Inspect seams and lettering on the atlas. When transferring normals from a detailed mesh, check missed rays by part.</li>
+<li><strong>Import the result</strong>Load the textured GLB in your engine. The Godot 4 export keeps lightmap UVs in UV2 and can bind DDS mipmaps on import.</li>
 </ol>
 </section>
 <section class="wrap band" id="benchmarks">
-<div class="eyebrow">CPU BENCHMARKS / Patina 0.7.0</div>
+<div class="eyebrow">CPU BENCHMARKS / Patina 1.0.0</div>
 <h2>How long does a 2K bake take?</h2>
 <p>Three runs per asset on an Intel Core Ultra 7 258V. Each run starts Patina, reads the source and writes a textured GLB with a 2048 × 2048 atlas.</p>
 <table>
 <caption>Measured GLB exports on Linux. Select an asset for its source files.</caption>
 <thead><tr><th>Asset</th><th>Triangles</th><th>Layers</th><th>Median time</th><th>Peak RAM</th><th>GLB size</th></tr></thead>
-<tbody><tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/relay.glb">Northline 04</a></th><td data-label="Triangles">2,892</td><td data-label="Layers">8</td><td data-label="Median time">14.98 s</td><td data-label="Peak RAM">170 MiB</td><td data-label="GLB size">16.3 MiB</td></tr>
-<tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/peregrine.glb">Peregrine</a></th><td data-label="Triangles">27,900</td><td data-label="Layers">14</td><td data-label="Median time">12.53 s</td><td data-label="Peak RAM">151 MiB</td><td data-label="GLB size">11.0 MiB</td></tr>
-<tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/rook-12.sculta">Rook 12</a></th><td data-label="Triangles">55,336</td><td data-label="Layers">43</td><td data-label="Median time">29.96 s</td><td data-label="Peak RAM">408 MiB</td><td data-label="GLB size">24.3 MiB</td></tr></tbody>
+<tbody><tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/relay.glb">Northline 04</a></th><td data-label="Triangles">2,892</td><td data-label="Layers">8</td><td data-label="Median time">11.14 s</td><td data-label="Peak RAM">171 MiB</td><td data-label="GLB size">16.3 MiB</td></tr>
+<tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/peregrine.glb">Peregrine</a></th><td data-label="Triangles">27,900</td><td data-label="Layers">14</td><td data-label="Median time">8.37 s</td><td data-label="Peak RAM">152 MiB</td><td data-label="GLB size">11.0 MiB</td></tr>
+<tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/rook-12.sculta">Rook 12</a></th><td data-label="Triangles">55,336</td><td data-label="Layers">43</td><td data-label="Median time">21.15 s</td><td data-label="Peak RAM">410 MiB</td><td data-label="GLB size">24.3 MiB</td></tr></tbody>
 </table>
 <details><summary>Method and warnings</summary>
 <p>Release build on Fedora Linux 45. GNU time measured elapsed time and maximum resident memory. Each asset ran in three fresh processes. The table reports the median time and highest memory reading. Northline uses relay.json, Peregrine uses rescue.json and Rook uses finish.txt plus masks.txt with Sculta import. No agent time, previews, separate mesh maps or DDS compression are included.</p>
@@ -130,7 +224,7 @@ set ground mask_range=[3,0.22]</pre>
 <section class="wrap split" id="start">
 <div><div class="eyebrow">QUICKSTART / MCP + CLI</div>
 <h2>Connect your agent.</h2>
-<p>Give your coding agent the setup prompt in a new workspace. After the MCP server connects, try the Northline brief. The station includes everything you need for a first bake.</p>
+<p>Give your coding agent the setup prompt in a new workspace. After the MCP server connects, try the first brief to bake Peregrine’s rescue finish. The ship, recipe and decal artwork come with the project.</p>
 <p>Prefer the terminal? Build from source, then run the command from the repository root with a fresh output directory.</p>
 <div class="links"><a href="https://github.com/rfdickerson/patina#build-on-linux">Linux build</a><a href="https://github.com/rfdickerson/patina#build-on-windows">Windows build</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/AGENT_GUIDE.md">Agent guide</a></div></div>
 <div class="codebox">
@@ -141,11 +235,18 @@ set ground mask_range=[3,0.22]</pre>
 </section>
 <section class="wrap band" id="faq">
 <div class="eyebrow">FAQ</div><h2>Before you bake.</h2>
+<details><summary>How do I replay a smart material?</summary><p>Save the JSON from <a href="#presets">Smart materials</a> in the repository root. Each 2K recipe includes all the markings and surface settings. Use the matching source model and substitute the downloaded filename. Rook needs Sculta on your path.</p>
+<pre>./build/patina/patina preview examples/peregrine.glb --recipe peregrine-chipped_enamel.json --view low-iso --out out/ship.png
+./build/patina/patina preview examples/rook-12/rook-12.sculta --recipe rook-greased_steel.json --view low-iso --out out/robot.png</pre></details>
+<details><summary>How do I export to Godot 4?</summary><p>Use <code>--godot</code> for mip filtering and UV2 routing. Import the GLB by itself, or add <code>--dds</code> and assign the generated <code>patina_import.gd</code> script to load the compressed maps on reimport. <a href="https://github.com/rfdickerson/patina#export-to-godot-4">Godot setup</a></p>
+<pre>./build/patina/patina bake examples/service-panel.glb --recipe examples/service-panel.json --godot --dds --resolution 1024 --out out/panel-godot</pre></details>
+<details><summary>How do I make the weathered gas station?</summary><p><a href="#comet">Drag the slider to compare clean enamel with rust and dirt.</a> The <a href="https://github.com/rfdickerson/patina/tree/HEAD/examples/comet">Comet recipe</a> layers rust on chipped metal, projects rain streaks under the trim and lines up tire tracks with the service bays. For the fine chips in the workshop tour, use the <a href="https://github.com/rfdickerson/patina/tree/HEAD/examples/comet#add-fine-corrosion-for-close-views">rust mask and Godot shader</a> with this bake.</p>
+<pre>./build/patina/patina bake examples/comet/comet.sculta --recipe examples/comet/finish.json --godot --lightmap-uv 0 --dds --view rear-iso --out out/comet-station</pre></details>
 <details><summary>Which models work?</summary><p>Start with an untextured, single-scene, uncompressed triangle GLB. Animated, skinned and already textured models are unsupported. For direct .sculta input, install Sculta on your path. <a class="accent" href="https://github.com/rfdickerson/patina#limits">See limits</a></p></details>
 <details><summary>Does my model leave my machine?</summary><p>Patina runs on your CPU without a GPU, cloud service or API key. Your agent is separate and may send prompts, previews or other data to its provider. Use the CLI for an offline bake.</p></details>
 <details id="replay"><summary>How do I replay a Rook finish?</summary><p>Download a finish above and put the text file in the repository root. Install Sculta and build Patina. In Bash, substitute your filename in this example. The recipe references artwork under examples/rook-12.</p>
 <pre>./build/patina/patina eval examples/rook-12/rook-12.sculta --code "$(cat rook-industrial.txt)" --strict --view low-iso --size 900 --out out/industrial.png --out out/industrial.glb</pre></details>
-<details><summary>Can I use Patina in a commercial project?</summary><p>Patina 0.7.0 has no project-wide license. Ask the maintainers about permissions for the code and example artwork before using or distributing them. <a class="accent" href="https://github.com/rfdickerson/patina/blob/HEAD/RELEASING.md">Release notes and licensing status</a></p></details>
+<details><summary>Can I use Patina in a commercial project?</summary><p>Patina has no project-wide license. Ask the maintainers about permissions for the code and example artwork before using or distributing them. <a class="accent" href="https://github.com/rfdickerson/patina/blob/HEAD/RELEASING.md">Release notes and licensing status</a></p></details>
 </section>
 </main>
 <footer class="wrap"><strong>Patina</strong><a href="https://github.com/rfdickerson/patina#connect-an-mcp-client">Connect MCP</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/ROADMAP.md">Roadmap</a></footer>

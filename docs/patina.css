@@ -9,7 +9,9 @@ nav{gap:36px;min-height:76px;font-size:14px;font-weight:600}.logo{font-size:27px
 h1,h2{margin:24px 0;font-size:clamp(48px,6.25vw,87px);line-height:1;letter-spacing:-.065em}em{font-style:normal}p{font-size:clamp(16px,1.4vw,19px);line-height:1.55;color:var(--soft);max-width:460px}
 .buttons{gap:28px;margin-top:36px;font-weight:600;font-size:15px}.primary{background:var(--orange);color:#181312;padding:14px 21px;border-radius:6px}.primary span{margin-left:21px}.primary:hover{background:#ffb088;color:#161413}
 .studio,figure,.codebox{margin:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#161c23}.toolbar,figcaption{justify-content:space-between;font-size:11px;padding:14px 20px;color:var(--soft)}.toolbar span:first-child,figcaption span{color:#fff}
+.studio{scroll-margin-top:max(4vh,50vh - 310px)}
 .viewer{--x:31%;position:relative;aspect-ratio:1.18;overflow:hidden;isolation:isolate;background:#13181e}
+.viewer input{touch-action:pan-y}
 .viewer img,.viewer input{position:absolute;width:100%;height:100%;margin:0;inset:0;object-fit:contain}.viewer img{object-fit:cover}.viewer input{opacity:0;cursor:ew-resize;z-index:2}.viewer:focus-within{outline:2px solid var(--orange);outline-offset:-3px}
 #source{clip-path:inset(0 calc(100% - var(--x)) 0 0)}.divider{position:absolute;left:var(--x);height:100%;border-left:2px solid #fff8e5;box-shadow:0 0 5px #0009}.divider b{position:absolute;top:50%;color:#111;background:#fff9ef;font-size:21px;transform:translate(-52%,-50%);border-radius:50%;text-align:center;line-height:36px;width:36px}
 .tag{position:absolute;bottom:14px;background:#0a0f14cf;padding:5px 10px;font-size:11px;border-radius:4px}.left{left:14px}.right{right:14px;color:var(--orange)}
@@ -29,11 +31,45 @@ h1{font-size:clamp(46px,5.8vw,78px)}
 .hero p{max-width:440px}
 .buttons{gap:20px}
 .eyebrow,.strip,.toolbar,figcaption{font-size:.8125rem}
-figcaption a,#play,.links a,details a{color:var(--orange)}
-figcaption a:hover,#play:hover,.links a:hover,details a:hover{text-decoration:underline}
-#play{padding:4px 0}
-#stageText{margin:0;padding:4px 20px 20px;max-width:none;min-height:7em;font-size:1rem}
-.note,details p,.pipeline li{font-size:1rem}
+figcaption a,.links a,details a{color:var(--orange)}
+figcaption a:hover,.links a:hover,details a:hover{text-decoration:underline}
+
+/* Demo gallery */
+#demos{grid-template-columns:32% 63%}
+.demo-menu{display:grid;gap:10px}
+.demo-menu button{display:flex;align-items:center;gap:16px;padding:8px;text-align:left;border:1px solid transparent;border-radius:10px;font-size:1.125rem;font-weight:600}
+.demo-menu img{width:30%;aspect-ratio:1.6;border-radius:5px}
+.demo-menu small{display:block;font-size:.9375rem;color:var(--soft);font-weight:400}
+.demo-menu button:hover{background:#1a222b}
+.demo-menu [aria-pressed=true]{border-color:var(--orange);background:#222932}
+#demos figure img{aspect-ratio:1.6}
+#demos .switch{min-height:60px;border-block:1px solid var(--line);accent-color:var(--orange);font-size:1rem}
+#demos .switch button{font-size:1rem}
+#demos .switch [aria-pressed=true]{color:var(--orange)}
+#demos figcaption{gap:24px;padding:18px 20px;font:1rem/1.5 Arial,Helvetica,sans-serif;letter-spacing:0}
+#demos figcaption p{margin:0;font:inherit;min-height:3em;max-width:none}
+#demos figcaption a{flex:none;font-size:.9375rem;font-weight:bold}
+.rotation{gap:16px;padding:8px 20px}
+.rotation input{flex:1;min-width:0;height:36px;cursor:ew-resize}
+.rotation output{width:4ch;color:var(--orange);font-family:var(--mono);text-align:right}
+.markings label{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;cursor:pointer;padding:10px 0}
+.markings input{width:18px;height:18px;flex:none;margin:0;cursor:pointer}
+
+/* Combine the two aligned Patina previews without reading back image pixels. */
+#normals svg{position:absolute}
+.vent{isolation:isolate;position:relative}
+.vent img+img{position:absolute;inset:0}
+.vent:not(.raw) img+img{filter:url(#relight);mix-blend-mode:multiply}
+#normals .switch{max-width:460px;background:#161c23;border-radius:8px;border:1px solid var(--line)}
+#normals .switch button{font-size:1rem}
+#normals .rotation{margin-top:12px;accent-color:var(--orange)}
+#normals .note{font-size:1rem;min-height:4.65em}
+#normals input:disabled{cursor:default}
+@media(min-width:1150px){
+  #normals .note{min-height:3.1em}
+}
+
+details p,.pipeline li{font-size:1rem}
 .reverse{grid-template-columns:52% 44%}
 .reverse figure{grid-area:1/1}
 .looks{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:26px 0}
@@ -47,8 +83,7 @@ figcaption a:hover,#play:hover,.links a:hover,details a:hover{text-decoration:un
 [data-look=retro]{--a:#20bfb2;--b:#d63536}
 .looks button[aria-pressed=true]{border-color:var(--orange);background:#222932}
 #lookText{min-height:4.7em}
-.pair{display:flex}.pair img{width:50%}
-#recipes pre,details pre{min-height:0}
+details pre{min-height:0}
 .band{border-bottom:1px solid var(--line);padding:clamp(40px,5vw,76px) 0}
 .band p{max-width:78ch}
 .pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;padding:0;margin:40px 0 0;list-style:none}
@@ -73,10 +108,15 @@ details p{margin:0 0 20px}
   .reverse{grid-template-columns:100%}
   .reverse figure{grid-area:auto}
   nav{gap:16px}
+  .demo-menu button{gap:10px;font-size:1rem}
+  .demo-menu small{font-size:.875rem}
+  #demos figcaption{gap:12px;padding:16px}
 }
 @media(max-width:820px){
   .hero h1{max-width:15ch}
   nav a[href="#masks"],nav a[href="#studio"],nav a[href="#finishes"]{display:none}
+  #demos{grid-template-columns:100%;gap:20px}
+  .demo-menu{grid-template-columns:1fr 1fr;gap:6px}
   .layers button{font-size:.9375rem}
   #lookText{min-height:0}
   table,tbody,tr,th,td{display:block}
@@ -86,8 +126,22 @@ details p{margin:0 0 20px}
   tbody td{display:flex;justify-content:space-between}
   tbody td:before{content:attr(data-label);color:var(--soft)}
 }
-@media(max-width:570px){
+@media(max-width:640px){
   nav a[href="#benchmarks"]{display:none}
+}
+@media(max-width:570px){
+  nav a[href="#normals"]{display:none}
+  .studio .switch button{flex:auto}
+  .demo-menu button{display:grid;gap:6px;text-align:center;font-size:.875rem;padding:6px}
+  .demo-menu small{display:none}
+  .demo-menu img{width:100%;height:clamp(52px,16vw,80px);object-fit:cover}
+  #demos .switch,#demos .switch button{font-size:.875rem}
+  #demos .switch button{flex:auto}
+  #demos figcaption{align-items:flex-start;flex-direction:column;gap:8px}
+  #demos .rotation{gap:8px;padding-inline:12px}
+  #normals .rotation{padding-inline:12px;gap:10px}
+  #normals .switch button{font-size:.875rem}
+  .markings label{flex-direction:column;padding:6px 0;gap:6px;text-align:center}
   .pipeline{grid-template-columns:1fr;gap:22px}
   .strip .wrap{font-size:.75rem}
   .looks button{padding:10px 6px;gap:8px;font-size:.9375rem}
@@ -97,4 +151,49 @@ details p{margin:0 0 20px}
   .switch button{font-size:.875rem}
   footer strong{width:100%}
   pre{padding:16px;font-size:.875rem}
+}
+@media(max-width:380px){
+  nav{gap:10px}
+  .git{padding:7px}
+  #demos .switch:not(.rotation,.markings),.studio .switch{display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:355px){
+  nav a[href="#start"]{display:none}
+}
+
+/* Matched Patina bakes of a single shell material on both models. */
+#transfer{margin:28px 0 12px}
+#masks .switch{max-width:430px;background:#161c23;border:1px solid var(--line);border-radius:8px}
+#transferNote{font-size:1rem;min-height:4.65em;margin-bottom:0}
+#presets{grid-template-columns:39% 57%}
+#presets figure img{aspect-ratio:1.6}
+#presets .switch button{font-size:1rem}
+#presets .switch [aria-pressed=true]{color:var(--orange)}
+#presets .looks button{font-size:1rem;line-height:1.25;min-height:54px;text-align:left}
+#presets .looks button:before{flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff33}
+[data-preset=chipped_enamel]{--a:#ff7028;--b:#555d60}
+[data-preset=oxidized_aluminum]{--a:#a3b1bc;--b:#d6dadd}
+[data-preset=greased_steel]{--a:#717981;--b:#21180f}
+[data-preset=muddy_rubber]{--a:#262826;--b:#89572b}
+#surfaceNote{font-size:1rem;min-height:4.65em}
+#presets figcaption{gap:10px;flex-wrap:wrap}
+#surfaceRecipe{font:600 .9375rem/1.5 Arial,sans-serif;letter-spacing:0}
+@media(max-width:1060px){
+  nav{gap:18px}
+  #presets .looks button{padding:8px;gap:8px;font-size:.9375rem}
+}
+@media(max-width:820px){
+  #presets{grid-template-columns:100%;gap:16px}
+  #surfaceNote{margin-bottom:0;min-height:3.1em}
+}
+@media(max-width:570px){
+  nav{gap:14px}
+  nav a[href="#start"]{display:none}
+  #surfaceNote{min-height:4.65em}
+  #presets .looks{margin:18px 0}
+  #presets .looks button{font-size:.875rem}
+}
+@media(max-width:380px){
+  nav{gap:9px}
+  nav a[href="#presets"]{display:none}
 }

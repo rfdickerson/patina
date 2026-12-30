@@ -1,0 +1,187 @@
+"""Exercise smart materials on the packaged ship and a controlled, two-material fold."""
+import json
+from pathlib import Path
+import shutil
+from statistics import mean
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+from test_patina import EXE, MODEL, command, mesh_fixture, pixels
+
+
+PRESETS = {
+    "chipped_enamel": "chips",
+    "oxidized_aluminum": "oxide",
+    "greased_steel": "grease",
+    "muddy_rubber": "mud",
+}
+
+
+class SmartMaterials(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(dir=EXE.parent)
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.fold = self.root / "fold.glb"
+        self.make_fold(-1)
+
+    def make_fold(self, z):
+        # At y=0 material A meets B at a convex (-Z) or concave (+Z) edge.
+        mesh_fixture(self.fold, [(0,0,0), (1,0,0), (0,1,0), (1,0,0), (0,0,0), (0,0,z)],
+                     [(0,0), (1,0), (0,.45), (1,.55), (0,.55), (0,1)], split=True)
+
+    def test_peregrine_cli_and_fresh_mcp_replay(self):
+        code = """
+settings resolution=512 seed=9
+paint hull material="06 Ceramic" preset=chipped_enamel color=#CB4311 seed=4294967295 bump_m=.002
+set hull wear=.88 scale_m=.5
+paint trim material="02 Brass" preset=oxidized_aluminum
+paint engine material="10 Titanium" preset=greased_steel
+paint seals material="13 Carbon" preset=muddy_rubber
+"""
+        ship = self.root / "ship.glb"
+        shutil.copyfile(MODEL, ship)
+        recipe = self.root / "ship.json"
+        files = ["ship.base.png", "ship.orm.png", "ship.normal.png"]
+        outputs = [arg for name in files for arg in ("--out", self.root / name)]
+        report = command("eval", ship, "--code", code, "--strict", "--out", recipe, *outputs)
+        self.assertEqual([layer["preset"] for layer in report["layers"]], list(PRESETS))
+        saved = json.loads(recipe.read_bytes())
+        hull = saved["layers"][0]
+        self.assertEqual((hull["seed"], hull["wear"], hull["scale_m"]), (4294967295, .88, .5))
+        self.assertEqual([layer["preset"] for layer in saved["layers"]], list(PRESETS))
+
+        requests = [
+            dict(id=1, method="initialize", params={"protocolVersion": "2025-06-18"}),
+            dict(method="notifications/initialized"),
+            dict(id=2, method="resources/read", params={"uri": "patina://spec/materials"}),
+            dict(id=3, method="tools/call", params=dict(name="eval", arguments=dict(
+                source=ship.name, recipe_file=recipe.name, strict=True, out=["mcp/" + f for f in files]))),
+        ]
+        stream = "".join(json.dumps(dict(jsonrpc="2.0", **msg)) + "\n" for msg in requests)
+        proc = subprocess.run([EXE, "mcp", "--root", self.root], input=stream, check=True,
+                              timeout=30, encoding="utf8", capture_output=True)
+        _, resource, replay = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
+        self.assertFalse(replay["isError"], replay["content"][0]["text"][:500])
+        self.assertFalse(replay["structuredContent"]["cacheHit"])
+        self.assertEqual(replay["structuredContent"]["layers"], report["layers"])
+        topic = command("inspect", "--topic", "materials")
+        self.assertEqual(json.loads(resource["contents"][0]["text"]), topic)
+
+        # The advertised defaults are usable paint fields. Expanding each shorthand
+        # and applying the explicit overrides must also reproduce the same textures.
+        library = topic["presets"]
+        self.assertEqual(set(library), set(PRESETS))
+        fields = command("schema")["properties"]["layers"]["items"]["properties"]
+        self.assertCountEqual(fields["preset"]["enum"], library)
+        for index, layer in enumerate(saved["layers"]):
+            preset = layer.pop("preset")
+            self.assertGreater(library[preset][PRESETS[preset]], 0)
+            saved["layers"][index] = library[preset] | layer
+        expanded = self.root / "expanded.json"
+        expanded.write_text(json.dumps(saved))
+        outputs = [arg for name in files for arg in ("--out", self.root / "expanded" / name)]
+        command("eval", ship, "--recipe", expanded, "--strict", *outputs)
+        for name in files:
+            original = (self.root / name).read_bytes()
+            for folder in ("mcp", "expanded"):
+                self.assertTrue(original == (self.root / folder / name).read_bytes(), (folder, name))
+
+    def maps(self, name, code, channels=("base", "orm")):
+        paths = [self.root / f"{name}.{channel}.png" for channel in channels]
+        command("eval", self.fold, "--uv-mode", "preserve", "--resolution", "256", "--strict",
+                "--code", code, *(arg for path in paths for arg in ("--out", path)))
+        return paths
+
+    def test_controls_and_rubber(self):
+        for preset in PRESETS:
+            with self.subTest(preset=preset):
+                code = f"paint coat all=true preset={preset} width_m=.08 wear=1 seed=76"
+                base, orm = self.maps(preset, code)
+                if preset == "muddy_rubber":
+                    self.assertEqual(max(max(row[2::3]) for row in pixels(orm)), 0)
+                for field, value in (("color", "#ED00FE"), ("seed", 77), ("scale_m", .37), ("wear", 0)):
+                    color, response = self.maps(preset + field, f"{code}; set coat {field}={value}")
+                    self.assertTrue(color.read_bytes() != base.read_bytes(), field)
+                    self.assertEqual(response.read_bytes() == orm.read_bytes(), field == "color", field)
+
+    def test_layer_seed_is_local_and_includes_relief(self):
+        code = "paint finish all=true preset=chipped_enamel dirt=.5 bump_m=.002 scale_m=.2"
+        channels = ("base", "orm", "normal")
+
+        def sample(name, seed, edit=""):
+            paths = self.maps(name, f"settings seed={seed}; {code}{edit}", channels)
+            # Material A occupies the top of the atlas and B the bottom.
+            return [b"".join(pixels(path)) for path in paths]
+
+        first = sample("first", 41)
+        second = sample("second", 0)
+        split = sample("split", 41, "; paint change material=A seed=0")
+        for a, b, edited in zip(first, second, split, strict=True):
+            mid = len(a) // 2
+            self.assertTrue(a[:mid] != b[:mid] and a[mid:] != b[mid:])
+            self.assertTrue(edited == b[:mid] + a[mid:])
+
+    def test_substrate_defaults_and_masked_override(self):
+        code = "paint coat all=true metallic=0 roughness=.8 wear=1 width_m=.1"
+        old, = self.maps("old", code, ("orm",))
+        explicit, = self.maps("explicit", code + " substrate_metallic=.93 substrate_roughness=.4", ("orm",))
+        self.assertTrue(old.read_bytes() == explicit.read_bytes())
+        override = """
+mask first op=select material=A
+paint rubber all=true use_mask=first substrate_metallic=0 substrate_roughness=1
+"""
+        new, = self.maps("new", code + override, ("orm",))
+        before, after = list(pixels(old)), list(pixels(new))
+        self.assertGreater(max(before[0][2::3]), 200)  # Exposed convex edge
+        self.assertEqual(max(after[0][2::3]), 0)
+        self.assertGreater(max(after[0][1::3]), 240)
+        self.assertEqual(before[64][120:180], after[64][120:180])  # Interior of A
+        self.assertTrue(before[128:] == after[128:])  # Unselected material B
+
+    def test_geometry_drives_the_finish(self):
+        responses = {}
+        for z in (-1, 1):
+            self.make_fold(z)
+            for preset in PRESETS:
+                orm, = self.maps(f"{preset}{z}", f"paint coat all=true preset={preset} "
+                                 "width_m=.08 scale_m=.05", ("orm",))
+                # Same point and orientation on A. Only the adjacent face moved.
+                edge = next(pixels(orm))[32*3:192*3]
+                responses[preset, z] = mean(edge[1::3]), mean(edge[2::3])
+        # The raised edge loses enamel and oxide, while the groove catches grease.
+        self.assertGreater(responses["chipped_enamel", -1][1], responses["chipped_enamel", 1][1] + 80)
+        self.assertGreater(responses["oxidized_aluminum", -1][1], responses["oxidized_aluminum", 1][1] + 80)
+        self.assertLess(responses["greased_steel", 1][0], responses["greased_steel", -1][0] - 10)
+        self.assertLess(responses["greased_steel", 1][1], responses["greased_steel", -1][1] - 80)
+        self.assertLess(responses["muddy_rubber", 1][0], responses["muddy_rubber", -1][0] - 20)
+        # Use a metal base to measure how much dielectric mud covers the low face.
+        orm, = self.maps("height", "paint coat all=true metallic=1 mud=1 scale_m=.05", ("orm",))
+        rows = list(pixels(orm))
+        self.assertLess(mean(rows[20][92:180:3]), mean(rows[80][92:180:3]))
+
+    def test_masked_effects(self):
+        code = "paint coat all=true color=#336699 metallic=.6 roughness=.4 wear=.8 width_m=.1"
+        original, = self.maps("plain", code, ("orm",))
+        for field in PRESETS.values():
+            with self.subTest(field=field):
+                masked, = self.maps(field, f"{code}; mask side op=select material=A; "
+                                    f"paint effect all=true use_mask=side {field}=1", ("orm",))
+                direct, = self.maps(field + "direct", f"{code}; paint effect material=A {field}=1", ("orm",))
+                self.assertTrue(masked.read_bytes() != original.read_bytes())
+                self.assertTrue(masked.read_bytes() == direct.read_bytes())
+
+    def test_validation(self):
+        for invalid in ("preset=unknown", "seed=-1", "seed=4294967296", "seed=2.5", "oxide=-.1",
+                        "grease=2", "mud=2", "chips=2", "substrate_metallic=-1", "substrate_roughness=2",
+                        "mask=facing seed=1", "mask=facing preset=chipped_enamel"):
+            with self.subTest(invalid=invalid):
+                command("eval", self.fold, "--code", f"paint coat all=true wear=.8 {invalid}",
+                        success=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

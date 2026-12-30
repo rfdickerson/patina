@@ -77,7 +77,8 @@ std::vector<Features> features(const Model &m, const Recipe &recipe) {
             out.bounds = box;
             const Finish &f = recipe.finishes[j];
             if (!recipe.graphEdges && !recipe.mesh[Curvature] && !recipe.mesh[Cavity] && !f.wear &&
-                !f.grime && !f.dirt && (recipe.steps.empty() || recipe.steps[j].empty()))
+                !f.grime && !f.dirt && !f.oxide && !f.grease && !f.mud &&
+                (recipe.steps.empty() || recipe.steps[j].empty()))
                 continue;
             Region near;
             for (auto p : m.triangles[j].p)
@@ -246,14 +247,16 @@ void maskPaint(const Recipe &recipe, int id, Finish &f, Vec3 p, Vec3 n, Vec2 edg
     }
 }
 
-void paint(const Finish &f, const Features &region, Vec3 p, Vec2 edges, uint32_t seed, uint8_t *base,
+void paint(const Finish &f, const Features &region, Vec3 p, Vec2 edges, float elevation, uint8_t *base,
            uint8_t *orm) {
     Vec3 color = f.color;
     float rough = f.roughness, metal = f.metallic, ao = 1;
-    if (f.grain || f.wear || f.grime || f.scratches || f.heat) {
+    if (f.grain || f.wear || f.grime || f.scratches || f.heat || f.oxide || f.grease || f.mud) {
+        uint32_t seed = f.seed;
         Vec3 q = p / f.scale;
         float medium = noise(q, seed), fine = noise(q * 5.31f, seed + 97);
-        float grain = .52f * medium + .32f * fine + .16f * noise(q * 17.3f, seed + 647);
+        float fleck = noise(q * 17.3f, seed + 647);
+        float grain = .52f * medium + .32f * fine + .16f * fleck;
         auto [convex, cavity] = edges;
         color = color * (1 + f.grain * (grain - .5f) * .94f);
         rough += f.grain * (grain - .5f) * .88f;
@@ -273,7 +276,37 @@ void paint(const Finish &f, const Features &region, Vec3 p, Vec2 edges, uint32_t
         ao -= .45f * cavity * f.grime;
         rough += .4f * dust;
         metal *= 1 - dust;
+        // Weather the finish before exposing the substrate. Reuse the same model-space
+        // grain across channels so a change of pigment also has a matching highlight.
+        auto coat = [&](float coverage, Vec3 pigment, float roughness) {
+            color = mix(color, pigment, coverage);
+            rough += (roughness - rough) * coverage;
+            metal *= 1 - coverage;
+        };
+        if (f.oxide) {
+            float chalk = ramp(.38f, .68f, grain + .34f * cavity - .32f * convex);
+            coat(f.oxide * chalk, Vec3{.63f, .68f, .65f} * (.66f + .46f * fleck), .87f);
+        }
+        if (f.grease) {
+            float pool = ramp(.5f, .73f, grain + .39f * cavity - .17f * convex);
+            float oil = sat(.12f + .88f * pool + .51f * cavity);
+            coat(f.grease * oil, {.023f, .014f, .006f}, .14f);
+        }
+        if (f.mud) {
+            // Use height in the whole asset, so splitting a wheel into parts leaves
+            // one continuous splash line. The darker wet mud stays in the tread.
+            float clumps = grain + .24f * (fine - .5f) + .22f * (.5f - elevation);
+            float silt = ramp(.42f, .63f, clumps + .44f * cavity - .22f * convex);
+            float wet = sat(cavity + .66f * (1 - elevation) + .42f * (medium - .5f));
+            Vec3 earth = mix({.21f, .115f, .052f}, {.045f, .020f, .009f}, wet);
+            coat(f.mud * silt, earth * (.62f + .76f * fleck), .96f - .55f * wet);
+        }
         float wear = f.wear * ramp(.41f, .84f, convex + 1.12f * (fine - .48f)) * ramp(0, .12f, convex);
+        if (f.chips) {
+            float loss = .68f * medium + .21f * fine + .11f * fleck + .57f * convex;
+            float chips = ramp(.76f, .81f, loss + .16f * (f.wear - .85f));
+            wear = std::max(wear, f.wear * f.chips * chips);
+        }
         if (f.scratches) {
             // Narrow, broken streaks along the selected axis, with irregular drift.
             float along = dot(q, f.axis);
@@ -283,8 +316,8 @@ void paint(const Finish &f, const Features &region, Vec3 p, Vec2 edges, uint32_t
             wear = std::max(wear, f.scratches * marks);
         }
         color = mix(color, f.substrate, wear);
-        rough += (.4f - rough) * wear;
-        metal += (.93f - metal) * wear;
+        rough += (f.substrateRoughness - rough) * wear;
+        metal += (f.substrateMetallic - metal) * wear;
     }
     base[0] = srgb(color.x);
     base[1] = srgb(color.y);
@@ -296,8 +329,8 @@ void paint(const Finish &f, const Features &region, Vec3 p, Vec2 edges, uint32_t
 
 // A thin surface deposit goes over the markings too. Keep all frequencies in
 // model space so the streaks continue across UV islands and part boundaries.
-float deposit(const Finish &f, Vec3 p, Vec2 edges, float visibility, uint32_t seed, uint8_t *base,
-              uint8_t *orm) {
+float deposit(const Finish &f, Vec3 p, Vec2 edges, float visibility, uint8_t *base, uint8_t *orm) {
+    uint32_t seed = f.seed;
     Vec3 q = p / f.scale;
     float cloud = noise(q * .79f, seed + 1201);
     float grit = noise(q * 6.7f, seed + 1207);
@@ -358,6 +391,8 @@ void dilate(Maps &maps, std::vector<int> &owner, int n, int padding) {
                     if (auto stride = maps.maskStride)
                         std::copy_n(maps.maskValues.data() + stride * (yy * n + xx), stride,
                                     maps.maskValues.data() + stride * (y * n + x));
+                    if (!maps.projectionIssues.empty())
+                        maps.projectionIssues[y * n + x] = maps.projectionIssues[yy * n + xx];
                     cell = -step - 1;
                     break;
                 }
@@ -463,7 +498,7 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
                                               : nullptr,
                               maps.mask.rgb.empty() ? nullptr : maps.mask.at(x, y));
                 }
-                paint(f, hood[index], p, edges, recipe.seed, maps.base.at(x, y), maps.orm.at(x, y));
+                paint(f, hood[index], p, edges, position.y, maps.base.at(x, y), maps.orm.at(x, y));
                 if (recipe.decals && recipe.decals->masks[index]) {
                     float h = project(*recipe.decals, index, p, normal, pitch[index], maps.base.at(x, y),
                                       maps.orm.at(x, y), counts[start].decals, maps.review.at(x, y)[1]);
@@ -473,7 +508,7 @@ Maps bake(const Model &model, const Recipe &recipe, Json &stats) {
                 if (f.dirt > 0) {
                     float amount =
                         deposit(f, p, edges, visibility.empty() ? 1 : visibility[y * n + x] / 255.f,
-                                recipe.seed, maps.base.at(x, y), maps.orm.at(x, y));
+                                maps.base.at(x, y), maps.orm.at(x, y));
                     if (!deposits.empty())
                         deposits[y * n + x] = byte(amount);
                 }

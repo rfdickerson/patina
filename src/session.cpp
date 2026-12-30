@@ -113,6 +113,17 @@ Json warnings(const Source &source, const Json &atlas) {
         warn("undersampledTexels", atlas.at("relief").value("undersampledTexels", 0u),
              "See atlas.undersampledByPart for layer edits and channel=issues for red areas. Dry-run "
              "proposed widths.");
+    if (atlas.contains("projection")) {
+        const auto &rays = atlas.at("projection");
+        warn("unmatchedProjectionParts", rays.at("unmatchedParts").size(),
+             "See atlas.projection.unmatchedParts. Restore matching full paths in high_source.");
+        warn("projectionMisses", rays.value("missedTexels", 0u),
+             "See atlas.projection.byPart and magenta areas in channel=issues. Check part paths, "
+             "alignment and cage_m.");
+        warn("crossPartProjectionHits", rays.value("crossPartTexels", 0u),
+             "Cyan areas in channel=issues sampled a different part path. Check atlas.projection.byPart "
+             "and use match_parts for paired meshes.");
+    }
     if (atlas.contains("maskTexels"))
         for (const auto &[index, count] : atlas.at("maskTexels").items())
             if (count == 0)
@@ -129,10 +140,49 @@ void describeProjection(const Projection &projection, Json &report) {
         report["cage_m"] = projection.distance;
         report["match_parts"] = projection.matchParts;
         report["highTriangles"] = projection.high->triangles.size();
+        if (projection.maxProjectionMiss)
+            report["max_projection_miss"] = *projection.maxProjectionMiss;
     }
 }
 
-void prepare(Source &source, const Recipe &recipe) {
+Json checkPairs(const Model &low, const Projection &projection, bool full) {
+    if (!projection.matchParts)
+        return Json::array();
+    std::set<std::string_view> donors, missing;
+    for (const auto &part : projection.high->parts)
+        donors.insert(part.path);
+    bool paired = false;
+    for (const auto &part : low.parts) {
+        if (donors.contains(part.path))
+            paired = true;
+        else
+            missing.insert(part.path);
+    }
+    if (!missing.empty() && ((!paired && full) || projection.maxProjectionMiss))
+        throw invalid_argument("No high_source matches for '" + std::string(*missing.begin()) +
+                               "'. Check full part paths with match_parts enabled.");
+    return missing;
+}
+
+void checkProjectionLimit(const Json &rays, double limit) {
+    // A global hit rate can hide the complete loss of a small part. Report the worst offender.
+    const auto &parts = rays.at("byPart");
+    auto worst = parts.end();
+    double largest = limit;
+    for (auto it = parts.begin(); it != parts.end(); ++it) {
+        auto &fraction = it->at("missFraction");
+        if (!fraction.is_null() && fraction.get<double>() > largest) {
+            largest = fraction.get<double>();
+            worst = it;
+        }
+    }
+    if (worst != parts.end())
+        throw invalid_argument("Projection miss fraction " + Json(largest).dump() + " for '" +
+                               worst.key() + "' exceeds max_projection_miss " + Json(limit).dump() +
+                               ". Inspect channel=issues and check alignment or cage_m.");
+}
+
+void prepare(Source &source, const Recipe &recipe, bool writeScene = false) {
     // A failed unwrap can leave partial UVs. Invalidate the key first, including for dry runs.
     if (source.uvResolution != recipe.resolution || source.uvSettings != recipe.uv) {
         source.uvResolution = 0;
@@ -141,7 +191,8 @@ void prepare(Source &source, const Recipe &recipe) {
         source.uvSettings = recipe.uv;
         source.uvResolution = recipe.resolution;
     }
-    if (recipe.normals && !source.hasTangents) {
+    const bool replaceTangents = writeScene && !source.model.sourceUvs && source.model.sourceTangents;
+    if ((recipe.normals || replaceTangents) && !source.hasTangents) {
         tangents(source.model);
         source.hasTangents = true;
     }
@@ -332,10 +383,16 @@ Result Session::call(const std::string &name, const Json &args) {
         high.model.bin = Bytes{};
         projection.high = std::make_shared<Model>(std::move(high.model));
     }
-    if (!projection.high && (args.contains("cage_m") || args.contains("match_parts")))
-        throw invalid_argument("cage_m and match_parts require high_source");
+    if (!projection.high && (args.contains("cage_m") || args.contains("match_parts") ||
+                             args.contains("max_projection_miss")))
+        throw invalid_argument("cage_m, match_parts and max_projection_miss require high_source");
     projection.distance = args.value("cage_m", projection.distance);
     projection.matchParts = args.value("match_parts", projection.matchParts);
+    if (args.contains("max_projection_miss")) {
+        projection.maxProjectionMiss = args.at("max_projection_miss").get<double>();
+        if (*projection.maxProjectionMiss == 1)
+            projection.maxProjectionMiss.reset();
+    }
     auto &source = *state.source;
     auto &model = source.model;
     Result result{summary(source), {}};
@@ -391,6 +448,7 @@ Result Session::call(const std::string &name, const Json &args) {
         report["decals"] = recipe.decals->matches;
     report["resolution"] = recipe.resolution;
     Delivery plan;
+    plan.configureGodot(model, recipe.uv, args, report);
     plan.render = name == "preview" || args.value("preview", false);
     if (name == "eval") {
         report["changes"] =
@@ -458,7 +516,14 @@ Result Session::call(const std::string &name, const Json &args) {
     auto previewMap = meshIndex(args.value("channel", "shaded"));
     if (previewMap < MeshCount)
         recipe.mesh.set(previewMap);
-    prepare(source, recipe);
+    const bool full = rebind || lint || args.value("strict", false) || plan.render ||
+                      plan.requiresMaps || projection.maxProjectionMiss ||
+                      args.contains("max_projection_miss");
+    auto unmatched = checkPairs(model, projection, full);
+    const bool writeScene =
+        !plan.package.empty() ||
+        std::ranges::any_of(plan.files, [](const auto &file) { return file.second == Product::Scene; });
+    prepare(source, recipe, writeScene);
     Maps before;
     bool compareDds = args.value("compare", "") == "dds";
     if (args.contains("mip") || compareDds) {
@@ -508,19 +573,20 @@ Result Session::call(const std::string &name, const Json &args) {
         before = bake(model, original, layout);
     }
     Json atlas = source.layout;
-    bool full = rebind || lint || args.value("strict", false) || plan.render || plan.requiresMaps;
     if (full) {
         bool hit =
             lastBake.source.lock() == state.source && lastBake.recipe == state.recipe &&
             (recipe.maskView < 0 || lastBake.maps.maskStride || lastBake.maskView == recipe.maskView) &&
             lastBake.mesh == recipe.mesh && lastBake.art == state.art &&
-            lastBake.projection == projection;
+            lastBake.projection.sameSampling(projection);
         if (!hit) {
             auto maps = bake(model, recipe, atlas);
             lastBake = {state.source, state.recipe,    state.art,       projection,
                         recipe.mesh,  recipe.maskView, std::move(maps), atlas};
         } else
             atlas = lastBake.atlas;
+        if (projection.maxProjectionMiss)
+            checkProjectionLimit(atlas.at("projection"), *projection.maxProjectionMiss);
         if (recipe.maskView >= 0 && lastBake.maps.maskStride &&
             (lastBake.maps.mask.rgb.empty() || lastBake.maskView != recipe.maskView)) {
             auto &maps = lastBake.maps;
@@ -535,6 +601,8 @@ Result Session::call(const std::string &name, const Json &args) {
         if (name != "bake")
             report["cacheHit"] = hit;
     }
+    if (projection.high)
+        atlas["projection"]["unmatchedParts"] = std::move(unmatched);
     report["checked"] = full ? "texels" : "layout";
     report["lint"] = warnings(source, atlas);
     report["atlas"] = std::move(atlas);

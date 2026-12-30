@@ -1,0 +1,24 @@
+settings resolution=4096 seed=88 ao_radius_m=.023 ao_samples=10 uv_padding=3
+paint lacquer material=Enamel color=#FF6422 substrate=#B89262 metallic=.12 roughness=.24 wear=.73 grime=.35 grain=.24 scratches=.42 width_m=.003 scale_m=.011 bump_m=.00004
+paint vanilla material=Ivory color=#FFE6AC substrate=#866445 metallic=.03 roughness=.49 wear=.57 grime=.37 grain=.26 scratches=.33 width_m=.0025 scale_m=.011 bump_m=.00002
+paint midnight material=Graphite color=#12414C substrate=#929587 metallic=.37 roughness=.52 wear=.46 grime=.22 grain=.21 scratches=.29 width_m=.0015 scale_m=.007
+paint vulcanized material=Rubber color=#112329 substrate=#433D31 roughness=.81 wear=.28 grime=.62 grain=.59 width_m=.001 scale_m=.011 bump_m=.00006
+paint alloy material=Steel color=#A8B3B1 metallic=.92 roughness=.23 scratches=.58 grime=.46 grain=.32 width_m=.002 scale_m=.01
+paint trim material=Brass color=#EDB964 metallic=.86 roughness=.26 scratches=.44 grime=.35 grain=.22 width_m=.0015 scale_m=.006
+paint vermilion material=Pointer color=#FF3E10 metallic=.09 roughness=.26
+paint scale part=scale_plate color=#145656 metallic=.21 roughness=.18
+mask corners op=curvature mask_range=[.065,.57]
+mask flaking op=noise seed=27 scale_m=.007 threshold=.54 falloff=.09
+mask edges op=multiply a=corners b=flaking
+mask coated op=select material=Enamel
+mask chips op=multiply a=edges b=coated
+paint primer all=true use_mask=chips color=#666860 metallic=.73 roughness=.49 opacity=.91
+decal emblem part=badge kind=text axis=-z text="COAST 88" size_m=[.075,.012] color=#FFFADE height_m=.0002
+decal fm part=scale_plate kind=text axis=-z text="88  93  98  103  108" size_m=[.086,.006] center=[.5,.24] color=#FFF3C5
+decal band_name part=scale_plate kind=text axis=-z text="FM  MHZ" size_m=[.034,.005] center=[.34,.8] color=#FFCC6A
+decal low part=console kind=text axis=-z text="VOL" size_m=[.016,.005] center=[.26,.953] color=#FFD484
+decal high part=console kind=text axis=-z text="TONE" size_m=[.021,.005] center=[.74,.953] color=#FFD484
+decal output part=earphone kind=text axis=-x text="PHONES" size_m=[.034,.007] center=[.5,.8] color=#FFD88E
+decal tuner part=console kind=text axis=-z text="FM" size_m=[.014,.009] center=[.875,.49] color=#FFE8AD
+decal model part=serial kind=text axis=z text="COAST 88" size_m=[.083,.012] center=[.5,.32] color=#103744
+decal cells part=serial kind=text axis=z text="6V   4 X AA" size_m=[.072,.006] center=[.5,.73] color=#103744

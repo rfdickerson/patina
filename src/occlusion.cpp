@@ -1,6 +1,7 @@
 #include "occlusion.hpp"
 
 #include <atomic>
+#include <limits>
 #include <numbers>
 #include <map>
 #include <stdexcept>
@@ -63,8 +64,8 @@ struct Node {
         lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
         hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
     }
-    bool intersects(Vec3 origin, Vec3 inverse, float limit) const {
-        Vec3 a = (lo - origin) * inverse, b = (hi - origin) * inverse;
+    bool intersects(Vec3 origin, Vec3 inverse, float limit, Vec3 pad) const {
+        Vec3 a = (lo - origin - pad) * inverse, b = (hi - origin + pad) * inverse;
         float nearT = std::max(std::min(a.x, b.x), std::max(std::min(a.y, b.y), std::min(a.z, b.z)));
         float farT = std::min(std::max(a.x, b.x), std::min(std::max(a.y, b.y), std::max(a.z, b.z)));
         return nearT <= farT && nearT < limit && farT > 0;
@@ -132,7 +133,8 @@ class BVH : public DistanceField {
         return std::sqrt(best);
     }
 
-    template <class Visit> float trace(Vec3 origin, Vec3 direction, float radius, Visit visit) const {
+    template <class Visit>
+    float trace(Vec3 origin, Vec3 direction, float radius, Visit visit, Vec3 pad = {}) const {
         auto inv = [](float d) { return d == 0 ? 1.e30f : 1.f / d; };
         Vec3 inverse{inv(direction.x), inv(direction.y), inv(direction.z)};
         // Median splits bound depth by the bit width of the facet count.
@@ -141,7 +143,7 @@ class BVH : public DistanceField {
         float limit = radius;
         while (pending) {
             const auto &n = nodes[stack[--pending]];
-            if (!n.intersects(origin, inverse, limit))
+            if (!n.intersects(origin, inverse, limit, pad))
                 continue;
             if (!n.count) {
                 stack[pending++] = n.first;
@@ -160,6 +162,37 @@ class BVH : public DistanceField {
         });
     }
 };
+
+// A conservative texel can land exactly on an edge. Once rounded to a float world
+// position it may be outside both adjacent faces. Retry misses in the donor's
+// coordinate frame, reconstructing the point from the original barycentric weights.
+double preciseHit(const Triangle &low, Vec3 w, const Triangle &high, Vec3 direction, Vec3 &weights) {
+    using Point = std::array<double, 3>;
+    auto local = [&](Vec3 v) -> Point {
+        auto a = high.p[0];
+        return {double(v.x) - a.x, double(v.y) - a.y, double(v.z) - a.z};
+    };
+    auto det = [](Point a, Point b, Point c) {
+        return a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) +
+               a[2] * (b[0] * c[1] - b[1] * c[0]);
+    };
+    // Solve p + t*d = u*a + v*b for the signed distance and the two
+    // donor coordinates. Keeping p on the low face avoids subtracting the cage.
+    Point a = local(high.p[1]), b = local(high.p[2]), d{direction.x, direction.y, direction.z};
+    double denom = det(a, d, b);
+    if (denom == 0)
+        return std::numeric_limits<double>::infinity();
+    Point p = local(low.p[0]), q = local(low.p[1]), r = local(low.p[2]);
+    double sum = double(w.x) + w.y + w.z;
+    for (int i = 0; i < 3; ++i)
+        p[i] = (p[i] * w.x + q[i] * w.y + r[i] * w.z) / sum;
+    double u = det(p, d, b) / denom, v = det(d, p, a) / denom;
+    constexpr double epsilon = 1e-10; // Barycentric roundoff, independent of model scale.
+    if (u < -epsilon || v < -epsilon || u + v > 1 + epsilon)
+        return std::numeric_limits<double>::infinity();
+    weights = {float(1 - u - v), float(u), float(v)};
+    return det(b, p, a) / denom;
+}
 
 class Projector final : public NormalProjector {
     const Model &high;
@@ -181,25 +214,47 @@ class Projector final : public NormalProjector {
         }
     }
 
-    Vec3 sample(Vec3 position, Vec3 normal, int part) const override {
+    NormalHit sample(Vec3 position, Vec3 normal, const Triangle &face, Vec3 weights) const override {
         // Cast from the outer cage so raised details win over their backing surface.
         Vec3 origin = position + normal * distance;
         Vec3 direction = normal * -1;
-        Vec3 result{};
+        NormalHit result;
+        auto matches = [&](const Triangle &t) {
+            return lowKeys.empty() || lowKeys[face.part] == highKeys[t.part];
+        };
+        auto accept = [&](const Triangle &t, Vec3 w) {
+            auto n = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
+            if (dot(n, normal) <= 0)
+                return false;
+            result = {n, t.part};
+            return true;
+        };
         tree.trace(origin, direction, distance * 2, [&](const Facet &f, float limit) {
             const Triangle &t = high.triangles[f.id];
-            if (!lowKeys.empty() && lowKeys[part] != highKeys[t.part])
+            if (!matches(t))
                 return limit;
             Vec3 w;
             float hit = f.hit(origin, direction, limit, &w);
-            if (hit == limit)
-                return limit;
-            Vec3 n = normalize(t.n[0] * w.x + t.n[1] * w.y + t.n[2] * w.z);
-            if (dot(n, normal) <= 0)
-                return limit;
-            result = n;
-            return hit;
+            return hit < limit && accept(t, w) ? hit : limit;
         });
+        if (result.part < 0) {
+            // Pad only the broad-phase boxes. The signed distance from the
+            // low surface must still be strictly inside the original cage.
+            float pad = 8 * std::numeric_limits<float>::epsilon() * (length(position) + distance);
+            double best = distance;
+            tree.trace(origin, direction, distance * 2,
+                       [&](const Facet &f, float limit) {
+                           const auto &t = high.triangles[f.id];
+                           if (!matches(t))
+                               return limit;
+                           Vec3 w;
+                           double hit = preciseHit(face, weights, t, direction, w);
+                           if (hit > -distance && hit < best && accept(t, w))
+                               best = hit;
+                           return limit;
+                       },
+                       {pad, pad, pad});
+        }
         return result;
     }
 };

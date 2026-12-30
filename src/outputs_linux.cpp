@@ -146,7 +146,8 @@ void Outputs::add(const Path &absolute, Bytes data) {
     auto p = absolute.lexically_normal();
     auto ext = asciiLower(p.extension().u8string());
     if (!p.is_absolute() || p.native().find('\0') != std::string::npos ||
-        (ext != u8".png" && ext != u8".json" && ext != u8".glb" && ext != u8".dds"))
+        (ext != u8".png" && ext != u8".json" && ext != u8".glb" && ext != u8".dds" &&
+         p.filename() != "patina_import.gd"))
         throw std::invalid_argument("Expected an absolute .png, .json, .dds or .glb output path");
 
     // Keep output batches portable to case-insensitive filesystems.

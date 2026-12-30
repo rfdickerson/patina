@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(Patina VERSION 0.7.0 LANGUAGES CXX)
+project(Patina VERSION 1.0.0 LANGUAGES CXX)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_path(STB_INCLUDE stb_image_write.h PATH_SUFFIXES stb REQUIRED)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -33,7 +33,21 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sculta_mcp.py" "$<TARGET_FILE:patina>")
   add_test(NAME patina_contract COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_patina.py" "$<TARGET_FILE:patina>")
-  set_tests_properties(patina_mcp patina_sculta_mcp patina_contract PROPERTIES TIMEOUT 120)
+  add_test(NAME patina_godot_glb COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_godot_glb.py" "$<TARGET_FILE:patina>")
+  add_test(NAME patina_projection COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_projection_diagnostics.py" "$<TARGET_FILE:patina>")
+  add_test(NAME patina_materials COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_smart_materials.py" "$<TARGET_FILE:patina>")
+  set_tests_properties(patina_mcp patina_sculta_mcp patina_contract patina_godot_glb
+    patina_projection patina_materials PROPERTIES TIMEOUT 120)
+  set(PATINA_GODOT_EXECUTABLE "" CACHE FILEPATH "Optional Godot 4 editor for headless import tests")
+  if(PATINA_GODOT_EXECUTABLE)
+    add_test(NAME patina_godot_import COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_godot_import.py" "$<TARGET_FILE:patina>"
+      "${PATINA_GODOT_EXECUTABLE}")
+    set_tests_properties(patina_godot_import PROPERTIES TIMEOUT 180)
+  endif()
 endif()
 
 # Emit a local configuration snippet. The build never edits the user's MCP clients.
@@ -44,11 +58,13 @@ args = ['mcp', '--root', '${CMAKE_CURRENT_SOURCE_DIR}']
 ")
 
 install(TARGETS patina RUNTIME DESTINATION .)
-install(FILES README.md ROADMAP.md AGENT_GUIDE.md DESTINATION .)
+install(FILES README.md ROADMAP.md AGENT_GUIDE.md RELEASING.md vcpkg.json DESTINATION .)
+install(DIRECTORY tests scripts DESTINATION . FILES_MATCHING PATTERN "*.py" PATTERN "*.gd"
+        PATTERN "__pycache__" EXCLUDE)
 foreach(codec IN ITEMS bc7enc bcdec)
   install(FILES third_party/${codec}/LICENSE DESTINATION licenses RENAME "${codec}.txt")
 endforeach()
-install(DIRECTORY examples docs DESTINATION .)
+install(DIRECTORY examples docs DESTINATION . PATTERN ".godot" EXCLUDE PATTERN "__pycache__" EXCLUDE)
 install(FILES third_party/nlohmann-json.txt third_party/stb.txt DESTINATION licenses)
 set(CPACK_PACKAGE_CHECKSUM SHA256)
 set(CPACK_GENERATOR ZIP)

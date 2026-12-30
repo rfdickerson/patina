@@ -1,4 +1,4 @@
-"""Render the website examples with Patina and Sculta. Run from the repo root."""
+"""Render the website’s Rook finishes with Patina and Sculta. Run from the repo root."""
 import json
 from pathlib import Path
 import shutil
@@ -68,7 +68,3 @@ with tempfile.TemporaryDirectory(dir='build') as work:
         code = finish(style)
         render(base/'rook-12.sculta','rook-'+style,'--code',code,'--view','low-iso')
         (docs/f'rook-{style}.txt').write_text(code)
-    edit = 'set signal color=#18D3CD\nset ground mask_range=[3,0.22]'
-    render('examples/relay.glb','relay-revised','--recipe','examples/relay.json',
-           '--code',edit,'--out',temp/'relay-revised.json','--out',temp/'relay-revised.glb')
-    shutil.copyfile(temp/'relay-revised.json',docs/'relay-revised.json')

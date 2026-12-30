@@ -1,0 +1,46 @@
+settings seed=1957 resolution=4096 uv_mode=smart uv_padding=3 ao_radius_m=.82 ao_samples=12
+paint porcelain material=Porcelain color=#FFF1CE roughness=.36 metallic=.06 width_m=.066 grain=.17 grime=.16 scale_m=.26
+paint racing_red material=Vermilion color=#EA3625 metallic=.19 roughness=.31 width_m=.043 wear=.26 scratches=.16 grain=.17 grime=.19 scale_m=.18
+paint turquoise material=Lagoon color=#0AB6AA metallic=.18 roughness=.34 width_m=.055 wear=.24 grain=.22 grime=.2 scale_m=.24
+paint shadow material=Petrol color=#10353E metallic=.37 roughness=.38 width_m=.04 wear=.28 grime=.24 grain=.17
+paint sunburst material=Marigold color=#FFB425 metallic=.14 roughness=.34 width_m=.038 wear=.27 grime=.24
+paint porcelain_trim material=Ivory color=#FFF4D3 metallic=.06 roughness=.29 grain=.08
+paint windows material=Glass color=#50889A metallic=.02 roughness=.15
+paint upper_glass material=Transom color=#72A6AB metallic=.03 roughness=.19
+paint lift_yellow material=Ochre color=#FFAD13 metallic=.24 roughness=.39 width_m=.063 wear=.23 scratches=.29 grain=.3 grime=.34
+paint hardwood material=Timber color=#C58143 metallic=0 roughness=.56 grain=.55 scale_m=.146 grime=.39
+paint lighting material=TubeLight color=#FFF5D8 roughness=.31
+paint polished material=Chrome color=#D0DFDE metallic=.88 roughness=.2 width_m=.046 scratches=.16 grime=.24
+paint galvanized material=Steel color=#7A8B8C metallic=.68 roughness=.4 grain=.35 scratches=.4 width_m=.04 wear=.34 grime=.34
+paint tires material=Rubber color=#212533 roughness=.76 metallic=0 grain=.32 dirt=.25 scale_m=.1
+paint hardstand material=Concrete color=#B6AC98 roughness=.79 grain=.65 scale_m=.31 bump_m=.004 grime=.27 dirt=.22 width_m=.07
+paint work_floor part=WorkshopFloor color=#898983 panel_m=1.59 seam_m=.058 recess_m=.006 dirt=.41
+paint paving part=Concrete panel_m=3.58 seam_m=.05 recess_m=.009 panel_offset_m=[1.8,0,1.65]
+paint tar material=Asphalt color=#293438 roughness=.87 grain=.62 scale_m=.22 bump_m=.003
+paint membrane material=Roof color=#7A8684 roughness=.74 grain=.44 scale_m=.24 bump_m=.002 dirt=.38
+mask aged op=select material=Lagoon
+mask red op=select material=Vermilion
+mask enamel op=max a=aged b=red
+mask edges op=curvature mask_range=[.23,.76]
+mask nicks op=noise seed=63 scale_m=.127 threshold=.61 falloff=.075
+mask scuffs op=multiply a=edges b=nicks
+mask chips op=multiply a=scuffs b=enamel
+mask ground op=height mask_range=[1.46,.21]
+mask clouds op=noise seed=25 scale_m=.56 mask_range=[.22,.74]
+mask spray op=multiply a=ground b=clouds
+mask shade op=ao invert=true mask_range=[.16,.97]
+mask oil op=multiply a=shade b=clouds
+mask stains op=noise seed=44 scale_m=.822 threshold=.729 falloff=.09
+mask sky op=height mask_range=[1.06,2.76]
+paint sky_bounce material=Glass use_mask=sky color=#629EAC opacity=.71
+paint primer all=true use_mask=chips color=#7D8980 metallic=.57 roughness=.46 opacity=.68
+paint dust material=Lagoon use_mask=spray color=#644C33 roughness=.78 metallic=.04 opacity=.44
+paint splash material=Vermilion use_mask=spray color=#783522 roughness=.69 metallic=.03 opacity=.54
+paint tracks material=Concrete use_mask=stains color=#66564B roughness=.52 opacity=.42
+paint grease material=Concrete use_mask=oil color=#332F2A roughness=.46 opacity=.94
+decal rate part=Price kind=text text="29.9" color=#203947 axis=z size_m=[1.56,.475]
+decal reverse_rate part=Price kind=text text="29.9" color=#203947 axis=-z size_m=[1.56,.475]
+decal open part=Hours kind=text text=OPEN color=#FFB745 axis=z size_m=[1.04,.32]
+decal air part=Air kind=text text=AIR color=#FFEDBB axis=z size_m=[.462,.144]
+decal whitewalls part=Tires kind=text text=TIRES color=#FFF7C8 axis=x size_m=[1.34,.243]
+decal oil_sign part=OilSign kind=text axis=-x text=OIL color=#FFF3CF size_m=[.7,.306]

@@ -25,6 +25,17 @@ For MCP, send the model code with `_low = 1` to Sculta’s `eval` with `scene=tr
 {"high_source":"examples/rook-12/rook-12.sculta","match_parts":true,"cage_m":0.04,"resolution":2048,"view":"low-iso","out":"out/rook-study-lod/baked"}
 ```
 
+### Projection review
+
+| Full detail · 55,336 triangles | Game mesh · 28,072 triangles | Issues on the game mesh |
+| --- | --- | --- |
+| ![Rook under studio lighting](../../docs/demos/rook-high.png) | ![Rook with projected normals under the same light](../../docs/demos/rook-low.png) | ![Missed samples in magenta around the wheels and fine detail in red](../../docs/demos/rook-issues.png) |
+| 22.04 s · 345 MiB peak | 16.77 s · 262 MiB peak | 3,775 misses · 0 cross-part hits |
+
+These single Patina 1.0 runs on an Intel Core Ultra 7 258V with Fedora Linux 45 used the 2048² atlas, three pixels of padding, `finish.txt`, a 1000px low-iso preview, a normal PNG and a textured GLB. The game mesh keeps the front panel seams and the claw markings. The lens rim and round joints have more angular silhouettes. All 32 decals sampled paint on both meshes. The smallest coverage was 143 texels on the original and 158 on the game mesh.
+
+The matched 40 mm cage hit 2,341,562 of 2,345,337 rays. The track belts account for 1,712 misses and the rim flange for 1,098, or 9.54% of the flange’s samples. The other warnings are separate. Red highlights detail narrower than the texture sampling allows, and eight triangles on the game mesh lack a dedicated texel. Keep the same recipe and padding when switching to `--channel issues` to reproduce this view.
+
 ## Rebuild with MCP
 
 Start both servers with the repository as their shared root. Send the contents of [rook-12.sculta](rook-12.sculta) as `code` to Sculta’s `eval` with `scene=true`, `strict=true` and `out=["out/rook-study/source.glb"]`.

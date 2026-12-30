@@ -1,6 +1,7 @@
 #include "patina.hpp"
 
 #include <bit>
+#include <charconv>
 #include <cstring>
 #include <fstream>
 #include <map>
@@ -210,6 +211,7 @@ void addPart(Model &m, Part part, const Transform &world) {
                 !primitive.contains("extensions"),
             "expected uncompressed static triangle primitives");
     const auto &attrs = primitive.at("attributes");
+    m.sourceTangents |= attrs.contains("TANGENT");
     Accessor positions(m.doc, m.bin, attrs.at("POSITION"));
     std::optional<Accessor> normals, colors;
     if (attrs.contains("COLOR_0"))
@@ -335,6 +337,7 @@ template <class T> void append(Bytes &dst, T value) {
 struct Writer {
     Json doc;
     Bytes bin;
+    GodotSettings godot;
 
     size_t view(const Bytes &data, int target = 0, size_t stride = 0) {
         align4(bin);
@@ -395,7 +398,8 @@ struct Writer {
             append(indexData, it->second);
         }
         Json attrs = Json::object();
-        for (auto &[key, id] : dst.at("attributes").items()) {
+        const auto &sourceAttrs = dst.at("attributes");
+        for (auto &[key, id] : sourceAttrs.items()) {
             if (model.sourceUvs && key == "TEXCOORD_0")
                 continue; // Re-emitted as the active atlas below.
             if (world && key == "TANGENT")
@@ -405,13 +409,9 @@ struct Writer {
             Bytes data(stride * original.size());
             for (size_t i = 0; i < original.size(); ++i)
                 std::memcpy(data.data() + stride * i, a.at(original[i]), a.width);
-            // Keep existing sets and insert the new atlas at TEXCOORD_0.
             auto name = key;
-            if (!model.sourceUvs && key.starts_with("TEXCOORD_")) {
-                auto channel = std::stoul(key.substr(9));
-                require(channel < UINT32_MAX, "invalid UV channel");
-                name = "TEXCOORD_" + std::to_string(1 + channel);
-            }
+            if (!model.sourceUvs && key.starts_with("TEXCOORD_"))
+                name = godot.outputUv(key, sourceAttrs);
             // A shared source accessor may include vertices unused by this
             // primitive. The remapped accessor only references vertices in use.
             auto meta = a.source;
@@ -472,6 +472,19 @@ struct Writer {
     }
 };
 } // namespace
+
+std::string GodotSettings::outputUv(std::string_view name, const Json &attributes) const {
+    // Generated paint occupies set 0. Godot reads lightmaps from set 1.
+    uint32_t input;
+    auto suffix = name.substr(std::string_view("TEXCOORD_").size());
+    auto end = suffix.data() + suffix.size();
+    auto [ptr, ec] = std::from_chars(suffix.data(), end, input);
+    require(ec == std::errc{} && ptr == end && input < UINT32_MAX, "invalid UV channel");
+    if (enabled && input <= unsigned(lightmapUv) &&
+        attributes.contains("TEXCOORD_" + std::to_string(lightmapUv)))
+        return input == unsigned(lightmapUv) ? "TEXCOORD_1" : "TEXCOORD_" + std::to_string(input + 2);
+    return "TEXCOORD_" + std::to_string(input + 1);
+}
 
 Model readGlb(const Path &path) {
     std::ifstream file(path, std::ios::binary | std::ios::ate);
@@ -573,15 +586,16 @@ void tangents(Model &model) {
     }
 }
 
-Bytes writeGlb(const Model &model, const Bytes &basePng, const Bytes &ormPng, const Bytes &normalPng) {
-    Writer writer{model.doc, {}};
+Bytes writeGlb(const Model &model, const Bytes &basePng, const Bytes &ormPng, const Bytes &normalPng,
+               GodotSettings godot) {
+    Writer writer{model.doc, {}, godot};
     auto &doc = writer.doc;
     doc["accessors"] = Json::array();
     doc["bufferViews"] = Json::array();
     auto &meshes = doc.at("meshes");
     std::vector<bool> used(meshes.size());
     std::vector<Transform> world;
-    if (!normalPng.empty()) {
+    if (!normalPng.empty() || (!model.sourceUvs && model.sourceTangents)) {
         world.resize(doc.at("nodes").size());
         auto visit = [&](auto &&self, size_t i, const Transform &parent) -> void {
             const auto &node = doc.at("nodes").at(i);
@@ -605,12 +619,15 @@ Bytes writeGlb(const Model &model, const Bytes &basePng, const Bytes &ormPng, co
             used[part.mesh] = true;
         }
         auto &dst = meshes.at(natural(ref)).at("primitives").at(part.primitive);
-        writer.primitive(model, part, dst, world.empty() ? nullptr : &world.at(part.node));
+        // UV0 changes invalidate imported tangents even on a paint-only export.
+        const bool frame =
+            !normalPng.empty() || (!model.sourceUvs && dst.at("attributes").contains("TANGENT"));
+        writer.primitive(model, part, dst, frame ? &world.at(part.node) : nullptr);
     }
     require(std::find(used.begin(), used.end(), false) == used.end(), "unreferenced source mesh");
-    // Do not request automatic mipmaps across unrelated atlas islands.
+    // Keep the default sampler free of automatic cross-island mip filtering.
     doc["samplers"].push_back(
-        {{"wrapS", 33071}, {"wrapT", 33071}, {"magFilter", 9729}, {"minFilter", 9729}});
+        {{"wrapS", 33071}, {"wrapT", 33071}, {"magFilter", 9729}, {"minFilter", godot.minFilter()}});
     writer.texture("Patina Base Color", basePng);
     writer.texture("Patina ORM", ormPng);
     if (!normalPng.empty())

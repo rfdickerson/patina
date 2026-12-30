@@ -80,15 +80,34 @@ bool matchesSurface(const Json &select, const Triangle &tri) {
                                                tri.surface.empty() ? "other" : tri.surface);
 }
 
-constexpr std::array scalarFields = {&Finish::metallic, &Finish::roughness, &Finish::grain,
-                                     &Finish::wear,     &Finish::grime,     &Finish::scratches,
-                                     &Finish::heat,     &Finish::dirt};
-constexpr std::array paintKeys = {"color", "substrate", "metallic",  "roughness", "grain",
-                                  "wear",  "grime",     "scratches", "heat",      "dirt"};
+// Each entry owns a bit in MaskStep::fields. The first two blend as linear RGB.
+struct PaintProperty {
+    const char *key;
+    float Finish::*scalar{};
+};
+constexpr auto paintProperties = std::to_array<PaintProperty>({
+    {"color"},
+    {"substrate"},
+    {"metallic", &Finish::metallic},
+    {"roughness", &Finish::roughness},
+    {"substrate_metallic", &Finish::substrateMetallic},
+    {"substrate_roughness", &Finish::substrateRoughness},
+    {"grain", &Finish::grain},
+    {"wear", &Finish::wear},
+    {"grime", &Finish::grime},
+    {"scratches", &Finish::scratches},
+    {"heat", &Finish::heat},
+    {"dirt", &Finish::dirt},
+    {"chips", &Finish::chips},
+    {"oxide", &Finish::oxide},
+    {"grease", &Finish::grease},
+    {"mud", &Finish::mud},
+});
+static_assert(paintProperties.size() <= 16);
 uint16_t paintFields(const Json &layer) {
     uint16_t bits = 0;
-    for (size_t k = 0; k < paintKeys.size(); ++k)
-        if (layer.contains(paintKeys[k]))
+    for (size_t k = 0; k < paintProperties.size(); ++k)
+        if (layer.contains(paintProperties[k].key))
             bits |= uint16_t(1u << k);
     return bits;
 }
@@ -101,9 +120,10 @@ void applyFinish(Finish &f, const Json &l, uint8_t layer) {
         f.color = color(l.at("color"));
     if (l.contains("substrate"))
         f.substrate = color(l.at("substrate"));
-    for (size_t k = 0; k < scalarFields.size(); ++k) {
-        auto &v = f.*scalarFields[k];
-        v = l.value(paintKeys[k + 2], v);
+    for (size_t k = 2; k < paintProperties.size(); ++k) {
+        auto [key, member] = paintProperties[k];
+        auto &v = f.*member;
+        v = l.value(key, v);
     }
     if (l.contains("seam_m"))
         f.seamLayer = layer;
@@ -111,6 +131,7 @@ void applyFinish(Finish &f, const Json &l, uint8_t layer) {
         f.rivetLayer = layer;
     if (l.contains("scale_m"))
         f.scaleLayer = layer;
+    f.seed = l.value("seed", f.seed);
     f.scale = l.value("scale_m", f.scale);
     f.width = l.value("width_m", f.width);
     f.panel_m = l.value("panel_m", f.panel_m);
@@ -133,10 +154,11 @@ void blendFinish(Finish &f, const Finish &target, uint16_t fields, float weight)
         f.color = mix(f.color, target.color, weight);
     if (fields & 2)
         f.substrate = mix(f.substrate, target.substrate, weight);
-    for (size_t k = 0; k < scalarFields.size(); ++k)
-        if (fields & (4u << k)) {
-            auto &v = f.*scalarFields[k];
-            v += (target.*scalarFields[k] - v) * weight;
+    for (size_t k = 2; k < paintProperties.size(); ++k)
+        if (fields & (1u << k)) {
+            auto member = paintProperties[k].scalar;
+            auto &v = f.*member;
+            v += (target.*member - v) * weight;
         }
 }
 
@@ -187,6 +209,75 @@ Json uvSchema() {
           {"description", "Target atlas density in texels/m. Zero fits automatically."}}}};
 }
 
+// Use the same plain layer values for discovery and baking. A preset replaces
+// the finish while preserving the selected geometry's relief, axis and seed.
+const Json &materialPresets() {
+    static const Json library = [] {
+        Json defaults = {{"chipped_enamel",
+                          {{"color", "#EFA632"},
+                           {"metallic", 0},
+                           {"roughness", .36},
+                           {"substrate", "#555D60"},
+                           {"substrate_metallic", .94},
+                           {"substrate_roughness", .42},
+                           {"grain", .27},
+                           {"wear", .94},
+                           {"chips", .95},
+                           {"scratches", .32},
+                           {"grime", .32},
+                           {"scale_m", .12},
+                           {"width_m", .025}}},
+                         {"oxidized_aluminum",
+                          {{"color", "#A3B1BC"},
+                           {"metallic", .93},
+                           {"roughness", .38},
+                           {"substrate", "#D6DADD"},
+                           {"substrate_metallic", .98},
+                           {"substrate_roughness", .25},
+                           {"grain", .55},
+                           {"wear", .75},
+                           {"oxide", .92},
+                           {"scratches", .52},
+                           {"grime", .21},
+                           {"scale_m", .14},
+                           {"width_m", .019}}},
+                         {"greased_steel",
+                          {{"color", "#717981"},
+                           {"metallic", .96},
+                           {"roughness", .32},
+                           {"substrate", "#B8BEC2"},
+                           {"substrate_metallic", .98},
+                           {"substrate_roughness", .21},
+                           {"grain", .39},
+                           {"wear", .89},
+                           {"grease", .94},
+                           {"scratches", .63},
+                           {"grime", .29},
+                           {"scale_m", .16},
+                           {"width_m", .018}}},
+                         {"muddy_rubber",
+                          {{"color", "#262826"},
+                           {"metallic", 0},
+                           {"roughness", .81},
+                           {"substrate", "#454943"},
+                           {"substrate_metallic", 0},
+                           {"substrate_roughness", .62},
+                           {"grain", .73},
+                           {"wear", .72},
+                           {"mud", .96},
+                           {"scratches", .18},
+                           {"grime", .24},
+                           {"scale_m", .11},
+                           {"width_m", .024}}}};
+        for (auto &preset : defaults)
+            for (auto field : paintProperties)
+                if (field.scalar && !preset.contains(field.key))
+                    preset[field.key] = 0;
+        return defaults;
+    }();
+    return library;
+}
+
 Json recipeSchema() {
     Json hex = {{"type", "string"}, {"minLength", 7}, {"maxLength", 7}, {"description", "sRGB #RRGGBB"}};
     Json fields = {{"select", selectorSchema()},
@@ -196,8 +287,26 @@ Json recipeSchema() {
                    {"scale_m", number(.00001, 10000)},
                    {"width_m", number(.00001, 1000)},
                    {"axis", {{"type", "string"}, {"enum", {"x", "y", "z", "-x", "-y", "-z"}}}}};
-    for (size_t i = 2; i < paintKeys.size(); ++i)
-        fields[paintKeys[i]] = number(0, 1);
+    for (auto field : paintProperties)
+        if (field.scalar)
+            fields[field.key] = number(0, 1);
+    fields["preset"] = {
+        {"type", "string"},
+        {"description", "Base finish for an unmasked layer. Explicit fields override its defaults."}};
+    for (auto it = materialPresets().begin(); it != materialPresets().end(); ++it)
+        fields["preset"]["enum"].push_back(it.key());
+    Json seed = {{"type", "integer"}, {"minimum", 0}, {"maximum", 4294967295u}};
+    fields["seed"] = seed;
+    fields["seed"]["description"] =
+        "Override the recipe seed for paint, deposits and bump on an unmasked layer.";
+    fields["substrate_metallic"]["description"] =
+        "Metallic factor under worn paint and scratches. Default 0.93.";
+    fields["substrate_roughness"]["description"] =
+        "Roughness under worn paint and scratches. Default 0.4.";
+    fields["chips"]["description"] = "Flaking paint around convex edges, scaled by wear.";
+    fields["oxide"]["description"] = "Chalky oxidation on exposed metal and in creases.";
+    fields["grease"]["description"] = "Glossy dark oil that pools in creases.";
+    fields["mud"]["description"] = "Earth deposits concentrated in recesses and low on the model.";
     fields["dirt"]["description"] = "Dust, flecks and streaks over paint and decals. Follows axis and "
                                     "accumulates in sheltered areas.";
     for (auto key : {"panel_m", "seam_m", "recess_m", "rivet_m", "rivet_height_m", "bump_m"})
@@ -232,7 +341,7 @@ Json recipeSchema() {
     nodeFields["threshold"] = number(-100000, 100000);
     nodeFields["falloff"] = number(0, 100000);
     nodeFields["invert"] = {{"type", "boolean"}};
-    nodeFields["seed"] = {{"type", "integer"}, {"minimum", 0}, {"maximum", 4294967295u}};
+    nodeFields["seed"] = seed;
     Json node = {{"type", "object"},
                  {"properties", nodeFields},
                  {"required", {"name", "op"}},
@@ -245,7 +354,7 @@ Json recipeSchema() {
     Json schema = {{"type", "object"},
                    {"additionalProperties", false},
                    {"properties",
-                    {{"seed", {{"type", "integer"}, {"minimum", 0}, {"maximum", 4294967295u}}},
+                    {{"seed", seed},
                      {"resolution", {{"type", "integer"}, {"minimum", 256}, {"maximum", 4096}}},
                      {"mesh_maps", {{"type", "boolean"}}},
                      {"ao_radius_m", number(0, 1000)},
@@ -340,6 +449,7 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
     for (const auto &part : model.parts) {
         const auto &mat = model.materials.at(part.material);
         Finish f;
+        f.seed = result.seed;
         f.color = mat.base;
         f.metallic = mat.metallic;
         f.roughness = mat.roughness;
@@ -461,7 +571,16 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
         result.maskIds.emplace(node.at("name").get<std::string>(), id);
         result.graph.push_back(m);
     }
-    for (const auto &l : recipe.value("layers", Json::array())) {
+    for (auto &l : recipe.value("layers", Json::array())) {
+        // Expand once per layer, before computing which previous mask fields it replaces.
+        // The editable recipe keeps its preset name and only the user's overrides.
+        if (l.contains("preset")) {
+            if (l.contains("mask") || l.contains("use_mask"))
+                throw invalid_argument("Set preset on an unmasked layer");
+            Json resolved = materialPresets().at(l.at("preset").get<std::string>());
+            resolved.update(l);
+            l = std::move(resolved);
+        }
         const auto &sel = l.at("select");
         auto layer = uint8_t(result.matches.size());
         const bool masked = l.contains("mask") || l.contains("use_mask");
@@ -473,7 +592,8 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
             for (const auto &[key, value] : l.items())
                 if (key != "select" && key != "name" && key != "mask" && key != "mask_axis" &&
                     key != "mask_range" && key != "near_part" && key != "opacity" && key != "use_mask" &&
-                    key != "material_index" && std::ranges::find(paintKeys, key) == paintKeys.end())
+                    key != "material_index" &&
+                    std::ranges::find(paintProperties, key, &PaintProperty::key) == paintProperties.end())
                     throw invalid_argument("Set " + key + " on an unmasked layer");
             if (result.steps.empty())
                 result.steps.resize(model.triangles.size());
@@ -523,6 +643,8 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
         result.matches.push_back({{"select", sel}, {"parts", parts}, {"triangles", total}});
         if (masked)
             result.matches.back()["mask"] = l.at(l.contains("use_mask") ? "use_mask" : "mask");
+        if (l.contains("preset"))
+            result.matches.back()["preset"] = l.at("preset");
         if (l.contains("name"))
             result.matches.back()["name"] = l.at("name");
     }

@@ -1,0 +1,23 @@
+set porcelain grime=0 dirt=0 wear=0 scratches=0
+set racing_red grime=0 dirt=0 wear=0 scratches=0
+set turquoise grime=0 dirt=0 wear=0 scratches=0
+set shadow grime=0 dirt=0 wear=0 scratches=0
+set sunburst grime=0 dirt=0 wear=0 scratches=0
+set porcelain_trim grime=0 dirt=0 wear=0 scratches=0
+set windows grime=0 dirt=0
+set upper_glass grime=0 dirt=0
+set lift_yellow grime=0 dirt=0 wear=0 scratches=0
+set hardwood grime=0 dirt=0 wear=0 scratches=0
+set polished grime=0 dirt=0 wear=0 scratches=0
+set galvanized grime=0 dirt=0 wear=0 scratches=0
+set tires grime=0 dirt=0
+set hardstand grime=0 dirt=0
+set work_floor grime=0 dirt=0
+set paving grime=0 dirt=0
+set membrane grime=0 dirt=0
+remove primer
+remove dust
+remove splash
+remove tracks
+remove grease
+paint joints part=Garage* panel_m=1.082 seam_m=.051 recess_m=.008 bump_m=.002

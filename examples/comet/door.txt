@@ -1,0 +1,7 @@
+settings seed=1957 resolution=512 uv_mode=smart uv_padding=3 ao_radius_m=.82 ao_samples=12
+paint turquoise material=Lagoon color=#0AB6AA metallic=.18 roughness=.34 width_m=.055 wear=.24 grain=.22 grime=.2 scale_m=.24
+paint shadow material=Petrol color=#10353E metallic=.37 roughness=.38 width_m=.04 wear=.28 grime=.24 grain=.17
+paint porcelain_trim material=Ivory color=#FFF4D3 metallic=.06 roughness=.29 grain=.08
+paint windows material=Glass color=#50889A metallic=.02 roughness=.15
+paint upper_glass material=Transom color=#72A6AB metallic=.03 roughness=.19
+paint polished material=Chrome color=#D0DFDE metallic=.88 roughness=.2 width_m=.046 scratches=.16 grime=.24

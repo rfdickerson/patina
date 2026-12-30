@@ -1,13 +1,17 @@
-# Patina 0.7.0
+# Patina 1.0.0
 
 **Local PBR texturing for AI game development.** Give an agent an untextured static GLB or Sculta model and a finish brief. Through MCP, the agent can inspect geometry, layer materials, preview individual masks and bake engine textures. Run the same recipe from the CLI for repeatable builds on Linux and Windows.
 
-[Agent quickstart](AGENT_GUIDE.md) · [Product page source](docs/index.html) · [Connect MCP](#connect-an-mcp-client) · [Build on Linux](#build-on-linux) · [Build on Windows](#build-on-windows) · [Roadmap](ROADMAP.md)
+[Agent quickstart](AGENT_GUIDE.md) · [Product page source](docs/index.html) · [Interactive demos](docs/index.html#demos) · [Connect MCP](#connect-an-mcp-client) · [Build on Linux](#build-on-linux) · [Build on Windows](#build-on-windows) · [Roadmap](ROADMAP.md)
 
-| Peregrine · spacecraft | Northline 04 · building | Rook 12 · robot |
+| Peregrine · spacecraft | Comet · service station | Rook 12 · robot |
 | --- | --- | --- |
-| ![Peregrine](docs/peregrine-finish.png) | ![Northline](docs/relay-finish.png) | ![Rook](docs/rook-finish.png) |
-| [Rescue finish](examples/rescue.json) | [Weathering recipe](examples/relay.txt) | [High-to-low workflow](examples/rook-12/README.md) |
+| ![Peregrine](docs/peregrine-finish.png) | ![Comet with a starburst gas sign, three pumps and twin service bays](docs/comet-finish.png) | ![Rook](docs/rook-finish.png) |
+| [Rescue finish](examples/rescue.json) | [Weather a 1950s gas station](examples/comet/README.md) | [High-to-low workflow](examples/rook-12/README.md) |
+
+Open `docs/index.html` in a browser and [try four smart materials](docs/index.html#presets) on Rook and Peregrine. Download the recipe for any of the eight views. Under **Demos**, inspect the [Coast 88 radio](examples/radio/README.md) channels, rotate the hangar light around Peregrine, toggle the [service panel](examples/service-panel.json) decals or tour Comet’s workshop. In [Normal maps](docs/index.html#normals), move a light over the vent and switch the map off to see the flat panel underneath. All six demos work offline.
+
+**New in 1.0** · [Reusable smart materials](#smart-materials), [Godot 4 delivery](#export-to-godot-4), regenerated tangents when UVs change, and [per-part normal transfer checks](#bake-high-poly-normals-onto-a-low-poly-model). Existing recipes retain their original material defaults. See the [release notes](RELEASING.md).
 
 ## First bake
 
@@ -17,7 +21,53 @@ After building, run from the repo root. Use a fresh output directory. This examp
 ./build/patina/patina bake examples/relay.glb --recipe examples/relay.json --mesh-maps --dds --out out/relay
 ```
 
-On Windows use `./build/patina/patina.exe`. In a binary package use `./patina` or `./patina.exe`. Open `out/relay/preview.png` and import `model.glb` into the engine. The package contains [mesh maps](#bake-mesh-maps), [GPU textures](#export-gpu-textures), a portable recipe and diagnostics. To explore the interactive product page locally, open `docs/index.html`.
+On Windows use `./build/patina/patina.exe`. In a binary package use `./patina` or `./patina.exe`. Open `out/relay/preview.png` and import `model.glb` into the engine. The package contains [mesh maps](#bake-mesh-maps), [GPU textures](#export-gpu-textures), a portable recipe and diagnostics.
+
+## Smart materials
+
+Try the same chipped enamel on a [spacecraft](examples/materials/peregrine.json) and a [robot](examples/materials/rook.json). Both recipes paint a layer called `shell` with the same orange tint, wear and seed. They select different source materials and adjust the grain and edge widths to fit each machine. The ship runs directly from the included GLB. The robot requires Sculta.
+
+```bash
+./build/patina/patina inspect --topic materials
+./build/patina/patina preview examples/peregrine.glb --recipe examples/materials/peregrine.json --view low-iso --out out/enamel-ship.png
+./build/patina/patina preview examples/rook-12/rook-12.sculta --recipe examples/materials/rook.json --view low-iso --out out/enamel-rook.png
+```
+
+| Layer preset | What to look for | Adjustable effect |
+| --- | --- | --- |
+| `chipped_enamel` | Broken paint reveals the substrate near raised edges. | `chips` scales flaking with `wear`. |
+| `oxidized_aluminum` | Rough, pale oxidation gives way to polished metal along worn edges. | `oxide` |
+| `greased_steel` | A dark, glossy oil film pools in recesses. | `grease` |
+| `muddy_rubber` | Damp earth collects near the ground and in the tread. Scuffs remain dielectric. | `mud` |
+
+In MCP, use `inspect(topic="materials")` or read `patina://spec/materials` for the exact defaults. Try this `eval` request on a fresh source.
+
+```json
+{"source":"examples/peregrine.glb","code":"paint shell material=\"06 Ceramic\" preset=chipped_enamel color=#FF7028 scale_m=.32 width_m=.07 wear=.97 seed=126","view":"low-iso","preview":true}
+```
+
+Use `set shell wear=.3` to reduce edge wear. Try `set shell preset=greased_steel color=null` to remove the orange override and use the new preset’s pigment. With JSON, put `"preset": "greased_steel"` alongside the layer’s `select` object. The portable recipe stores the preset name and your overrides.
+
+Presets apply to unmasked layers. Each replaces the paint fields, pattern scale and wear width with the listed defaults, then applies the fields you supplied. It preserves the axis, relief settings and seed unless you change them. Apply a mask in a subsequent layer to localize any of the four effects. These effects act before decals. Use `dirt` for deposits over lettering.
+
+## Export to Godot 4
+
+For a complete building, try [Comet Motor Service](examples/comet/README.md). Its [Sculta source](examples/comet/comet.sculta) builds a 1950s station with an open workshop, a hydraulic lift and glazed windows. Drag the [comparison slider](docs/index.html#comet) to see rust, rain streaks and tire marks appear on clean enamel and concrete. The Godot demo lets you move the divider while exploring the workshop.
+
+Add `--godot` to `validate`, `eval`, `export` or `bake`. The preset applies to that request. It keeps the portable finish recipe independent of the target engine. In MCP use `godot=true` and see `inspect(topic="godot")`.
+
+```bash
+./build/patina/patina bake examples/service-panel.glb --recipe examples/service-panel.json \
+  --godot --dds --resolution 1024 --out out/panel-godot
+```
+
+**Embedded textures.** Import just `model.glb`. The Godot preset requests linear mip filtering and clamp addressing. Godot generates mips from the embedded PNGs. The default export without `--godot` retains the original bilinear sampler. Review seams and lettering at the intended camera distance.
+
+**Patina's DDS mip chains.** On desktop, use `bake --godot --dds` to include a Godot editor import script. Copy `model.glb`, all its `.dds` files and `patina_import.gd` into one folder per asset in the Godot project. Keep built-in StandardMaterial3D materials. Select the GLB, set **Import → Import Script → Path** to that folder's script and click **Reimport**. Repeat the reimport if the maps change. The script binds base color, linear ORM, optional +Y BC5 normals and scaled emission. It preserves tint and transparency. A missing map or inconsistent map dimensions leaves the original GLB materials in place and reports an import error. Keep the script with its bake because it contains the emission scale.
+
+**Blender lightmaps.** Check the mapping before export with `patina validate prop.glb --godot`. For generated layouts the atlas occupies `TEXCOORD_0`. When present, the original `TEXCOORD_1` stays in Godot UV2 and the old paint UVs move to `TEXCOORD_2`. Choose a different source index with `--lightmap-uv N` (MCP `lightmap_uv`). An explicit index must exist on every primitive. Preserve mode keeps the original numbering and accepts only index 1 for UV2. See `godot.uvLayouts` and `godot.missingLightmapParts` in the report. With no second source set, check or generate UV2 in Godot before baking lights. Patina does not generate a separate lightmap unwrap.
+
+To include an actual headless Godot import in CTest, configure with `-DPATINA_GODOT_EXECUTABLE=/absolute/path/to/godot`. The test imports embedded and DDS materials into a temporary project and verifies the saved scenes, sampler state, channel bindings, emission and DDS mip payloads.
 
 ## See the Peregrine rescue finish
 
@@ -158,7 +208,8 @@ The equivalent MCP `bake` arguments are
 
 - For each covered texel, a ray starts `cage_m` metres outside the low surface and ends that far inside it. The first hit with a compatible shading normal wins. Start with the default 0.02 m and adjust for the scale of the detail.
 - Use `--match-parts` or `match_parts=true` for assemblies with identical full part paths. Leave it off to project separate high-poly details onto a simpler hull.
-- Check `atlas.projection` for hit, missed and changed texel counts. Misses retain the low surface and procedural relief. A full bake fails if every ray misses. For a coverage check without writing files, call `eval` with `strict=true` and `dry_run=true`.
+- Use `validate` with `--match-parts` to preflight `atlas.projection.unmatchedParts`. A full bake or `eval --strict --dry-run` reports hits, misses, changes, `crossPartTexels` and `missFraction` overall and under `atlas.projection.byPart` by low mesh path. A null fraction means the part had no ray samples. Cross-part hits can be intentional when projecting separate details. Misses retain the low surface and procedural relief. A full bake fails if every ray misses.
+- To enforce a budget, add e.g. `--max-projection-miss 0.02` (MCP `max_projection_miss`). This runs the full texel check and rejects any part over 2% missed rays before publishing files. With part matching, an absent donor also fails. Use 0 to require every ray to hit, or 1 to clear the limit. Without a limit, partial misses produce warnings. In MCP this limit follows the high source through edits and undo.
 - MCP retains the loaded detail mesh across edits, undo and rebind. Pass `high_source` again to refresh it. Opening a fresh `source` clears the pairing. The bake manifest records the pairing. Supply it again when replaying a finish recipe in a new session.
 
 The [Rook example](examples/rook-12/README.md) generates both meshes from one Sculta design.
@@ -234,7 +285,7 @@ The loop prints only the text report. An image-capable client can show the `imag
 
 ### Discover parts and commands
 
-Call `inspect` with `{"topic":"quickstart"}` even before loading a model. The available topics are `quickstart`, `code`, `selectors`, `materials`, `masks`, `decals`, `review`, `uv`, `normals`, `imagegen`, `export`, `tx`, `limits` and `schema`. The last returns the full recipe schema. Use `patina schema` on the CLI.
+Call `inspect` with `{"topic":"quickstart"}` even before loading a model. The available topics are `quickstart`, `code`, `selectors`, `materials`, `masks`, `decals`, `review`, `uv`, `normals`, `imagegen`, `dds`, `godot`, `export`, `tx`, `limits` and `schema`. The last returns the full recipe schema. Use `patina schema` on the CLI.
 
 **By default, supplying `source` starts a fresh recipe.** Omit it on later calls. The examples below use the extracted package or source checkout as the server root.
 
@@ -345,7 +396,11 @@ The starting values come from the Sculta material. Later layers override only th
 
 | Finish field | Meaning |
 | --- | --- |
-| `color`, `substrate` | sRGB `#RRGGBB` paint and exposed metal |
+| `preset` | Apply a [smart material](#smart-materials) before this layer's explicit fields |
+| `seed` | Unsigned integer from 0 to 4294967295 on an unmasked layer. Overrides the recipe seed for paint, deposits and bump on selected triangles. Named mask noise still uses the recipe and mask seeds. |
+| `color`, `substrate` | sRGB `#RRGGBB` paint and exposed surface |
+| `substrate_metallic`, `substrate_roughness` | Response of worn and scratched areas, from 0 to 1. Defaults without a preset are 0.93 and 0.40. Set substrate metallic to 0 for rubber or plastic. |
+| `chips`, `oxide`, `grease`, `mud` | Maskable weathering strengths, from 0 to 1. Each defaults to zero without a preset. |
 | `metallic`, `roughness` | Linear PBR factors from 0 to 1 |
 | `grain`, `wear`, `grime`, `dirt`, `scratches`, `heat` | Strengths from 0 to 1. Wear follows convex edges. Grime collects in concavities. Dirt settles over markings. Heat progresses along the selected axis. |
 | `width_m`, `scale_m` | Wear band width and pattern scale in metres, default 0.015 and 0.2 |
@@ -414,7 +469,7 @@ paint scuff part=skin mask=curvature mask_range=[.05,.8] wear=.92
 | `proximity` | Shortest distance to the triangles matching the required `near_part` name or glob. Defaults to [0.2,0] metres. A surface can match itself |
 | `exposure` | Ambient visibility from 0 to 1 before material shading. Requires positive `ao_radius_m` and shares the AO samples |
 
-Masks blend `color`, `substrate`, `roughness`, `metallic`, `wear`, `grime`, `dirt`, `scratches`, `heat` and `grain` in layer order before procedural shading. Color blends in linear light. Set pattern dimensions, relief and direction on ordinary layers. A later uniform layer replaces the fields it supplies. Part summaries show the uniform values before masks. A strict bake reports nonzero mask samples by zero-based layer index in `atlas.maskTexels`. An empty mask raises a warning, including when later uniform edits replaced all its fields. The baker allows eight million masked triangle references and two million proximity target triangles across distinct globs.
+Masks blend `color`, `substrate`, `roughness`, `metallic`, `substrate_roughness`, `substrate_metallic`, `wear`, `grime`, `dirt`, `scratches`, `heat`, `grain`, `chips`, `oxide`, `grease` and `mud` in layer order before procedural shading. Color blends in linear light. Set pattern dimensions, relief and direction on ordinary layers. A later uniform layer replaces the fields it supplies. Part summaries show the uniform values before masks. A strict bake reports nonzero mask samples by zero-based layer index in `atlas.maskTexels`. An empty mask raises a warning, including when later uniform edits replaced all its fields. The baker allows eight million masked triangle references and two million proximity target triangles across distinct globs.
 
 ## Decals and relief
 
@@ -472,7 +527,7 @@ Use `preview --channel` or the MCP `channel` property to switch between `shaded`
 
 All rendered previews accept `zoom` from 1 to 16 and `focus=[u,v]` in the original camera square, measured from the upper left. The default center is [0.5,0.5]. With `part` or `select` the camera frames the subset first. In `quad` each camera uses the same relative focus.
 
-- `channel=coverage` shows the strongest mask weight in orange and decal coverage in cyan over neutral geometry. `channel=issues` marks undersampled relief in red and triangles without a dedicated texel in yellow. The overlays stay out of the exported textures.
+- `channel=coverage` shows the strongest mask weight in orange and decal coverage in cyan over neutral geometry. `channel=issues` marks undersampled relief in red, triangles without a dedicated texel in yellow, missed projection rays in magenta and hits on a different part path in cyan. The overlays stay out of the exported textures.
 - `compare=source` shows the unpainted model on the left and the current finish on the right. `compare=decals` keeps the paint and removes decals on the left. In an MCP session `compare=previous` shows the prior finish on the same geometry, including the pre-edit state during an edit. Both halves use the current UV layout, resolution and camera. Render separate `channel=uv` shots to compare layouts. The image is twice as wide as `size`. Only the current finish goes into the GLB and recipe.
 - Check `atlas.missedByPart` for small faces and `atlas.undersampledByPart` for the part path, setting, last layer, affected texels and suggested minimum width. A texel can be affected by several fields. When panel spacing permits, `atlas.suggestedCode` combines explicit layer edits across parts. Check `samplingHint` for default fields or spacing conflicts. Try the code with `strict=true,dry_run=true` and review the result before keeping it. The baker never changes the design automatically.
 
@@ -480,8 +535,8 @@ All rendered previews accept `zoom` from 1 to 16 and `focus=[u,v]` in the origin
 
 | Output | What to check |
 | --- | --- |
-| `model.glb` | Atlas textures use UV set 0. Generated layouts shift existing UVs up one index. Preserved layouts keep the original set numbering. Positions, normals, vertex colors, transforms, material names, emission and Sculta extras survive export. Instances can split into separate meshes for different finishes. |
-| `baseColor.png` and `orm.png` | Base color uses sRGB. Linear ORM packs occlusion in red, roughness in green and metallic in blue. The GLB requests bilinear filtering without cross-island mipmaps. |
+| `model.glb` | Atlas textures use UV set 0. Generated layouts shift existing UVs up one index by default. The [Godot preset](#export-to-godot-4) reserves UV2 for lightmaps. Preserved layouts keep the original set numbering. Changing UV0 rebuilds imported tangents even for paint-only exports. Positions, normals, vertex colors, transforms, material names, emission and Sculta extras survive export. Instances can split into separate meshes for different finishes. |
+| `baseColor.png` and `orm.png` | Base color uses sRGB. Linear ORM packs occlusion in red, roughness in green and metallic in blue. The default GLB requests bilinear filtering without cross-island mipmaps. |
 | `normal.png` | Optional linear RGB8 glTF tangent-space normals (+Y). The exporter generates tangents for the atlas. Relief affects lighting while mesh silhouettes and collision shapes stay unchanged. |
 | `preview.png` | Four views with studio lighting by default. An optional HDR skybox lights the shaded channel. The preview and AO treat all geometry as opaque, including glass. |
 | `recipe.json` | Effective settings, layers and decals. Keep the referenced PNGs with this file to replay it against the source. |

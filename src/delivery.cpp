@@ -1,6 +1,7 @@
 #include "delivery.hpp"
 #include "dds.hpp"
 #include "decals.hpp"
+#include "godot.hpp"
 #include "outputs.hpp"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -121,6 +122,50 @@ void Delivery::add(const Path &path, bool previewOnly) {
     requiresMaps |= kind != RecipeFile;
 }
 
+void Delivery::configureGodot(const Model &model, const UvSettings &uv, const Json &args, Json &report) {
+    godot.enabled = args.value("godot", false);
+    if (!godot.enabled) {
+        if (args.contains("lightmap_uv"))
+            throw invalid_argument("lightmap_uv requires godot=true");
+        return;
+    }
+    godot.lightmapUv = args.value("lightmap_uv", 1);
+    const bool preserve = uv.mode == "preserve";
+    if (preserve && godot.lightmapUv != 1)
+        throw invalid_argument(
+            "Godot preserve mode keeps UV numbering. Use lightmap_uv=1 or smart UVs.");
+    const auto lightmap = "TEXCOORD_" + std::to_string(godot.lightmapUv);
+    // Mixed meshes may expose different UV sets. Aggregate identical mappings for large scenes.
+    std::map<Json, size_t> layouts;
+    size_t missing = 0;
+    for (const auto &part : model.parts) {
+        const auto &attrs =
+            model.doc.at("meshes").at(part.mesh).at("primitives").at(part.primitive).at("attributes");
+        if (!attrs.contains(lightmap)) {
+            if (args.contains("lightmap_uv"))
+                throw invalid_argument("Godot lightmap_uv requires " + lightmap + " on " + part.path);
+            ++missing;
+        }
+        Json mapping = Json::object();
+        for (const auto &[key, id] : attrs.items()) {
+            if (!key.starts_with("TEXCOORD_"))
+                continue;
+            mapping[key] = preserve ? key : godot.outputUv(key, attrs);
+        }
+        ++layouts[mapping];
+    }
+    auto &profile = report["godot"];
+    profile = {{"minFilter", godot.minFilter()},
+               {"wrap", "CLAMP_TO_EDGE"},
+               {"lightmapSource", lightmap},
+               {"missingLightmapParts", missing},
+               {"atlas", "TEXCOORD_0"}};
+    for (const auto &[mapping, parts] : layouts)
+        profile["uvLayouts"].push_back({{"parts", parts}, {"sourceToOutput", mapping}});
+    if (missing)
+        profile["lightmapHint"] = "Check UV2 or generate lightmap UVs during Godot import.";
+}
+
 void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFiles &art,
                        const Maps &maps, const Json &args, const Json &selector, Result &result,
                        const Maps *before) const {
@@ -211,7 +256,7 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
         if ((kind == Normal || kind == Scene) && normals && normal.empty())
             normal = encode(maps.normal);
         if (kind == Scene && scene.empty())
-            scene = writeGlb(model, base, orm, normal);
+            scene = writeGlb(model, base, orm, normal, godot);
         outputs.add(path, kind == Scene ? scene : kind == Base ? base : kind == Orm ? orm : normal);
     };
     if (bundled) {
@@ -236,6 +281,12 @@ void Delivery::publish(const Source &source, const Json &recipe, const ArtworkFi
             auto file = std::string(textureName(kind)) + ".dds";
             report["files"].push_back(file);
             outputs.add(package / file, std::move(bytes));
+        }
+        if (godot.enabled && args.value("dds", false)) {
+            auto script = godotImportScript(report.at("dds").value("emissionScale", 0.f));
+            outputs.add(package / "patina_import.gd", Bytes(script.begin(), script.end()));
+            report["files"].push_back("patina_import.gd");
+            report["godot"]["importScript"] = "patina_import.gd";
         }
         Json manifest = report;
         manifest["sourceWarnings"] = source.warnings;

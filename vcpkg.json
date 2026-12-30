@@ -1,6 +1,6 @@
 {
   "name": "patina",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "builtin-baseline": "170e212249323d95b415f7ec5908c977e66be9cc",
   "dependencies": ["nlohmann-json", "stb"]
 }

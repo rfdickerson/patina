@@ -24,6 +24,16 @@ codex mcp add patina -- "$PWD/build/patina/patina" mcp --root "$PWD"
 
 The server also advertises the `game-asset` prompt. Pass `brief` and optionally `part`. Use `inspect` with a help topic or read `patina://spec/schema` to discover recipe fields.
 
+## Reuse a material
+
+Start with `inspect` and `{"topic":"materials"}`. The `presets` object lists every default for `chipped_enamel`, `oxidized_aluminum`, `greased_steel` and `muddy_rubber`. Pass this to `eval` for a first look.
+
+```json
+{"source":"examples/peregrine.glb","recipe_file":"examples/materials/peregrine.json","resolution":512,"preview":true,"view":"low-iso"}
+```
+
+Send `{"code":"set shell preset=greased_steel color=null","compare":"previous","preview":true}` to try the steel pigment. Change `seed`, `wear` and `scale_m` on the shell without editing other layers. Apply presets on unmasked layers and use later masks to adjust individual fields. See [Smart materials](README.md#smart-materials) for the equivalent robot example.
+
 ## A reproducible tool sequence
 
 Use one server session. Each row gives an MCP tool and its JSON arguments. Pick a fresh output path for each bake.
@@ -42,11 +52,16 @@ Read `atlas.namedMaskTexels` to check each intermediate and `atlas.maskTexels` f
 
 ## Choose an asset
 
-- **Buildings** — [Northline 04](examples/relay.txt) combines ground height and local occlusion with noise. The [GLB](examples/relay.glb) and [JSON](examples/relay.json) run without Sculta.
+- **Buildings** — [Comet Motor Service](examples/comet/README.md) demonstrates chipped enamel, corrosion around steel fittings, patched roofing and oil on the apron. Load `examples/comet/comet.sculta` and `examples/comet/finish.json`. Try `view="rear-iso"` and `mask_view="rust"`. For Godot use `godot=true` and `lightmap_uv=0`.
+- **First bake** — [Northline 04](examples/relay.txt) combines ground height and local occlusion with noise. The [GLB](examples/relay.glb) and [JSON](examples/relay.json) run without Sculta.
 - **Spaceships** — Load `examples/peregrine.glb` and `examples/rescue.json`. Check markings across engine seams, then inspect roughness under grazing light.
 - **Robots** — Follow [Rook 12](examples/rook-12/README.md). Use shared part paths for high-to-low projection and inspect contact zones around the tracks and claw.
 
 ## Hand off to the engine
+
+For [Godot 4](README.md#export-to-godot-4), pass `godot=true` on each export or bake. Inspect `godot.uvLayouts` and `missingLightmapParts`. Use `lightmap_uv` to require a source UV index. The GLB requests linear mip filtering. For custom mipmaps, use `bake` with both `godot=true` and `dds=true`, then assign the bundled `patina_import.gd` as the GLB's Import Script and reimport in Godot.
+
+For normal transfer, review `atlas.projection.byPart` and `unmatchedParts`. In the issues view, magenta marks misses and cyan marks hits on a different path. Use `max_projection_miss` to enforce a per-part fraction when the project has a budget. A value of 1 clears the limit.
 
 Use the exported GLB's UVs and tangents. Base color is sRGB. ORM uses linear red for occlusion, green for roughness and blue for metallic. Tangent-space normals use glTF +Y. DDS files include mipmaps. Keep the recipe, its artwork, the original untextured geometry and any high source and projection settings together. A GLB with baked textures cannot be used as Patina's input. Rebind geometry with `eval` and `rebind=true` to retain an active recipe.
 

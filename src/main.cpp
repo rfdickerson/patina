@@ -65,6 +65,20 @@ Json catalog(bool discovery = false, bool compact = false) {
     edit["mesh_maps"]["description"] = "Bake all six raw mesh maps as PNGs in a package.";
     edit["match_parts"] = flag;
     edit["match_parts"]["description"] = "Only project between identical full part paths.";
+    edit["max_projection_miss"] = {
+        {"type", "number"},
+        {"minimum", 0},
+        {"maximum", 1},
+        {"description", "Maximum fraction of missed rays per low part. Requires high_source. "
+                        "Use 0 for no misses or 1 to clear the limit."}};
+    auto godotOptions = [&](Json &schema) {
+        schema["godot"] = flag;
+        schema["godot"]["description"] =
+            "Godot 4 GLB with mip filtering and lightmap UV2. Bake with dds for an import script.";
+        schema["lightmap_uv"] = integer(0, INT32_MAX);
+        schema["lightmap_uv"]["description"] =
+            "Source TEXCOORD index for Godot UV2. Defaults to set 1 when available.";
+    };
     Json shot = edit;
     shot["view"] = {
         {"type", "string"},
@@ -110,6 +124,7 @@ Json catalog(bool discovery = false, bool compact = false) {
     render["part"] = part;
     render["inline"] = flag;
     Json eval = render;
+    godotOptions(eval);
     // Keep the full recipe schema available on demand without sending it in every tools/list.
     eval["recipe"] =
         discovery ? Json{{"type", "object"},
@@ -124,9 +139,9 @@ Json catalog(bool discovery = false, bool compact = false) {
     add("eval",
         "Edit and lint the current finish. Passing source opens a clean .sculta or .glb. "
         "rebind=true reloads current or given source and checks the stored finish on revised geometry. "
-        "Example code: settings resolution=512; paint hull part=skin wear=.3; decal id part=skin "
-        "kind=text text=07 height_m=.002; set hull roughness=.4. "
-        "inspect topics code, masks, decals and review for syntax and comparisons. Optional recipe or "
+        "Example code: settings resolution=512; paint hull part=skin preset=chipped_enamel wear=.3; "
+        "decal id part=skin kind=text text=07 height_m=.002; set hull roughness=.4. "
+        "inspect topics code, materials, masks, decals and review for examples. Optional recipe or "
         "recipe_file replaces first (append=true "
         "merges). "
         "preview=true embeds PNG. out[] writes like export. strict=true checks actual texel coverage. "
@@ -146,6 +161,7 @@ Json catalog(bool discovery = false, bool compact = false) {
          {"limit", integer(1, 64)},
          {"topic", {{"type", "string"}, {"enum", helpTopics()}}}});
     Json save = render;
+    godotOptions(save);
     save["path"] = path;
     save["paths"] = paths;
     save["out"] = path;
@@ -182,6 +198,8 @@ Json catalog(bool discovery = false, bool compact = false) {
     add("preview", "Render an inline PNG, optionally saving out. Isolate with part or select.", render);
     shot["out"] = path;
     shot["dds"] = flag;
+    godotOptions(shot);
+    godotOptions(edit);
     add("bake",
         "Write a new directory with textured GLB, maps, preview, portable recipe and manifest. dds=true "
         "adds BC7/BC5 mip chains.",
@@ -192,13 +210,20 @@ Json catalog(bool discovery = false, bool compact = false) {
 
 Json failureReport(const std::string &tool, const std::string &message) {
     std::string topic = "code";
-    if (message.contains("dds") || message.contains("DDS") || message.contains("mip"))
+    if (message.contains("godot") || message.contains("Godot") || message.contains("lightmap_uv"))
+        topic = "godot";
+    else if (message.contains("projection") || message.contains("high_source") ||
+             message.contains("match_parts") || message.contains("cage_m"))
+        topic = "normals";
+    else if (message.contains("dds") || message.contains("DDS") || message.contains("mip"))
         topic = "dds";
     else if (message.contains("uv_") || message.contains("TEXCOORD") || message.contains("UV ") ||
              message.contains("texels_per_meter"))
         topic = "uv";
     else if (message.contains("mask") || message.contains("Mask") || message.contains("near_part"))
         topic = "masks";
+    else if (message.contains("preset") || message.contains("substrate"))
+        topic = "materials";
     else if (message.contains("mirror") || message.contains("cylinder") ||
              message.contains("auto_place"))
         topic = "decals";
@@ -284,6 +309,11 @@ void condense(const std::string &tool, Json &report) {
                       [](const auto &entry) { return entry.second.empty(); });
     auto &atlas = report.at("atlas");
     report["texelsPerMeter"] = std::round(atlas.at("texelsPerMeter").get<double>() * 100) / 100;
+    if (atlas.contains("projection")) {
+        auto &projection = atlas.at("projection");
+        projection.erase("byPart"); // The full breakdown is available from inspect(lint=true).
+        report["projection"] = std::move(projection);
+    }
     report.erase("atlas");
 }
 
@@ -410,8 +440,9 @@ int serve(const Path &root, bool compact) {
     return 0;
 }
 
-constexpr auto usage = "Patina " PATINA_VERSION R"(  |  procedural finishes for Sculta
-  patina inspect  --topic quickstart|code|selectors|materials|masks|decals|review|normals|imagegen|export|tx|limits|schema
+constexpr auto usage = "Patina " PATINA_VERSION R"(  |  procedural finishes for GLB and Sculta
+  patina --version
+  patina inspect  --topic quickstart|code|selectors|materials|masks|decals|review|normals|imagegen|export|tx|limits|schema|uv|dds|godot
   patina inspect  MODEL [--details] [--select JSON | --part GLOB] [--features] [--lint]
   patina imagegen MODEL --select JSON [--subject TEXT] [--mode decal|height] [--axis x|y|z] [--image FILE.png]
   patina eval     MODEL [--recipe FILE] [--code TEXT] [--strict] [--dry-run] [--out PATH ...]
@@ -423,7 +454,9 @@ constexpr auto usage = "Patina " PATINA_VERSION R"(  |  procedural finishes for 
   patina schema
 
 MODEL is a .sculta source or a static untextured .glb.
-Normal transfer: --high-source MODEL [--cage-m 0.02] [--match-parts]
+Smart materials: inspect --topic materials lists presets and defaults.
+Normal transfer: --high-source MODEL [--cage-m 0.02] [--match-parts] [--max-projection-miss 0..1]
+Godot 4: --godot [--lightmap-uv INDEX] on validate, eval, export and bake. Add --dds to bake for an import script.
 Options: --mesh-maps --recipe FILE.json --resolution 256..4096
 UV atlas: --uv-mode smart|legacy|preserve --uv-padding 1..32 --texels-per-meter NUMBER
 Preview and bake: --size 64..2048 --view iso|low-iso|rear-iso|quad|front|back|left|right|top
@@ -443,6 +476,10 @@ int cli(const std::vector<std::string> &args) {
         return 0;
     }
     auto &name = args[1];
+    if (name == "--version" && args.size() == 2) {
+        std::cout << "Patina " PATINA_VERSION "\n";
+        return 0;
+    }
     if (name == "schema") {
         std::cout << recipeSchema().dump(2) << '\n';
         return 0;
@@ -478,12 +515,14 @@ int cli(const std::vector<std::string> &args) {
         if (key == "sky-rotation" || key == "sky-exposure")
             key[3] = '_';
         if (key == "mask-view" || key == "mesh-maps" || key == "high-source" || key == "cage-m" ||
-            key == "match-parts" || key == "uv-mode" || key == "uv-padding" || key == "texels-per-meter")
+            key == "match-parts" || key == "max-projection-miss" || key == "lightmap-uv" ||
+            key == "uv-mode" || key == "uv-padding" || key == "texels-per-meter")
             std::replace(key.begin(), key.end(), '-', '_');
         if (opts.contains(key) && !(name == "eval" && key == "out"))
             throw invalid_argument("Duplicate option " + key);
         if (key == "details" || key == "strict" || key == "dry_run" || key == "features" ||
-            key == "lint" || key == "dds" || key == "match_parts" || key == "mesh_maps") {
+            key == "lint" || key == "dds" || key == "match_parts" || key == "mesh_maps" ||
+            key == "godot") {
             opts[key] = true;
             continue;
         }
@@ -491,14 +530,15 @@ int cli(const std::vector<std::string> &args) {
             throw invalid_argument("Missing value for " + key);
         const auto &s = args[i];
         if (key == "size" || key == "resolution" || key == "uv_padding" || key == "limit" ||
-            key == "offset" || key == "mip") {
+            key == "offset" || key == "mip" || key == "lightmap_uv") {
             int value;
             auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), value);
             if (ec != std::errc{} || end != s.data() + s.size())
                 throw invalid_argument("Invalid integer");
             opts[key] = value;
         } else if (key == "select" || key == "focus" || key == "zoom" || key == "sky_rotation" ||
-                   key == "sky_exposure" || key == "cage_m" || key == "texels_per_meter")
+                   key == "sky_exposure" || key == "cage_m" || key == "texels_per_meter" ||
+                   key == "max_projection_miss")
             opts[key] = Json::parse(s);
         else if (name == "eval" && key == "out")
             opts["out"].push_back(s);

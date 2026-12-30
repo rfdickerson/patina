@@ -1,0 +1,26 @@
+{
+  "resolution": 2048,
+  "ao_radius_m": 0.15,
+  "ao_samples": 6,
+  "layers": [
+    {"name": "shell", "select": {"material": "01 Ochre enamel"}, "preset": "chipped_enamel",
+     "color": "#FF7028", "scale_m": 0.083, "width_m": 0.022, "wear": 0.97, "seed": 126, "bump_m": 0.00035},
+    {"name": "trim", "select": {"material": "03 Petrol enamel"}, "color": "#174251", "roughness": 0.36},
+    {"name": "alloy", "select": {"material": "04 Machined alloy"}, "preset": "oxidized_aluminum",
+     "scale_m": 0.052, "width_m": 0.008, "oxide": 0.53},
+    {"name": "joints", "select": {"material": "06 Graphite"}, "preset": "greased_steel",
+     "color": "#454950", "scale_m": 0.05},
+    {"name": "tread", "select": {"material": "05 Track rubber"}, "preset": "muddy_rubber",
+     "scale_m": 0.085, "width_m": 0.012, "seed": 18}
+  ],
+  "decals": [
+    {"select": {"part": "chest_label"}, "kind": "text", "axis": "-z", "text": "ROOK 12",
+     "size_m": [0.543, 0.112], "color": "#103342"},
+    {"select": {"part": "bumper_insert"}, "kind": "hazard", "axis": "-z", "size": [0.98, 0.96],
+     "count": 11, "color": "#141B1C"},
+    {"select": {"part": "chest_hatch"}, "kind": "text", "axis": "-z", "text": "KEEP CLEAR",
+     "center": [0.5, 0.79], "size_m": [0.323, 0.044], "color": "#FFF1C9"},
+    {"select": {"part": "side_cheeks"}, "kind": "text", "axis": "x", "mirror": "x", "text": "R / 12",
+     "center": [0.5, 0.44], "size_m": [0.285, 0.085], "color": "#F9E7BB"}
+  ]
+}

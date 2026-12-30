@@ -86,6 +86,7 @@ struct Model {
     std::vector<Part> parts;
     std::vector<Triangle> triangles;
     bool sourceUvs = false;
+    bool sourceTangents = false;
 };
 struct Image {
     int width{}, height{};
@@ -102,11 +103,13 @@ inline constexpr std::array<std::string_view, MeshCount> meshNames{"curvature", 
 inline size_t meshIndex(std::string_view name) {
     return std::find(meshNames.begin(), meshNames.end(), name) - meshNames.begin();
 }
+enum class ProjectionIssue : uint8_t { None, Miss, CrossPart };
 struct Maps {
     Image base, orm; // sRGB base color, linear occlusion/roughness/metallic
     Image normal;    // Linear tangent-space normal, glTF +Y, optional
     Image review;    // Mask strength, decal coverage and undersampling. Never exported to GLB.
     std::vector<uint8_t> missed;
+    std::vector<ProjectionIssue> projectionIssues{}; // Only allocated for high-to-low review.
     // DDS previews can sample baked emission instead of the GLB material factor.
     Image emissive{};
     float emissionScale = 1;
@@ -118,8 +121,15 @@ struct Maps {
 };
 
 Model readGlb(const Path &path);
+struct GodotSettings {
+    bool enabled = false;
+    int lightmapUv = 1;
+
+    int minFilter() const { return enabled ? 9987 : 9729; }
+    std::string outputUv(std::string_view name, const Json &attributes) const;
+};
 Bytes writeGlb(const Model &model, const Bytes &basePng, const Bytes &ormPng,
-               const Bytes &normalPng = {});
+               const Bytes &normalPng = {}, GodotSettings godot = {});
 void tangents(Model &model);
 struct UvSettings {
     std::string mode = "smart";

@@ -3,10 +3,14 @@
 #include <memory>
 
 namespace patina {
+struct NormalHit {
+    Vec3 normal{};
+    int part = -1;
+};
 class NormalProjector {
   public:
     virtual ~NormalProjector() = default;
-    virtual Vec3 sample(Vec3 position, Vec3 normal, int part) const = 0;
+    virtual NormalHit sample(Vec3 position, Vec3 normal, const Triangle &face, Vec3 weights) const = 0;
 };
 std::unique_ptr<NormalProjector> normalProjector(const Model &low, const Model &high, float distance,
                                                  bool matchParts);

@@ -2,12 +2,16 @@
 #include "patina.hpp"
 #include <memory>
 #include <map>
+#include <optional>
 
 namespace patina {
 struct Finish {
     Vec3 color{}, substrate{.34f, .38f, .42f}, axis{0, 0, 1};
     float metallic{}, roughness{};
+    float substrateMetallic = .93f, substrateRoughness = .4f;
     float grain{}, wear{}, grime{}, scratches{}, heat{}, dirt{};
+    float chips{}, oxide{}, grease{}, mud{};
+    uint32_t seed{};
     float width = .015f, scale = .2f;
     float panel_m{}, seam_m = .008f, recess_m = .002f, rivet_m{}, rivet_height_m = .002f, bump_m{};
     Vec3 panel_offset_m{};
@@ -59,6 +63,11 @@ struct Projection {
     std::string filename;
     float distance = .02f;
     bool matchParts = false;
+    std::optional<double> maxProjectionMiss;
+    // A stricter review can reuse the ray counts, but must check them again.
+    bool sameSampling(const Projection &other) const {
+        return high == other.high && distance == other.distance && matchParts == other.matchParts;
+    }
     bool operator==(const Projection &) const = default;
 };
 struct Recipe {
@@ -100,6 +109,7 @@ std::vector<int> selection(const Model &model, const Json &selector);
 Json inspect(const Model &model, const Json &selector, bool details);
 Model isolate(const Model &model, const Json &selector);
 Json recipeSchema();
+const Json &materialPresets();
 Json uvSchema();
 Json selectorSchema();
 void checkSchema(const Json &schema, const Json &value, const std::string &name);

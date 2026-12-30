@@ -513,6 +513,31 @@ paint layer all=true use_mask=result metallic=1
         self.assertGreater(changed, 0)
 
     @unittest.skipUnless(SCULTA, "Sculta CLI not installed")
+    def test_comet_source(self):
+        # Compile the full station from text and exercise the 4K atlas layout
+        # and material selectors without running the expensive 4K bake.
+        folder = EXAMPLES / "comet"
+        station = command("validate", folder / "comet.sculta", "--recipe", folder / "finish.json",
+                          "--godot", "--lightmap-uv", "0")
+        self.assertEqual(station["resolution"], 4096)
+        self.assertEqual(station["lint"], [])
+        self.assertEqual(station["godot"]["missingLightmapParts"], 0)
+        self.assertEqual(station["godot"]["uvLayouts"], [
+            {"parts": station["parts"], "sourceToOutput": {"TEXCOORD_0": "TEXCOORD_1"}}
+        ])
+        layers = {layer["name"]: layer for layer in station["layers"]}
+        for name in ("windows", "upper_glass", "joints", "aged_pipe"):
+            self.assertGreater(layers[name]["parts"], 1, name)
+        self.assertTrue(all(decal["triangles"] > 0 for decal in station["decals"]))
+        # Rasterize just the layout. Narrow faces along the curved cashier
+        # glass can pass the area estimate but miss every pixel centre.
+        recipe = json.loads((folder / "finish.json").read_bytes())
+        settings = " ".join(f"{key}={recipe[key]}" for key in ("resolution", "uv_mode", "uv_padding", "seed"))
+        coverage = command("eval", folder / "comet.sculta", "--strict", "--dry-run",
+                           "--code", "settings " + settings, "--godot", "--lightmap-uv", "0")
+        self.assertEqual(coverage["atlas"]["trianglesWithoutOwnTexel"], 0)
+
+    @unittest.skipUnless(SCULTA, "Sculta CLI not installed")
     def test_live_source(self):
         src = command("validate", SOURCE, "--recipe", RECIPE)
         glb = command("validate", MODEL, "--recipe", RECIPE)

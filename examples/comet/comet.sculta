@@ -1,0 +1,1016 @@
+# COMET MOTOR SERVICE   /   1957
+# Metres, Z up. The street is on -Y. Bay centres are 1.76 and 5.91.
+# This file contains the entire model. Named finishes drive the Patina recipe.
+units("m")
+
+# Keep the small bevels faceted so they read well on a single paint atlas.
+def clipped(w,d,r)=[(-w/2+r,-d/2),(w/2-r,-d/2),(w/2,-d/2+r),(w/2,d/2-r),(w/2-r,d/2),(-w/2+r,d/2),(-w/2,d/2-r),(-w/2,-d/2+r)]
+def outline(w,d,r,n)=clipped(w,d,r) if n==1 else rect2d(w,d,r=r,segs=n)
+def rounded(w,d,h,r,n)=extrude2d(outline(w,d,r,n),-h/2,h/2)
+def face(profile,d)=extrude2d(profile,-d,0,plane="xz")
+def panel(w,h,d,r,n)=face(outline(w,h,r,n),d)
+def beam(delta,w,h,u)=sweep(rect2d(w,h),[(0,0,0),delta],up=u)
+def sun(r,d,n)=face([(r*w*cos(i*3.14159265/n),1.18*r*w*sin(i*3.14159265/n)) for i in range(2*n) for w in [.23 if i%2 else .65 if i%4 else 1]],d)
+
+# Rounded cashier walls with an opening in the street frontage.
+def perimeter(w,d,r)=rect2d(w,d,r=r,segs=8)
+def ribbon(w,d,lo,hi,r,t)=extrude2d(perimeter(w,d,r) | cut2d(perimeter(w-2*t,d-2*t,r-t)) | cut2d(rect2d(1.34,1,at=(2.11,-d/2))),lo,hi) | move(-4.43,3.75,0)
+def tire(a,b,c,r,s)=tube([(0,0,0),(0,a,0),(0,b,0),(0,c,0)],1,scales=[r,s,s,r],segs=16)
+def hose(w,h,r,n)=tube([(u*w,0,v*h) for (u,v) in [(0,0),(.47,-.027),(.844,-.11),(.98,-.29),(1,-.78),(.901,-.921),(.64,-1),(.392,-.959),(.27,-.814),(.27,-.528),(.084,-.46)]],r,segs=n)
+def flag(b,c,t)=face([(0,0),b,c],.033) | deform("shear",axis=z,dir=y,factor=t/b[1]) | move(0,t,0)
+def stripe()=extrude2d([(0,0),(.096,0),(.192,.458),(.096,.458)],0,.026) | deform("shear",axis=y,dir=z,factor=1.25)
+
+
+# Pennant cable, wall-mounted air line and graduated forged tools.
+def cord()=tube([(-7.884+7.78*t,1,6.4+.479*t-3.98*t*(1-t)) for i in range(12) for t in [i/11]],.019,segs=6)
+def airline()=tube([(7.709-.0054*i,3.282+.401*sin(a),1.587+.712*cos(a)) for i in range(37) for a in [(i/8-.19)*3.14159265]],.037,segs=6)
+def spanner(s)=face([(x*k,z*k) for k in [s,-s] for (x,z) in [
+    (-.041,.284),(-.112,.35),(-.127,.432),(-.088,.506),(-.047,.523),(-.058,.401),
+    (.032,.378),(.069,.49),(.112,.452),(.124,.359),(.051,.281)]],.044)
+
+# Raised lettering on a 7-by-10 grid. I occupies two cells. Slant about half height.
+def sign_face(path,holes,w,h,d,k)=extrude2d(path,-d,0,holes=holes,plane="xz") | scale(w/7,1,h/10) | deform("shear",axis=z,dir=x,factor=k) | move(-k*h/2,0,0)
+def glyph_0(w,h,d,k)=sign_face([(0,1),(1,0),(6,0),(7,1),(7,9),(6,10),(1,10),(0,9)],[[(2,2),(2,8),(5,8),(5,2)]],w,h,d,k)
+def glyph_1(w,h,d,k)=sign_face([(1,0),(6,0),(6,2),(5,2),(5,10),(3,10),(1,8),(1,6),(3,7),(3,2),(1,2)],[],w,h,d,k)
+def glyph_2(w,h,d,k)=sign_face([(0,0),(7,0),(7,2),(2,2),(2,4),(6,4),(7,5),(7,9),(6,10),(1,10),(0,9),(0,7),(2,7),(2,8),(5,8),(5,6),(1,6),(0,5)],[],w,h,d,k)
+def glyph_3(w,h,d,k)=sign_face([(0,0),(6,0),(7,1),(7,4),(6,5),(7,6),(7,9),(6,10),(0,10),(0,8),(5,8),(5,6),(2,6),(2,4),(5,4),(5,2),(0,2)],[],w,h,d,k)
+def glyph_A(w,h,d,k)=sign_face([(0,0),(2.2,0),(2.7,2),(4.3,2),(4.8,0),(7,0),(4.65,10),(2.35,10)],[[(2.95,4),(3.5,7.5),(4.05,4)]],w,h,d,k)
+def glyph_C(w,h,d,k)=sign_face([(0,2),(2,0),(6,0),(7,1),(7,3),(5,3),(5,2),(2,2),(2,8),(5,8),(5,7),(7,7),(7,9),(6,10),(2,10),(0,8)],[],w,h,d,k)
+def glyph_E(w,h,d,k)=sign_face([(0,0),(7,0),(7,2),(2,2),(2,4),(6,4),(6,6),(2,6),(2,8),(7,8),(7,10),(0,10)],[],w,h,d,k)
+def glyph_G(w,h,d,k)=sign_face([(0,2),(2,0),(6,0),(7,1),(7,6),(4,6),(4,4),(5,4),(5,2),(2,2),(2,8),(5,8),(5,7),(7,7),(7,9),(6,10),(2,10),(0,8)],[],w,h,d,k)
+def glyph_I(w,h,d,k)=sign_face([(0,0),(2,0),(2,10),(0,10)],[],w*3.5,h,d,k)
+def glyph_M(w,h,d,k)=sign_face([(0,0),(2,0),(2,6),(3.5,3),(5,6),(5,0),(7,0),(7,10),(5,10),(3.5,6.9),(2,10),(0,10)],[],w,h,d,k)
+def glyph_N(w,h,d,k)=sign_face([(0,0),(2,0),(2,6),(5,0),(7,0),(7,10),(5,10),(5,4),(2,10),(0,10)],[],w,h,d,k)
+def glyph_O(w,h,d,k)=sign_face([(0,2),(2,0),(5,0),(7,2),(7,8),(5,10),(2,10),(0,8)],[[(2,2),(2,8),(5,8),(5,2)]],w,h,d,k)
+def glyph_R(w,h,d,k)=sign_face([(0,0),(2,0),(2,4),(3,4),(5,0),(7,0),(5,4),(6,4),(7,5),(7,9),(6,10),(0,10)],[[(2,6),(2,8),(5,8),(5,6)]],w,h,d,k)
+def glyph_S(w,h,d,k)=sign_face([(0,1),(1,0),(6,0),(7,1),(7,5),(6,6),(2,6),(2,8),(5,8),(5,7),(7,7),(7,9),(6,10),(1,10),(0,9),(0,5),(1,4),(5,4),(5,2),(2,2),(2,3),(0,3)],[],w,h,d,k)
+def glyph_T(w,h,d,k)=sign_face([(2.5,0),(4.5,0),(4.5,8),(7,8),(7,10),(0,10),(0,8),(2.5,8)],[],w,h,d,k)
+def glyph_V(w,h,d,k)=sign_face([(0,10),(2.5,0),(4.5,0),(7,10),(4.8,10),(3.5,3.7),(2.2,10)],[],w,h,d,k)
+
+# Neutral material study. Keep the alpha and light settings in both finishes.
+def finish(p)=p | flat() | unwrap(angle=50,margin=.002)
+def mPorcelain(p)=finish(p) | mat("Porcelain",color=(.881,.881,.881),metallic=0,roughness=.47)
+def mVermilion(p)=finish(p) | mat("Vermilion",color=(.626,.626,.626),metallic=.15,roughness=.43)
+def mLagoon(p)=finish(p) | mat("Lagoon",color=(.537,.537,.537),metallic=.13,roughness=.48)
+def mPetrol(p)=finish(p) | mat("Petrol",color=(.349,.349,.349),metallic=.3,roughness=.46)
+def mChrome(p)=finish(p) | mat("Chrome",color=(.78,.78,.78),metallic=.88,roughness=.23)
+def mRubber(p)=finish(p) | mat("Rubber",color=(.215,.215,.215),metallic=0,roughness=.73)
+def mGlass(p)=finish(p) | mat("Glass",color=(.722,.722,.722),metallic=0,roughness=.15,alpha=.22)
+def mTransom(p)=finish(p) | mat("Transom",color=(.767,.767,.767),metallic=0,roughness=.19,alpha=.31)
+def mTimber(p)=finish(p) | mat("Timber",color=(.61,.61,.61),metallic=0,roughness=.63)
+def mOchre(p)=finish(p) | mat("Ochre",color=(.761,.761,.761),metallic=.13,roughness=.37)
+def mTubeLight(p)=finish(p) | mat("TubeLight",color=(.964,.964,.964),metallic=0,roughness=.31,emissive=(1,.938137,.830601),emissive_strength=2.7)
+def mConcrete(p)=finish(p) | mat("Concrete",color=(.658,.658,.658),metallic=0,roughness=.76)
+def mAsphalt(p)=finish(p) | mat("Asphalt",color=(.366,.366,.366),metallic=0,roughness=.92)
+def mRoof(p)=finish(p) | mat("Roof",color=(.601,.601,.601),metallic=.1,roughness=.68)
+def mSteel(p)=finish(p) | mat("Steel",color=(.506,.506,.506),metallic=.69,roughness=.35)
+def mMarigold(p)=finish(p) | mat("Marigold",color=(.798,.798,.798),metallic=.2,roughness=.4)
+def mIvory(p)=finish(p) | mat("Ivory",color=(.906,.906,.906),metallic=.12,roughness=.36)
+def mOpal(p)=finish(p) | mat("Opal",color=(.955,.955,.955),metallic=0,roughness=.27,emissive=(1,.886004,.679976),emissive_strength=2.9)
+def mNeon(p)=finish(p) | mat("Neon",color=(.955,.955,.955),metallic=.06,roughness=.28,emissive=(1,.926075,.797738),emissive_strength=.65)
+
+# Forecourt   /   Paving, drains, pennants and double-sided roadside sign
+Asphalt = mAsphalt(rounded(21,17,.16,.78,4) | move(0,0,.08)) | group("Comet/Forecourt")
+Concrete = mConcrete(rounded(20.92,16.92,.05,.75,4) | move(0,0,.185)) | group("Comet/Forecourt")
+Porcelain_Forecourt = mPorcelain(rounded(9.38,8.15,.18,.55,4) | move(-4.55,3.53,.3)) | group("Comet/Forecourt")
+Petrol_Forecourt = mPetrol(merge([
+    rounded(9.4,8.17,.07,.56,4) | move(-4.55,3.53,.255),
+    cyl(.321,.009,segs=24,at=(2.38,-6.75,.2325)) | array(2,(2.66,0,0)),
+    rounded(.25,1.63,.19,.06,1) | move(9.55,2.5,.305) | array(2,(0,3.35,0)),
+    cyl(.143,.17,segs=10,at=(-7.884,1,4.135)),
+    cyl(.143,.17,segs=10,at=(-.104,1,5.205)),
+    cyl(.219,.329,segs=12,at=(-9.606429,-6.496831,.5855)),
+    cyl(.219,.329,segs=12,at=(-8.753571,-6.203169,.5855)),
+    panel(2.27,.787,.209,.12,3) | rot(0,0,-161) | move(-9.223301,-6.224246,2.77)
+])) | group("Comet/Forecourt")
+Petrol_Forecourt_2 = mPetrol(merge([
+    cord(),
+    panel(2.27,.787,.209,.12,3) | rot(0,0,19) | move(-9.136699,-6.475754,2.77)
+])) | group("Comet/Forecourt")
+Steel_Forecourt = mSteel(merge([
+    box(2.7,.34,.016,at=(1.76,.28,.219)) | array(2,(4.15,0,0)),
+    cyl(.39,.018,segs=24,at=(2.38,-6.75,.221)) | array(2,(2.66,0,0)),
+    cyl(.27,.005,segs=24,at=(2.38,-6.75,.2375)) | array(2,(2.66,0,0)),
+    cyl(.049,2.426,segs=8,at=(-7.884,1,5.263)),
+    cyl(.049,1.835,segs=8,at=(-.104,1,6.0375))
+])) | group("Comet/Forecourt")
+Rubber_Forecourt = mRubber(box(.075,.27,.01,at=(.56,.28,.23)) | array(17,(.15,0,0)) | array(2,(4.15,0,0))) | group("Comet/Forecourt")
+LanePaint = mMarigold(box(.118,1.55,.025,at=(3.835,-1.55,.2085)) | array(3,(0,-1.9,0)) | array(2,(4.085,0,0))) | group("Comet/Forecourt")
+Marigold_Forecourt = mMarigold(merge([
+    box(.259,.25,.093,at=(9.55,1.98,.3665)) | array(2,(0,1.04,0)) | array(2,(0,3.35,0)),
+    cyl(.079,.101,segs=10,at=(-7.884,1,6.5175)),
+    cyl(.079,.101,segs=10,at=(-.104,1,6.9965)),
+    sun(1.243,.236,8) | rot(0,0,19) | move(-9.218417,-6.238429,8.59)
+])) | group("Comet/Forecourt")
+VinylVermilion_Forecourt = mVermilion(merge([
+    flag((.464153,-.802864),(.574305,-.231729),-.145) | move(-7.817516,1,6.373174),
+    flag((.398859,-.696029),(.574305,-.018059),-.132995) | move(-4.988425,1,5.6511),
+    flag((.352566,-.589194),(.574305,.195611),-.121154) | move(-2.159335,1,5.981587),
+    cone(.221,.057,.638,segs=12,at=(8.7,.026,.594)),
+    cone(.221,.057,.638,segs=12,at=(.867,-3.146,.594))
+])) | group("Comet/Forecourt")
+VinylMarigold_Forecourt = mMarigold(merge([
+    flag((.383432,-.776156),(.574305,-.178311),-.042044) | move(-7.110244,1,6.093978),
+    flag((.359326,-.669321),(.574305,.035359),-.043096) | move(-4.281153,1,5.635044),
+    flag((.444791,-.562486),(.574305,.249029),-.045537) | move(-1.452062,1,6.228671)
+])) | group("Comet/Forecourt")
+VinylLagoon_Forecourt = mLagoon(merge([
+    flag((.369895,-.749447),(.574305,-.124894),-.151013) | move(-6.402971,1,5.880567),
+    flag((.455252,-.642612),(.574305,.088776),-.162956) | move(-3.57388,1,5.684773),
+    flag((.430413,-.535777),(.574305,.302447),-.174654) | move(-.744789,1,6.541541)
+])) | group("Comet/Forecourt")
+VinylIvory_Forecourt = mIvory(merge([
+    flag((.461882,-.722738),(.574305,-.071476),-.247605) | move(-5.695698,1,5.732941),
+    flag((.414947,-.615903),(.574305,.142194),-.245855) | move(-2.866607,1,5.800287),
+    cone(.156,.119,.145,segs=12,at=(8.7,.026,.6295)),
+    cone(.156,.119,.145,segs=12,at=(.867,-3.146,.6295))
+])) | group("Comet/Forecourt")
+PylonBase = mConcrete(rounded(1.95,1.63,.211,.58,4) | move(-9.18,-6.35,.3155)) | group("Comet/Forecourt")
+Lagoon_Forecourt = mLagoon(merge([
+    cyl(.14,3.79,segs=12,at=(-9.606429,-6.496831,2.645)),
+    cyl(.14,3.79,segs=12,at=(-8.753571,-6.203169,2.645))
+])) | group("Comet/Forecourt")
+Lagoon_Forecourt_2 = mLagoon(face([(-.714,3.822),(.72,3.536),(1.116,8.284),(-1.079,7.85)],.53) | rot(0,0,19) | move(-9.266276,-6.099438,0)) | group("Comet/Forecourt")
+Chrome_Forecourt = mChrome(merge([
+    cyl(.156,.119,segs=12,at=(-9.606429,-6.496831,.8295)),
+    cyl(.156,.119,segs=12,at=(-8.753571,-6.203169,.8295)),
+    cyl(.151,.1,segs=12,at=(-9.606429,-6.496831,2.91)),
+    cyl(.151,.1,segs=12,at=(-8.753571,-6.203169,2.91)),
+    beam((2.344886,.807409,0),.102,.102,(0,1,0)) | move(-10.352443,-6.753705,2.57),
+    cyl(.115,.89,segs=10,at=(-9.18,-6.35,8.245))
+])) | group("Comet/Forecourt")
+Chrome_Forecourt_2 = mChrome(beam((2.344886,.807409,0),.102,.102,(0,1,0)) | move(-10.352443,-6.753705,3.01)) | group("Comet/Forecourt")
+Ivory_Forecourt = mIvory(face([(.686154,3.906552),(-.69192,3.631706),(-1.072476,8.194534),(1.036919,7.77746)],.058) | rot(0,0,-161) | move(-9.266276,-6.099438,0)) | group("Comet/Forecourt")
+Ivory_Forecourt_2 = mIvory(face([(-.686154,3.906552),(.69192,3.631706),(1.072476,8.194534),(-1.036919,7.77746)],.058) | rot(0,0,19) | move(-9.093724,-6.600562,0)) | group("Comet/Forecourt")
+Vermilion_Forecourt = mVermilion(merge([
+    face([(.63903,4.04964),(-.6444,3.79367),(-.99882,8.04313),(.965705,7.6547)],.061) | rot(0,0,-161) | move(-9.285159,-6.044598,0),
+    tube([(0,0,0),(-.023441,.068077,0)],.396,segs=24) | move(-9.218091,-6.239374,8.59)
+])) | group("Comet/Forecourt")
+Vermilion_Forecourt_2 = mVermilion(merge([
+    face([(-.63903,4.04964),(.6444,3.79367),(.99882,8.04313),(-.965705,7.6547)],.061) | rot(0,0,19) | move(-9.074841,-6.655402,0),
+    tube([(0,0,0),(.023441,-.068077,0)],.396,segs=24) | move(-9.141909,-6.460626,8.59)
+])) | group("Comet/Forecourt")
+Neon_Forecourt = mNeon(merge([
+    glyph_G(1.102,1.03,.096,.116) | rot(0,0,-161) | move(-8.780456,-5.817934,6.702),
+    glyph_A(.966,1.03,.096,.116) | rot(0,0,-161) | move(-8.844751,-5.840072,5.458),
+    glyph_S(.83,1.03,.096,.116) | rot(0,0,-161) | move(-8.909047,-5.862211,4.214),
+    glyph_G(1.102,1.03,.096,.116) | rot(0,0,19) | move(-9.579544,-6.882066,6.702),
+    glyph_A(.966,1.03,.096,.116) | rot(0,0,19) | move(-9.515249,-6.859928,5.458),
+    glyph_S(.83,1.03,.096,.116) | rot(0,0,19) | move(-9.450953,-6.837789,4.214)
+])) | group("Comet/Forecourt")
+Price = mIvory(merge([
+    panel(2.1,.635,.055,.082,2) | rot(0,0,-161) | move(-9.293298,-6.02096,2.77),
+    panel(2.1,.635,.055,.082,2) | rot(0,0,19) | move(-9.066702,-6.67904,2.77)
+])) | group("Comet/Forecourt")
+Opal_Forecourt = mOpal(tube([(0,0,0),(-.013023,.037821,0)],.277,segs=24) | move(-9.240556,-6.174134,8.59)) | group("Comet/Forecourt")
+Opal_Forecourt_2 = mOpal(tube([(0,0,0),(.013023,-.037821,0)],.277,segs=24) | move(-9.119444,-6.525866,8.59)) | group("Comet/Forecourt")
+
+# Office   /   Curved storefront, till, oil display, bench and ice chest
+Lagoon_Office = mLagoon(merge([
+    ribbon(8.46,7.02,.39,1.08,1.06,.154),
+    rounded(8.9,7.46,.14,1.29,8) | move(-4.43,3.75,3.97),
+    cyl(.12,.32,segs=8,at=(-5.64,4.12,2.083)) | array(4,(.3,0,0)),
+    box(1.13,.045,.363,at=(-2.32,-.0135,.664)),
+    panel(.979,.594,.036,.076,2) | move(-6.47,-.443,.909)
+])) | group("Comet/Office")
+Lagoon_Office_2 = mLagoon(rounded(4.32,.71,.994,.21,4) | move(-4.94,1.82,.883)) | group("Comet/Office")
+Chrome_Office = mChrome(merge([
+    ribbon(8.52,7.08,1.08,1.15,1.09,.154),
+    ribbon(8.44,7,2.73,2.82,1.05,.154),
+    rounded(9.04,7.6,.08,1.36,8) | move(-4.43,3.75,3.86),
+    box(.095,.139,2.352,at=(-2.926,.031,1.57)) | array(2,(1.212,0,0)),
+    rounded(4.37,.76,.06,.22,4) | move(-4.94,1.82,1.24),
+    rounded(.58,.22,.35,.071,2) | move(-3.45,2,1.795),
+    box(1.18,.065,.096,at=(-2.32,-.0715,1.42)),
+    beam((0,.06,.534),.06,.06,(0,1,0)) | move(-5.18,.086,.811) | array(2,(1.3,0,0)),
+    box(.428,.036,.058,at=(-6.47,-.502,1.074))
+])) | group("Comet/Office")
+Chrome_Office_2 = mChrome(merge([
+    box(1.308,.17,.121,at=(-2.32,.048,2.762)),
+    box(1.29,.182,.524,at=(-2.32,.052,.657)),
+    cyl(.035,.39,segs=10,at=(-2.75,-.131,1.485))
+])) | group("Comet/Office")
+Glass_Office = mGlass(merge([
+    ribbon(8.36,6.92,1.15,2.77,1.01,.058),
+    box(1.132,.034,1.81,at=(-2.32,.026,1.804))
+])) | group("Comet/Office")
+Transom_Office = mTransom(ribbon(8.36,6.92,2.77,3.27,1.01,.058)) | group("Comet/Office")
+Transom_Office_2 = mTransom(box(1.343,.033,.492,at=(-2.32,.3075,3.031))) | group("Comet/Office")
+Petrol_Office = mPetrol(merge([
+    rounded(8.48,7.04,.14,1.07,8) | move(-4.43,3.75,3.34),
+    box(.146,.409,2.434,at=(-2.977,.211,1.607)) | array(2,(1.314,0,0)),
+    rounded(.64,.52,.13,.055,1) | move(-3.45,1.83,1.555),
+    box(.403,.04,.127,at=(-3.45,1.87,1.864)),
+    box(.083,.51,2.02,at=(-5.85,4.21,1.4)) | array(2,(1.32,0,0))
+])) | group("Comet/Office")
+Petrol_Office_2 = mPetrol(merge([
+    box(.067,.103,2.18,at=(-7.6,.285,2.21)) | array(5,(1.057,0,0)),
+    box(.067,.103,2.18,at=(-1.258,.285,2.21)) | array(2,(0,6.93,0)),
+    box(.067,.103,2.18,at=(-7.6,7.215,2.21)) | array(6,(1.057,0,0)),
+    box(.103,.067,2.18,at=(-8.61,2.525,2.21)) | array(3,(0,1.225,0)) | array(2,(8.36,0,0)),
+    cyl(.05,2.18,segs=8,at=(-7.98651,.366882,2.22)) | array(2,(0,6.766237,0)),
+    cyl(.05,2.18,segs=8,at=(-8.314178,.585822,2.22)) | array(2,(0,6.328356,0)),
+    cyl(.05,2.18,segs=8,at=(-8.533118,.91349,2.22)) | array(2,(0,5.673021,0)),
+    cyl(.05,2.18,segs=8,at=(-8.61,1.3,2.22)) | array(2,(0,4.9,0)),
+    cyl(.05,2.18,segs=8,at=(-.87349,.366882,2.22)) | array(2,(0,6.766237,0)),
+    cyl(.05,2.18,segs=8,at=(-.545822,.585822,2.22)) | array(2,(0,6.328356,0)),
+    cyl(.05,2.18,segs=8,at=(-.326882,.91349,2.22)) | array(2,(0,5.673021,0)),
+    cyl(.05,2.18,segs=8,at=(-.25,1.3,2.22)) | array(2,(0,4.9,0)),
+    box(1.449,.377,.166,at=(-2.32,.2095,2.778))
+])) | group("Comet/Office")
+Porcelain_Office = mPorcelain(rounded(8.97,7.53,.43,1.33,8) | move(-4.43,3.75,3.625)) | group("Comet/Office")
+Vermilion_Office = mVermilion(merge([
+    rounded(9.01,7.57,.11,1.34,8) | move(-4.43,3.75,3.725),
+    cyl(.12,.32,segs=8,at=(-5.64,4.12,1.67)) | array(4,(.3,0,0)),
+    cone(.293,.076,.22,segs=12,at=(-6.93,2.74,2.8)) | array(2,(3.43,0,0)),
+    box(1.68,.158,.083,at=(-4.53,-.297,.8505)) | array(3,(0,.19,0)),
+    box(1.68,.089,.158,at=(-4.53,.1145,1.062)) | array(2,(0,0,.227)),
+    rounded(1.2,.758,.107,.072,2) | move(-6.47,-.08,1.5585),
+    glyph_I(.07234,.205,.05,.19) | move(-6.81,-.443,1.2465),
+    glyph_C(.253191,.205,.05,.19) | move(-6.687021,-.443,1.2465),
+    glyph_E(.253191,.205,.05,.19) | move(-6.383191,-.443,1.2465)
+])) | group("Comet/Office")
+OfficeRoof = mRoof(rounded(8.55,7.11,.03,1.13,8) | move(-4.43,3.75,4.05)) | group("Comet/Office")
+Ivory_Office = mIvory(merge([
+    box(4.13,.065,.036,at=(-5.45,.22,2.838)) | array(5,(0,0,.086)),
+    rounded(.56,.29,.14,.041,1) | deform("shear",axis=y,dir=z,factor=-.36) | move(-3.45,1.74,1.7322),
+    cyl(.125,.12,segs=8,at=(-5.64,4.12,1.67)) | array(4,(.3,0,0)) | array(3,(0,0,.413)),
+    rounded(1.146,.73,.972,.083,2) | move(-6.47,-.08,1.019)
+])) | group("Comet/Office")
+Timber_Office = mTimber(merge([
+    rounded(4.47,.86,.11,.26,4) | move(-4.94,1.82,1.435),
+    box(1.53,.59,.065,at=(-5.19,4.21,1.4775)) | array(3,(0,0,.413))
+])) | group("Comet/Office")
+Ochre_Office = mOchre(merge([
+    cyl(.034,.113,segs=6,at=(-3.65,1.691,1.7515)) | array(5,(.1,0,0)),
+    cyl(.034,.073,segs=6,at=(-3.65,1.799,1.7315)) | array(5,(.1,0,0)),
+    cyl(.12,.32,segs=8,at=(-5.64,4.12,2.496)) | array(4,(.3,0,0))
+])) | group("Comet/Office")
+Steel_Office = mSteel(merge([
+    cyl(.03,.46,segs=8,at=(-6.93,2.74,3.07)) | array(2,(3.43,0,0)),
+    cyl(.042,.48,segs=8,at=(-5.18,-.28,.633)) | array(2,(0,.358,0)) | array(2,(1.3,0,0)),
+    rounded(1.15,.73,.143,.079,2) | move(-6.47,-.08,.4615)
+])) | group("Comet/Office")
+Opal_Office = mOpal(merge([
+    cone(.13,.22,.088,segs=12,at=(-6.93,2.74,2.651)) | array(2,(3.43,0,0)),
+    box(1.45,.21,.062,at=(-6.5,.145,3.386)) | array(2,(2,0,0)),
+    box(1.45,.21,.062,at=(-2.4,.145,3.386))
+])) | group("Comet/Office")
+Open = mVermilion(panel(1.53,.6,.06,.12,3) | move(-5.41,.262,2.165)) | group("Comet/Office")
+Hours = mPetrol(panel(1.4,.462,.022,.075,2) | move(-5.41,.193,2.165)) | group("Comet/Office")
+
+# Garage   /   Wall openings, rear door and clerestory. Left shutter closed, right shutter overhead.
+WorkshopFloor = mConcrete(box(8.39,6.77,.021,at=(3.88,4.1,.2195))) | group("Comet/Garage")
+Garage = mPorcelain(merge([
+    box(.411,.255,3.45,at=(-.1545,1.0875,1.935)),
+    box(.73,.255,3.45,at=(3.835,1.0875,1.935)),
+    box(.5,.255,3.45,at=(7.87,1.0875,1.935)),
+    box(.963,.25,2.56,at=(.1215,7.385,1.49)),
+    box(6.063,.25,2.56,at=(5.0885,7.385,1.49)),
+    box(.25,6.105,.54,at=(7.995,4.234,4.31))
+])) | group("Comet/Garage")
+Garage_2 = mPorcelain(merge([
+    box(.25,6.099,4.37,at=(-.235,4.234,2.395)),
+    box(.25,6.099,3.04,at=(7.995,4.234,1.73))
+])) | group("Comet/Garage")
+Garage_3 = mPorcelain(merge([
+    box(8.48,.26,.92,at=(3.88,1.09,4.12)),
+    box(8.48,.254,1.81,at=(3.88,7.383,3.675))
+])) | group("Comet/Garage")
+Garage_4 = mPorcelain(box(.254,.561,.801,at=(7.993,1.463,3.6465)) | array(2,(0,5.543,0))) | group("Comet/Garage")
+Lagoon_Garage = mLagoon(merge([
+    box(.443,.319,.825,at=(-.1705,1.0875,.6275)),
+    box(.73,.319,.825,at=(3.835,1.0875,.6275)),
+    box(.532,.319,.825,at=(7.886,1.0875,.6275)),
+    box(.995,.314,.825,at=(.1055,7.385,.6275)),
+    box(6.095,.314,.825,at=(5.1045,7.385,.6275)),
+    box(.276,5.74,.087,at=(8.258,4.21,3.178)),
+    box(.152,.348,.854,at=(.663,7.489,2.17)) | array(2,(1.334,0,0)),
+    panel(.714,.378,.061,.047,1) | move(.4835,.751,.535) | array(4,(.851,0,0)),
+    box(3.417,.145,.513,at=(1.76,.866,3.338)),
+    box(3.421,.236,.556,at=(5.91,.858,3.355)),
+    box(3.417,.513,.145,at=(5.91,4.016,4.065)),
+    box(.28,.166,.98,at=(-.257,.812,.707)) | array(2,(4.097,0,0)),
+    box(.28,.166,.98,at=(7.954,.812,.707)),
+    box(1.02,.102,.072,at=(1.01,.903,4.061)) | array(2,(0,0,.14)) | array(2,(5.75,0,0))
+])) | group("Comet/Garage")
+Lagoon_Garage_2 = mLagoon(merge([
+    box(.314,6.099,.825,at=(-.235,4.234,.6275)) | array(2,(8.23,0,0)),
+    box(1.474,.359,1.55,at=(1.33,7.4865,.998)),
+    box(1.47,.357,.195,at=(1.33,7.4865,2.665)),
+    box(3.421,.236,.556,at=(1.76,.858,.535)),
+    box(.714,.214,.358,at=(.4835,.866,3.339)) | array(4,(.851,0,0)),
+    panel(.714,.378,.061,.047,1) | move(4.6335,.751,3.355) | array(4,(.851,0,0)),
+    beam((0,.59,.468),3.378,.117,(0,1,0)) | move(5.91,.889,3.597),
+    box(.714,.358,.214,at=(4.6335,4.017,4.065)) | array(4,(.851,0,0))
+])) | group("Comet/Garage")
+Petrol_Garage = mPetrol(merge([
+    box(.46,.353,.245,at=(-.179,1.0875,.3375)),
+    box(.73,.353,.245,at=(3.835,1.0875,.3375)),
+    box(.549,.353,.245,at=(7.8945,1.0875,.3375)),
+    box(1.012,.348,.245,at=(.097,7.385,.3375)),
+    box(6.112,.348,.245,at=(5.113,7.385,.3375)),
+    box(.341,.151,.86,at=(8.0155,1.465,3.655)) | array(5,(0,1.37,0)),
+    box(1.709,.408,.154,at=(1.33,7.416,2.813)),
+    box(2.08,.098,1.53,at=(6.416,7.544,2.57)) | array(2,(-3.136,0,0)),
+    box(3.69,.435,.182,at=(1.76,.9895,3.694)) | array(2,(4.15,0,0)),
+    box(.663,.049,.328,at=(1.76,.6775,.535)),
+    box(.663,.049,.328,at=(5.91,.6775,3.355)),
+    box(3.411,.155,.134,at=(1.76,.866,.797)) | array(5,(0,0,.556)),
+    box(3.411,.134,.155,at=(5.91,1.475,4.065)) | array(5,(0,.556,0)),
+    rounded(8.66,6.73,.14,.31,4) | move(3.88,4.235,4.46)
+])) | group("Comet/Garage")
+Petrol_Garage_2 = mPetrol(merge([
+    box(.348,6.099,.245,at=(-.235,4.234,.3375)) | array(2,(8.23,0,0)),
+    box(.344,5.636,.087,at=(8.013,4.205,3.261)) | array(2,(0,0,.788)),
+    box(.136,.405,2.68,at=(.544,7.4155,1.55)) | array(2,(1.572,0,0)),
+    box(.167,.454,3.54,at=(3.551,1.001,1.98)) | array(2,(.568,0,0)),
+    box(.167,.454,3.54,at=(7.701,1.001,1.98)),
+    box(.119,.161,2.281,at=(.058,.866,1.914)) | array(4,(.851,0,0)),
+    box(.119,2.281,.161,at=(4.208,2.592,4.065)) | array(5,(.851,0,0))
+])) | group("Comet/Garage")
+Petrol_Garage_3 = mPetrol(merge([
+    box(.167,.454,3.54,at=(-.031,1.001,1.98)),
+    box(.119,.161,2.281,at=(3.462,.866,1.914))
+])) | group("Comet/Garage")
+Vermilion_Garage = mVermilion(merge([
+    box(.45,.333,.13,at=(-.174,1.0875,1.165)),
+    box(.73,.333,.13,at=(3.835,1.0875,1.165)),
+    box(.539,.333,.13,at=(7.8895,1.0875,1.165)),
+    box(1.002,.328,.13,at=(.102,7.385,1.165)),
+    box(6.102,.328,.13,at=(5.108,7.385,1.165)),
+    box(3.92,.52,.132,at=(1.76,.71,3.732)) | array(2,(4.15,0,0)),
+    box(.288,.029,.067,at=(-.257,.7095,1.21)) | array(2,(0,0,.14)) | array(2,(4.097,0,0)),
+    box(.288,.029,.067,at=(7.954,.7095,1.21)) | array(2,(0,0,.14)),
+    rounded(9.04,7.1,.22,.31,4) | move(3.88,4.235,4.86),
+    glyph_S(.50814,.515,.159,0) | move(1.695,.942,3.8785),
+    glyph_E(.50814,.515,.159,0) | move(2.399136,.942,3.8785) | array(2,(3.157724,0,0)),
+    glyph_R(.50814,.515,.159,0) | move(3.103272,.942,3.8785),
+    glyph_V(.50814,.515,.159,0) | move(3.807409,.942,3.8785),
+    glyph_I(.145183,.515,.159,0) | move(4.511545,.942,3.8785),
+    glyph_C(.50814,.515,.159,0) | move(4.852724,.942,3.8785)
+])) | group("Comet/Garage")
+Vermilion_Garage_2 = mVermilion(box(.328,6.099,.13,at=(-.235,4.234,1.165)) | array(2,(8.23,0,0))) | group("Comet/Garage")
+Transom_Garage = mTransom(merge([
+    box(.03,1.284,.736,at=(8.021,2.15,3.655)) | array(4,(0,1.37,0)),
+    box(.758,.031,.449,at=(.4835,.866,2.743)) | array(4,(.851,0,0)),
+    box(.758,.449,.031,at=(4.6335,3.421,4.065)) | array(4,(.851,0,0))
+])) | group("Comet/Garage")
+Ivory_Garage = mIvory(merge([
+    box(.352,.054,.745,at=(8.029,2.15,3.655)) | array(4,(0,1.37,0)),
+    box(3.33,.193,.048,at=(1.76,.866,1.353)),
+    box(3.33,.048,.193,at=(5.91,2.031,4.065))
+])) | group("Comet/Garage")
+Glass_Garage = mGlass(merge([
+    box(1.198,.03,.811,at=(1.33,7.501,2.17)),
+    box(.758,.031,.449,at=(.4835,.866,1.075)) | array(4,(.851,0,0)) | array(3,(0,0,.556)),
+    box(.758,.449,.031,at=(4.6335,1.753,4.065)) | array(4,(.851,0,0)) | array(3,(0,.556,0))
+])) | group("Comet/Garage")
+Chrome_Garage = mChrome(merge([
+    box(.315,.07,.066,at=(1.778,7.697,1.38)) | array(2,(0,-.423,0)),
+    box(.078,.544,3.45,at=(.068,.94,1.97)) | array(2,(3.384,0,0)) | array(2,(4.15,0,0)),
+    rounded(9.07,7.13,.05,.31,4) | move(3.88,4.235,4.995)
+])) | group("Comet/Garage")
+Steel_Garage = mSteel(merge([
+    box(1.96,.121,.106,at=(6.416,7.6455,1.971)) | array(7,(0,0,.198)) | array(2,(-3.136,0,0)),
+    tube([(0,0,0),(0,0,3.1),(0,.065,3.481),(0,.37,3.783),(0,.63,3.837),(0,3.561,3.837)],.053,segs=8) | move(-.031,1.28,.23) | array(2,(3.582,0,0)) | array(2,(4.15,0,0)),
+    box(3.414,.179,.105,at=(1.76,.9095,.291)),
+    box(3.414,.179,.105,at=(5.91,.9095,3.111)),
+    box(.268,.075,.059,at=(.59,.6605,.535)) | array(2,(2.34,0,0)) | array(2,(4.15,0,2.82))
+])) | group("Comet/Garage")
+Steel_Garage_2 = mSteel(merge([
+    box(.089,.086,.353,at=(-.031,1.94,4.2235)) | array(2,(0,2.842,0)) | array(2,(3.582,0,0)),
+    box(.089,.086,.353,at=(4.119,1.94,4.2235)) | array(2,(0,2.842,0)) | array(2,(3.582,0,0))
+])) | group("Comet/Garage")
+Opal_Garage = mOpal(box(2.72,.19,.065,at=(1.76,.644,3.647)) | array(2,(4.15,0,0))) | group("Comet/Garage")
+Rubber_Garage = mRubber(merge([
+    box(3.39,.104,.045,at=(1.76,.882,.24)),
+    box(3.39,.104,.045,at=(5.91,.882,3.06))
+])) | group("Comet/Garage")
+BayOne = mIvory(box(.608,.036,.289,at=(1.76,.639,.535))) | group("Comet/Garage")
+ShopPetrol_Garage = mPetrol(merge([
+    glyph_0(.147044,.212,.032,0) | move(1.593,.622,.429),
+    glyph_0(.147044,.212,.032,0) | move(5.743,.622,3.249),
+    glyph_1(.147044,.212,.032,0) | move(1.779956,.622,.429),
+    glyph_2(.147044,.212,.032,0) | move(5.929956,.622,3.249)
+])) | group("Comet/Garage")
+BayTwo = mIvory(box(.608,.036,.289,at=(5.91,.639,3.355))) | group("Comet/Garage")
+Porcelain_Garage = mPorcelain(merge([
+    box(.255,.18,3.03,at=(-.257,.838,2.46)) | array(2,(4.097,0,0)),
+    box(.255,.18,3.03,at=(7.954,.838,2.46)),
+    rounded(8.96,7.02,.22,.31,4) | move(3.88,4.235,4.64),
+    rounded(8.94,7,.13,.31,4) | move(3.88,4.235,5.085)
+])) | group("Comet/Garage")
+Roof = mRoof(rounded(8.63,6.7,.02,.31,4) | move(3.88,4.235,5.16)) | group("Comet/Garage")
+
+# Lift   /   Hydraulic lift, striped ramps, control pedestal, wall clock, lamps and lockers
+LiftBase = mSteel(rounded(1.33,1.41,.036,.12,3) | move(5.91,3.61,.243)) | group("Comet/Lift")
+ShopPetrol_Lift = mPetrol(merge([
+    cyl(.546,.057,segs=24,at=(5.91,3.61,.2775)),
+    panel(.782,.221,.14,.041,1) | move(5.91,3.343,.963),
+    glyph_3(.104,.143,.029,0) | move(5.64,3.177,.8915),
+    glyph_T(.109118,.143,.029,0) | move(5.8145,3.177,.8915),
+    glyph_O(.109118,.143,.029,0) | move(5.945441,3.177,.8915),
+    glyph_N(.109118,.143,.029,0) | move(6.076382,3.177,.8915),
+    stripe() | move(4.856,1.042,.54175) | array(2,(.36,0,0)) | array(2,(1.562,0,0)),
+    cyl(.2,.104,segs=12,at=(7.49,1.94,.282)),
+    cyl(.177,.146,axis=y,segs=16,at=(7.49,1.919,1.616)),
+    box(.449,1.934,.17,at=(7.628,5.39,.315)),
+    box(.026,.635,2.134,at=(7.353,4.729,1.481)) | array(3,(0,.661,0)),
+    box(.034,.382,.048,at=(7.302,4.729,.617)) | array(3,(0,.661,0)),
+    box(.034,.382,.048,at=(7.302,4.729,.704)) | array(3,(0,.661,0)),
+    box(.034,.382,.048,at=(7.302,4.729,2.011)) | array(3,(0,0,.091)) | array(3,(0,.661,0)),
+    box(.121,.699,.338,at=(7.8225,3.282,2.112)),
+    box(8.055,.144,.194,at=(3.88,1.682,4.277)) | array(2,(0,2.207,0)),
+    box(8.055,.144,.194,at=(3.88,6.488,4.277)),
+    box(.062,.026,.026,at=(6.146,7.021,3.715)) | array(2,(-.472,0,0)),
+    beam((.053694,0,.031),.026,.026,(0,1,0)) | move(6.087535,7.021,3.8175),
+    beam((.031,0,.053694),.026,.026,(0,1,0)) | move(6.0125,7.021,3.892535),
+    beam((0,0,.062),.026,.026,(0,1,0)) | move(5.91,7.021,3.92),
+    beam((-.031,0,.053694),.026,.026,(0,1,0)) | move(5.8075,7.021,3.892535),
+    beam((-.053694,0,.031),.026,.026,(0,1,0)) | move(5.732465,7.021,3.8175),
+    beam((-.053694,0,-.031),.026,.026,(0,1,0)) | move(5.732465,7.021,3.6125),
+    beam((-.031,0,-.053694),.026,.026,(0,1,0)) | move(5.8075,7.021,3.537465),
+    beam((0,0,-.062),.026,.026,(0,1,0)) | move(5.91,7.021,3.51),
+    beam((.031,0,-.053694),.026,.026,(0,1,0)) | move(6.0125,7.021,3.537465),
+    beam((.053694,0,-.031),.026,.026,(0,1,0)) | move(6.087535,7.021,3.6125),
+    beam((-.129,0,.098),.036,.036,(0,1,0)) | move(5.91,6.995,3.715)
+])) | group("Comet/Lift")
+ShopPetrol_Lift_2 = mPetrol(merge([
+    stripe() | move(5.036,1.042,.54175) | array(2,(1.562,0,0)),
+    beam((.186,0,.103),.036,.036,(0,1,0)) | move(5.91,6.995,3.715)
+])) | group("Comet/Lift")
+ShopVermilion_Lift = mVermilion(merge([
+    cone(.412,.369,.127,segs=16,at=(5.91,3.61,.3685)),
+    cone(.274,.38,.132,segs=16,at=(5.91,3.61,.875)),
+    rounded(.589,4.12,.183,.061,1) | move(5.129,3.61,1.0315) | array(2,(1.562,0,0)),
+    cyl(.098,.851,segs=12,at=(7.49,1.94,.7355)),
+    beam((.099,0,.097),.023,.023,(0,1,0)) | move(7.472,1.813,1.594),
+    cyl(.056,.162,segs=8,at=(7.151,1.94,1.469)),
+    rounded(.486,2.04,2.213,.055,1) | move(7.601,5.39,1.4765),
+    box(.035,.598,2.104,at=(7.3285,4.729,1.48)) | array(3,(0,.661,0)),
+    cyl(.362,.154,axis=y,segs=32,at=(5.91,7.175,3.715)),
+    cyl(.047,.049,axis=y,segs=8,at=(5.91,6.9875,3.715))
+])) | group("Comet/Lift")
+ShopVermilion_Lift_2 = mVermilion(rounded(2.097,.55,.14,.069,2) | move(5.91,3.61,.979)) | group("Comet/Lift")
+ShopVermilion_Lift_3 = mVermilion(merge([
+    beam((-.637,0,.152),.131,.359,(0,1,0)) | move(5.766,3.61,.848),
+    beam((.637,0,.152),.131,.359,(0,1,0)) | move(6.054,3.61,.848)
+])) | group("Comet/Lift")
+Rubber_Lift = mRubber(merge([
+    cyl(.307,.044,segs=16,at=(5.91,3.61,.451)),
+    box(.455,4.016,.016,at=(5.129,3.61,1.175)) | array(2,(1.562,0,0)),
+    tube([(0,0,0),(0,.162,-.119),(-.072,.219,-.692),(0,.307,-.842),(.276,.378,-.881),(.276,1.673,-.895)],.035,segs=8) | move(7.49,1.978,1.16)
+])) | group("Comet/Lift")
+Rubber_Lift_2 = mRubber(airline()) | group("Comet/Lift")
+ShopChrome_Lift = mChrome(merge([
+    cyl(.244,.407,segs=20,at=(5.91,3.61,.6665)),
+    cyl(.046,.044,segs=6,at=(4.876,1.713,.937)) | array(2,(0,1.897,0)),
+    cyl(.046,.044,segs=6,at=(4.876,5.473,.937)) | array(2,(.506,0,0)),
+    cyl(.046,.044,segs=6,at=(5.382,1.713,.937)) | array(2,(0,1.897,0)) | array(2,(1.056,0,0)),
+    cyl(.046,.044,segs=6,at=(6.438,5.473,.937)) | array(2,(.506,0,0)),
+    cyl(.046,.044,segs=6,at=(6.944,1.713,.937)) | array(2,(0,1.897,0)),
+    cyl(.048,.74,axis=x,segs=8,at=(5.129,1.53,1.061)) | array(2,(1.562,0,0)),
+    cyl(.142,.148,segs=12,at=(7.49,1.94,1.23)),
+    box(.098,.066,.264,at=(7.263,4.528,1.484)) | array(3,(0,.661,0)),
+    tube([(0,0,0),(-.0706,.167341,-.219203)],.045,segs=8) | move(7.5146,3.613659,1.987203),
+    cyl(.309,.057,axis=y,segs=28,at=(5.91,7.0835,3.715))
+])) | group("Comet/Lift")
+ShopChrome_Lift_2 = mChrome(tube([(0,0,0),(-.224,0,0),(-.339,0,.169)],.032,segs=8) | move(7.49,1.94,1.241)) | group("Comet/Lift")
+ShopSteel_Lift = mSteel(merge([
+    cyl(.05,.06,segs=6,at=(6.384,3.61,.321)) | array(2,(-.948,0,0)),
+    cyl(.05,.06,segs=6,at=(6.245169,3.945169,.321)) | array(2,(-.670337,0,0)),
+    cyl(.05,.06,segs=6,at=(5.91,4.084,.321)) | array(2,(0,-.948,0)),
+    cyl(.05,.06,segs=6,at=(5.574831,3.274831,.321)) | array(2,(.670337,0,0)),
+    cyl(.024,.026,axis=y,segs=6,at=(5.588,3.17,.963)) | array(2,(.644,0,0)),
+    beam((0,1.07,-.221),.177,.101,(1,0,0)) | move(5.129,2.54,1.072) | array(2,(1.562,0,0)),
+    box(.464,.068,.022,at=(5.129,1.709,1.191)) | array(15,(0,.257,0)) | array(2,(1.562,0,0)),
+    cyl(.079,.716,axis=x,segs=10,at=(5.129,1.53,1.061)) | array(2,(1.562,0,0)),
+    box(.582,.042,.039) | deform("shear",axis=y,dir=z,factor=1.25) | move(5.129,1.089,.61575) | array(2,(1.562,0,0)) | array(2,(0,.256,.32)),
+    cyl(.049,.235,segs=8,at=(7.49,1.94,1.4175)),
+    box(8.032,.218,.042,at=(3.88,1.682,4.187)) | array(2,(0,2.207,0)),
+    box(8.032,.218,.042,at=(3.88,6.488,4.187)),
+    cyl(.034,.467,segs=8,at=(-.126,2.5,4.1465)) | array(2,(3.772,0,0)),
+    cyl(.034,.467,segs=8,at=(.833,5.53,4.1465)) | array(2,(1.854,0,0)),
+    cyl(.034,.467,segs=8,at=(4.024,2.5,4.1465)) | array(2,(3.772,0,0)),
+    cyl(.034,.467,segs=8,at=(4.983,5.53,4.1465)) | array(2,(1.854,0,0))
+])) | group("Comet/Lift")
+ShopSteel_Lift_2 = mSteel(merge([
+    beam((0,-1.07,-.221),.177,.101,(1,0,0)) | move(5.129,4.68,1.072) | array(2,(1.562,0,0)),
+    box(.582,.042,.039) | deform("shear",axis=y,dir=z,factor=1.25) | move(5.129,1.477,1.10075) | array(2,(1.562,0,0)),
+    box(3.866,.299,.074,at=(1.76,2.5,3.904)) | array(2,(4.15,0,0)),
+    box(2.218,.299,.074,at=(1.76,5.53,3.904)) | array(2,(4.15,0,0))
+])) | group("Comet/Lift")
+ShopSteel_Lift_3 = mSteel(rounded(.618,4.143,.066,.055,1) | move(5.129,3.61,1.136) | array(2,(1.562,0,0))) | group("Comet/Lift")
+ShopIvory_Lift = mIvory(merge([
+    box(.726,.029,.187,at=(5.91,3.1905,.963)),
+    cyl(.146,.035,axis=y,segs=16,at=(7.49,1.8395,1.616)),
+    rounded(.541,2.064,.08,.049,1) | move(7.58,5.39,2.619),
+    box(.027,.219,.106,at=(7.3045,4.729,2.376)) | array(3,(0,.661,0)),
+    box(3.895,.355,.045,at=(1.76,2.5,3.8455)) | array(2,(4.15,0,0)),
+    box(2.247,.355,.045,at=(1.76,5.53,3.8455)) | array(2,(4.15,0,0)),
+    cyl(.28,.034,axis=y,segs=28,at=(5.91,7.046,3.715))
+])) | group("Comet/Lift")
+Ochre_Lift = mOchre(merge([
+    box(.064,4.131,.068,at=(4.855,3.61,1.19)) | array(2,(.548,0,0)) | array(2,(1.562,0,0)),
+    box(.588,.521,.154) | deform("shear",axis=y,dir=z,factor=1.25) | move(5.129,1.271,.428375) | array(2,(1.562,0,0)),
+    box(.084,5.043,.013,at=(4.585,3.491,.2275)) | array(2,(2.65,0,0)),
+    cyl(.149,.365,axis=x,segs=12,at=(7.6565,3.282,2.129))
+])) | group("Comet/Lift")
+Ochre_Lift_2 = mOchre(merge([
+    face([(-.19,0),(.096,0),(.096,.297),(-.029,.297)],.568) | rot(0,0,90) | move(4.845,5.553,1.169) | array(2,(1.562,0,0)),
+    box(.57,.083,.012,at=(4.8765,1.012,.229)) | array(2,(0,4.956,0)) | array(2,(2.067,0,0))
+])) | group("Comet/Lift")
+OilSign = mVermilion(panel(1.635,.517,.086,.071,2) | rot(0,0,-90) | move(7.884,3.073,2.818)) | group("Comet/Lift")
+Marigold_Lift = mMarigold(sun(.167,.046,4) | rot(0,0,-90) | move(7.803,2.486,2.82) | array(2,(0,1.175,0))) | group("Comet/Lift")
+Porcelain_Lift = mPorcelain(box(8.174,6.202,.031,at=(3.88,4.235,4.3825))) | group("Comet/Lift")
+TubeLight_Lift = mTubeLight(merge([
+    cyl(.046,2.026,axis=x,segs=8,at=(1.76,2.417,3.785)) | array(2,(0,.166,0)) | array(2,(0,3.03,0)),
+    cyl(.046,2.026,axis=x,segs=8,at=(5.91,2.417,3.785)) | array(2,(0,.166,0)) | array(2,(0,3.03,0))
+])) | group("Comet/Lift")
+ShopLagoon_Lift = mLagoon(merge([
+    box(.83,.055,.063,at=(4.887,7.2325,3.593)) | array(2,(0,0,.244)) | array(2,(2.046,0,0)),
+    box(1.064,.055,.063,at=(4.887,7.2325,3.715)) | array(2,(2.046,0,0))
+])) | group("Comet/Lift")
+
+# Workbench   /   Drawers, carry case, vise, sockets, spanners, hand tools and oil cans
+Timber_Workbench = mTimber(merge([
+    rounded(3.788,.711,.106,.054,1) | move(5.92,6.88,1.149),
+    beam((.136,0,.948),.078,.078,(0,1,0)) | move(5.53,7.079,1.911),
+    box(1.098,.231,.085,at=(7.069,7.0225,1.988))
+])) | group("Comet/Workbench")
+ShopChrome_Workbench = mChrome(merge([
+    rounded(3.798,.726,.036,.049,1) | move(5.92,6.882,1.082),
+    box(.587,.047,.044,at=(4.59,6.5455,.5246)) | array(2,(0,0,.1706)),
+    box(.587,.047,.044,at=(4.59,6.5455,.842)) | array(2,(0,0,.1476)),
+    box(.587,.047,.044,at=(7.25,6.5455,.5246)) | array(2,(0,0,.1706)),
+    box(.587,.047,.044,at=(7.25,6.5455,.842)) | array(2,(0,0,.1476)),
+    box(.322,.065,.051,at=(5.49,6.5885,.99)) | array(2,(.86,0,0)),
+    box(.076,.059,.126,at=(5.508,6.6905,.544)) | array(2,(.6,0,0)),
+    spanner(1) | move(4.35,7.114,2.345),
+    spanner(.91) | move(4.683,7.114,2.39207),
+    spanner(.82) | move(4.968,7.114,2.43914),
+    spanner(.706) | move(5.23,7.114,2.498762),
+    panel(.451,.144,.149,.036,1) | move(5.666,7.15,2.747),
+    face([(-.015,.288),(-.083,.254),(-.113,.108),(-.063,-.031),(.101,-.241),(.154,-.209),(-.021,.063)],.052) | move(6.179,7.105,2.562),
+    box(.941,.067,.047,at=(7.024,7.0745,2.444)),
+    cyl(.031,.418,segs=6,at=(6.67,7.028,1.872)),
+    cyl(.031,.362,segs=6,at=(6.934,7.028,1.9)),
+    cyl(.031,.306,segs=6,at=(7.198,7.028,1.928)),
+    cyl(.031,.25,segs=6,at=(7.462,7.028,1.956)),
+    cyl(.029,.046,segs=6,at=(4.47,6.765,1.298)) | array(2,(.312,0,0)),
+    box(.154,.368,.065,at=(4.307,6.819,1.6565)) | array(2,(.291,0,0)),
+    cyl(.064,.147,axis=x,segs=8,at=(4.2015,6.819,1.423)),
+    cyl(.056,.153,segs=8,at=(5.145,6.908,1.3425)),
+    cyl(.051,.132,segs=8,at=(5.274,6.908,1.332)),
+    cyl(.046,.111,segs=8,at=(5.403,6.908,1.3215)),
+    cyl(.041,.09,segs=8,at=(5.532,6.908,1.311)),
+    cyl(.036,.069,segs=8,at=(5.661,6.908,1.3005)),
+    cyl(.071,.071,segs=10,at=(6.397,6.805,1.4765)),
+    cyl(.158,.036,segs=12,at=(7.053,6.799,1.217)) | array(2,(0,0,.327)),
+    cyl(.158,.036,segs=12,at=(7.439,6.799,1.217)) | array(2,(0,0,.405))
+])) | group("Comet/Workbench")
+ShopChrome_Workbench_2 = mChrome(face([(.015,.288),(.083,.254),(.113,.108),(.063,-.031),(-.101,-.241),(-.154,-.209),(.021,.063)],.052) | move(6.179,7.149,2.562)) | group("Comet/Workbench")
+ShopLagoon_Workbench = mLagoon(merge([
+    box(1.86,.56,.076,at=(5.92,6.942,.348)),
+    box(1.653,.066,.16,at=(5.92,6.641,.964)),
+    cyl(.064,.273,segs=8,at=(7.198,7.028,2.1625)),
+    rounded(3.675,.497,.164,.083,2) | move(5.92,6.987,3.268),
+    cone(.147,.104,.184,segs=12,at=(4.626,6.819,1.368)),
+    rounded(.136,.32,.24,.03,1) | move(4.307,6.819,1.512),
+    cyl(.147,.33,segs=12,at=(7.053,6.799,1.375))
+])) | group("Comet/Workbench")
+ShopLagoon_Workbench_2 = mLagoon(merge([
+    rounded(.379,.253,.176,.051,1) | move(4.708,6.819,1.433),
+    sun(.092,.04,4) | move(7.053,6.664,1.375)
+])) | group("Comet/Workbench")
+ShopLagoon_Workbench_3 = mLagoon(rounded(.136,.32,.24,.03,1) | move(4.598,6.819,1.512)) | group("Comet/Workbench")
+Rubber_Workbench = mRubber(merge([
+    box(.846,.524,.13,at=(4.59,6.934,.295)) | array(2,(2.66,0,0)),
+    tube([(0,0,0),(0,0,.097),(.297,0,.097),(.297,0,0)],.029,segs=6) | move(5.66,6.917,.684)
+])) | group("Comet/Workbench")
+ShopVermilion_Workbench = mVermilion(merge([
+    rounded(.958,.57,.738,.047,1) | move(4.59,6.948,.707) | array(2,(2.66,0,0)),
+    box(.867,.055,.208,at=(4.59,6.5905,.483)) | array(2,(2.66,0,0)),
+    box(.867,.055,.126,at=(4.59,6.5905,.67)) | array(2,(2.66,0,0)),
+    box(.867,.055,.125,at=(4.59,6.5905,.817)) | array(2,(2.66,0,0)),
+    box(.867,.055,.123,at=(4.59,6.5905,.965)) | array(2,(2.66,0,0)),
+    cyl(.073,.045,axis=y,segs=12,at=(5.92,6.5985,.958)),
+    beam((.043,0,.283),.099,.099,(0,1,0)) | move(5.523,7.079,1.874),
+    beam((-.063,0,-.418),.079,.079,(0,1,0)) | move(6.068,7.101,2.394),
+    beam((.063,0,-.418),.079,.079,(0,1,0)) | move(6.29,7.101,2.394),
+    beam((.167,0,-.349),.109,.109,(0,1,0)) | move(7.395,7.085,2.707),
+    cyl(.064,.273,segs=8,at=(6.67,7.028,2.1625)) | array(2,(.792,0,0)),
+    box(.129,.223,.161,at=(4.362,6.882,3.0745)) | array(2,(3.116,0,0)),
+    box(.702,.182,.078,at=(5.403,6.908,1.24)),
+    cone(.144,.107,.249,segs=12,at=(6.397,6.805,1.3245)),
+    cyl(.147,.408,segs=12,at=(7.439,6.799,1.414))
+])) | group("Comet/Workbench")
+ShopVermilion_Workbench_2 = mVermilion(merge([
+    tube([(0,0,0),(-.158,0,0),(-.158,0,-.116),(-.034,0,-.116)],.026,segs=6) | move(6.31,6.805,1.407),
+    sun(.092,.04,4) | move(7.439,6.664,1.414)
+])) | group("Comet/Workbench")
+ShopPetrol_Workbench = mPetrol(merge([
+    box(.908,.059,.687,at=(4.59,6.6365,.701)) | array(2,(2.66,0,0)),
+    box(1.736,.58,.204,at=(5.92,6.948,.966)),
+    panel(3.586,1.933,.048,.06,1) | move(5.92,7.179,2.203)
+])) | group("Comet/Workbench")
+ShopIvory_Workbench = mIvory(merge([
+    sun(.057,.024,4) | move(5.92,6.583,.958),
+    panel(3.739,2.065,.081,.099,2) | move(5.92,7.249,2.21),
+    cyl(.073,.046,segs=8,at=(6.67,7.028,2.224)) | array(4,(.264,0,0)),
+    rounded(3.481,.411,.051,.046,1) | move(5.92,6.956,3.1685),
+    cyl(.151,.172,segs=12,at=(7.053,6.799,1.375)),
+    cyl(.151,.172,segs=12,at=(7.439,6.799,1.414))
+])) | group("Comet/Workbench")
+Ochre_Workbench = mOchre(merge([
+    rounded(.931,.419,.187,.04,1) | move(5.808,6.916,.4785),
+    face([(-.207,0),(.207,0),(.1,.091),(-.1,.091)],.918) | rot(0,0,90) | move(5.349,6.913,.603),
+    cyl(.032,.125,axis=y,segs=8,at=(4.345,7.0925,2.778)),
+    cyl(.032,.125,axis=y,segs=8,at=(4.678,7.0925,2.7861)),
+    cyl(.032,.125,axis=y,segs=8,at=(4.963,7.0925,2.7942)),
+    cyl(.032,.125,axis=y,segs=8,at=(5.225,7.0925,2.80446)),
+    cyl(.035,.128,axis=y,segs=8,at=(5.53,7.092,2.639)) | array(2,(.252,0,0)),
+    cyl(.038,.141,axis=y,segs=8,at=(6.044,7.0865,2.505)) | array(2,(.27,0,0)),
+    face([(0,0),(.096,.342),(.186,.396),(.864,.396),(.938,.335),(.97,.022),(.888,.042),(.839,.303),(.217,.303),(.176,.248),(.079,-.014)],.06) | move(6.534,7.117,2.427),
+    cyl(.064,.273,segs=8,at=(6.934,7.028,2.1625))
+])) | group("Comet/Workbench")
+ShopSteel_Workbench = mSteel(merge([
+    rounded(.957,.441,.039,.046,1) | move(5.808,6.919,.5865),
+    box(.037,.027,.482,at=(4.35,7.0645,2.345)),
+    box(.037,.027,.43862,at=(4.683,7.0645,2.39207)),
+    box(.037,.027,.39524,at=(4.968,7.0645,2.43914)),
+    box(.037,.027,.340292,at=(5.23,7.0645,2.498762)),
+    box(.171,.176,.179,at=(5.666,7.072,2.747)),
+    cyl(.087,.077,axis=y,segs=10,at=(6.179,7.0455,2.582)),
+    cyl(.04,.131,axis=y,segs=8,at=(6.851,7.0815,2.692)) | array(2,(.417,0,0)),
+    cyl(.188,.084,segs=12,at=(4.626,6.819,1.24)),
+    box(.592,.132,.099,at=(4.587,6.819,1.4105)),
+    beam((0,.359,.19),.049,.049,(0,1,0)) | move(4.173,6.599,1.305),
+    tube([(0,0,0),(.04,0,.172),(.165,0,.273),(.292,0,.289)],1,segs=6,scales=[.038,.03,.024,.02]) | move(6.397,6.805,1.501)
+])) | group("Comet/Workbench")
+TubeLight_Workbench = mTubeLight(cyl(.065,3.062,axis=x,segs=10,at=(5.925,6.882,3.067))) | group("Comet/Workbench")
+
+# Parts   /   Whitewall spares, storage, V8 engine on its stand and compressor
+ShopPetrol_Parts = mPetrol(merge([
+    box(.082,.09,2.515,at=(3.26,3.32,1.4875)) | array(2,(.61,0,0)) | array(2,(0,3.01,0)),
+    box(.018,.241,.065,at=(3.853,3.85,.826)) | array(3,(0,.975,0)),
+    box(.423,.575,.055,at=(3.617,3.737,2.3785)) | array(2,(0,.641,0)),
+    cyl(.269,.116,axis=y,segs=12,at=(1.72,3.567,1.192)),
+    cyl(.265,.126,segs=16,at=(1.72,3.18,1.66)),
+    cyl(.083,.053,axis=y,segs=10,at=(1.72,2.6035,1.387)),
+    cyl(.191,.807,axis=y,segs=12,at=(.363,4.8215,1.279)),
+    cyl(.141,.114,axis=y,segs=12,at=(.363,4.108,1.336))
+])) | group("Comet/Parts")
+ShopSteel_Parts = mSteel(merge([
+    box(.115,.134,.105,at=(3.26,3.32,.2825)) | array(2,(.61,0,0)) | array(2,(0,3.01,0)),
+    beam((0,3.01,2.275),.052,.052,(0,1,0)) | move(3.247,3.32,.382),
+    box(.55,.067,.543,at=(3.586,3.535,.6925)) | array(3,(0,.975,0)) | array(2,(0,.63,0)),
+    cyl(.049,.074,segs=6,at=(3.715,3.927,2.442)) | array(2,(0,.641,0)),
+    cyl(.132,.033,segs=10,at=(3.693,4.921,2.3775)) | array(5,(0,.287,0)),
+    beam((.43,.111,.502),.077,.077,(0,1,0)) | move(1.29,3.635,.467),
+    cyl(.118,.33,axis=y,segs=10,at=(1.72,3.704,1.192)),
+    rounded(.39,.613,.205,.06,1) | move(1.72,3.18,.9415),
+    box(.034,.682,.034,at=(1.261,3.18,1.545)) | array(2,(.918,0,0)),
+    box(.034,.682,.034,at=(1.201,3.18,1.484)) | array(2,(1.038,0,0)),
+    tube([(0,0,0),(-.138,0,-.093),(-.138,0,-.226)],.05,segs=6) | move(1.329,2.9235,1.256) | array(4,(0,.171,0)),
+    tube([(0,0,0),(.138,0,-.093),(.138,0,-.226)],.05,segs=6) | move(2.111,2.9235,1.256) | array(4,(0,.171,0)),
+    box(.261,.213,.231,at=(1.72,3.18,1.4955)),
+    box(.488,.121,.247,at=(.363,4.22,.3535)) | array(2,(0,1.16,0)),
+    box(.456,1.115,.091,at=(.363,4.8,1.0605)),
+    box(.315,.427,.066,at=(.363,4.66,1.397)) | array(3,(0,0,.093)),
+    cyl(.047,.296,segs=8,at=(.363,4.131,1.115))
+])) | group("Comet/Parts")
+ShopSteel_Parts_2 = mSteel(merge([
+    beam((0,-3.01,2.275),.052,.052,(0,1,0)) | move(3.247,6.33,.382),
+    beam((-.43,.111,.502),.077,.077,(0,1,0)) | move(2.15,3.635,.467),
+    cyl(.082,.711,axis=y,segs=8,at=(1.191,3.2315,1.027)) | array(2,(1.058,0,0))
+])) | group("Comet/Parts")
+ShopSteel_Parts_3 = mSteel(merge([
+    box(.628,3.02,.066,at=(3.565,4.825,.387)) | array(2,(0,0,.68)),
+    box(.628,3.02,.066,at=(3.565,4.825,1.937)) | array(2,(0,0,.71))
+])) | group("Comet/Parts")
+ShopVermilion_Parts = mVermilion(merge([
+    box(.103,3.121,.122,at=(3.877,4.825,.385)) | array(2,(0,0,.68)),
+    box(.103,3.121,.122,at=(3.877,4.825,1.935)) | array(2,(0,0,.71)),
+    cyl(.202,.028,axis=x,segs=16,at=(3.804,3.89,1.466)) | array(3,(0,.935,0)),
+    cyl(.049,.074,segs=6,at=(3.715,3.547,2.442)) | array(2,(0,.641,0)),
+    cyl(.125,.393,segs=10,at=(3.693,5.782,2.1665)) | array(2,(0,.287,0)),
+    box(.527,.72,.367,at=(1.72,3.18,1.2055)),
+    cyl(.247,.129,axis=y,segs=16,at=(.363,4.3615,1.288)),
+    beam((.11,0,.095),.027,.027,(0,1,0)) | move(.323,4.028,1.288)
+])) | group("Comet/Parts")
+ShopVermilion_Parts_2 = mVermilion(merge([
+    face([(-.07,1.307),(-.234,1.065),(-.532,1.351),(-.348,1.548)],.743) | move(1.72,3.5515,0),
+    face([(.07,1.307),(.234,1.065),(.532,1.351),(.348,1.548)],.743) | move(1.72,3.5515,0)
+])) | group("Comet/Parts")
+ShopIvory_Parts = mIvory(merge([
+    box(.016,.245,.086,at=(3.932,3.85,.384)) | array(3,(0,.975,0)) | array(2,(0,0,.68)),
+    box(.016,.245,.086,at=(3.932,3.85,1.934)) | array(3,(0,.975,0)) | array(2,(0,0,.71)),
+    cyl(.276,.018,axis=x,segs=16,at=(3.783,3.89,1.466)) | array(3,(0,.935,0)),
+    cyl(.13,.137,segs=10,at=(3.693,4.921,2.1585)) | array(5,(0,.287,0)),
+    cyl(.113,.018,axis=y,segs=12,at=(.363,4.043,1.336))
+])) | group("Comet/Parts")
+Rubber_Parts = mRubber(merge([
+    tire(.04,.225,.27,.311,.366) | rot(0,0,-90) | move(3.51,3.89,1.466) | array(3,(0,.935,0)),
+    box(.39,.54,.382,at=(3.617,3.737,2.161)) | array(2,(0,.641,0)),
+    cyl(.092,.102,axis=y,segs=10,at=(1.29,2.614,.322)) | array(2,(0,1.132,0)) | array(2,(.86,0,0)),
+    cyl(.121,.102,axis=y,segs=12,at=(1.72,2.774,1.115)) | array(2,(0,0,.272)),
+    hose(.572,.851,.032,6) | move(.363,4.097,1.156)
+])) | group("Comet/Parts")
+Rubber_Parts_2 = mRubber(box(.025,.065,.272,at=(1.61,2.759,1.251)) | array(2,(.22,0,0))) | group("Comet/Parts")
+ShopChrome_Parts = mChrome(merge([
+    cyl(.14,.057,axis=x,segs=16,at=(3.8445,3.89,1.466)) | array(3,(0,.935,0)),
+    cyl(.04,.022,axis=y,segs=6,at=(1.29,2.553,.322)) | array(2,(0,1.132,0)) | array(2,(.86,0,0)),
+    face([(-.333,1.532),(-.511,1.349),(-.577,1.418),(-.397,1.603)],.77) | move(1.72,3.565,0),
+    face([(.333,1.532),(.511,1.349),(.577,1.418),(.397,1.603)],.77) | move(1.72,3.565,0),
+    cone(.276,.236,.067,segs=16,at=(1.72,3.18,1.7535)),
+    cyl(.072,.093,axis=y,segs=10,at=(1.72,2.6805,1.115)) | array(2,(0,0,.272)),
+    cyl(.092,.076,axis=y,segs=10,at=(.363,4.26,1.288))
+])) | group("Comet/Parts")
+Timber_Parts = mTimber(merge([
+    box(.31,.116,.122,at=(3.65,3.58,1.161)) | array(3,(0,.935,0)) | array(2,(0,.62,0)),
+    box(.52,.847,.531,at=(3.586,3.85,.6855)) | array(3,(0,.975,0))
+])) | group("Comet/Parts")
+Ochre_Parts = mOchre(merge([
+    box(.014,.392,.179,at=(3.817,3.737,2.171)) | array(2,(0,.641,0)),
+    box(.112,1.338,.113,at=(1.29,3.18,.4415)) | array(2,(.86,0,0)),
+    box(.145,.153,.769,at=(1.72,3.746,.8855))
+])) | group("Comet/Parts")
+Ochre_Parts_2 = mOchre(box(.9,.17,.117,at=(1.72,3.746,.4495))) | group("Comet/Parts")
+ShopLagoon_Parts = mLagoon(merge([
+    cyl(.125,.393,segs=10,at=(3.693,4.921,2.1665)) | array(3,(0,.287,0)),
+    tube([(0,0,0),(0,.05,0),(0,.166,0),(0,1.618,0),(0,1.734,0),(0,1.784,0)],1,segs=14,scales=[.132,.266,.339,.339,.266,.132]) | move(.363,3.908,.71)
+])) | group("Comet/Parts")
+Marigold_Parts = mMarigold(merge([
+    cyl(.055,.044,segs=8,at=(1.72,3.18,1.805)),
+    face([(.053681,-.001829),(.33627,.064717),(.273637,.18544),(.030982,.042722)],.037) | move(1.72,2.654,1.387),
+    face([(.001829,.053681),(-.064717,.33627),(-.18544,.273637),(-.042722,.030982)],.037) | move(1.72,2.654,1.387),
+    face([(-.053681,.001829),(-.33627,-.064717),(-.273637,-.18544),(-.030982,-.042722)],.037) | move(1.72,2.654,1.387),
+    face([(-.001829,-.053681),(.064717,-.33627),(.18544,-.273637),(.042722,-.030982)],.037) | move(1.72,2.654,1.387)
+])) | group("Comet/Parts")
+
+# Roofline   /   Fan, ventilation stacks, pipe collars, gutters and fasteners
+Steel_Roofline = mSteel(merge([
+    rounded(1.18,1.18,.139,.09,2) | move(1.36,5.94,5.2395) | array(2,(2.18,0,0)),
+    rounded(1.18,1.18,.139,.09,2) | move(-7.16,5.88,4.1345),
+    cyl(.51,.064,segs=16,at=(1.36,5.94,5.942)) | array(2,(2.18,0,0)),
+    cyl(.51,.064,segs=16,at=(-7.16,5.88,4.837)),
+    rounded(2.15,2.636,.2,.08,2) | move(6.42,5.725,5.27),
+    cyl(.83,.09,segs=24,at=(6.42,5.725,6.145)),
+    cyl(.092,4.34,segs=12,at=(-.19,7.65,2.38)) | array(2,(8.088,0,0)),
+    cyl(.122,.115,axis=y,segs=10,at=(1.36,4.2815,5.405)) | array(2,(4.904,0,0)),
+    cyl(.122,.115,axis=y,segs=10,at=(3.54,4.2815,5.405)) | array(2,(3.282,0,0)),
+    box(.362,.186,.107,at=(8.223,1.245,.7505)) | array(2,(0,0,2.265)),
+    box(.362,.186,.107,at=(8.223,1.245,4.2375)) | array(2,(0,5.762,0)),
+    box(.362,.186,.107,at=(8.223,7.007,.7505)) | array(2,(0,0,2.265)),
+    cyl(.032,.049,axis=y,segs=6,at=(-7.352,-.0125,3.491)) | array(2,(0,0,.114)) | array(2,(2.313,0,0)),
+    cyl(.032,.049,axis=y,segs=6,at=(-2.882,-.0125,3.491)) | array(2,(0,0,.114)) | array(2,(.91,0,0)),
+    cyl(.042,.044,axis=y,segs=6,at=(.146,.705,4.653)) | array(2,(.883,0,0)),
+    cyl(.042,.044,axis=y,segs=6,at=(2.557,.705,4.653)) | array(2,(1.475,0,0)),
+    cyl(.042,.044,axis=y,segs=6,at=(5.419,.705,4.653)) | array(2,(1.471,0,0)),
+    cyl(.042,.044,axis=y,segs=6,at=(7.782,.705,4.653)),
+    cyl(.055,.04,axis=y,segs=6,at=(-6.104,-7.071,5.048)) | array(2,(5.712,0,0))
+])) | group("Comet/Roofline")
+Chrome_Roofline = mChrome(merge([
+    cyl(.319,.58,segs=16,at=(1.36,5.94,5.6)) | array(2,(2.18,0,0)),
+    cyl(.319,.58,segs=16,at=(-7.16,5.88,4.495)),
+    cone(.51,.303,.146,segs=16,at=(1.36,5.94,6.043)) | array(2,(2.18,0,0)),
+    cone(.51,.303,.146,segs=16,at=(-7.16,5.88,4.938)),
+    rounded(2.067,2.49,.08,.077,2) | move(6.42,5.725,6.06),
+    box(.781138,.038,.038,at=(6.42,5.1,6.23)) | array(2,(0,1.25,0)),
+    box(1.082902,.038,.038,at=(6.42,5.225,6.23)) | array(2,(0,1,0)),
+    box(1.268927,.038,.038,at=(6.42,5.35,6.23)) | array(2,(0,.75,0)),
+    box(1.386606,.038,.038,at=(6.42,5.475,6.23)) | array(2,(0,.5,0)),
+    box(1.452644,.038,.038,at=(6.42,5.6,6.23)) | array(2,(0,.25,0)),
+    box(1.474,.038,.038,at=(6.42,5.725,6.23)),
+    box(.23,.388,.09,at=(-.19,7.57,.775)) | array(2,(0,0,2.08)),
+    box(.23,.388,.09,at=(-.19,7.57,4.165)) | array(2,(8.088,0,0)),
+    box(.23,.388,.09,at=(7.898,7.57,.775)) | array(2,(0,0,2.08)),
+    cyl(.094,.23,axis=x,segs=10,at=(1.96,3.795,5.405)) | array(2,(3.617,0,0)),
+    cyl(.094,.23,axis=x,segs=10,at=(4.14,3.475,5.405)) | array(2,(1.437,0,0)),
+    cyl(.036,.028,segs=6,at=(2.675,-6.75,.244)) | array(2,(-.59,0,0)),
+    cyl(.036,.028,segs=6,at=(2.5275,-6.494523,.244)) | array(2,(-.295,0,0)),
+    cyl(.036,.028,segs=6,at=(2.2325,-7.005477,.244)) | array(2,(.295,0,0)),
+    cyl(.036,.028,segs=6,at=(5.335,-6.75,.244)) | array(2,(-.59,0,0)),
+    cyl(.036,.028,segs=6,at=(5.1875,-6.494523,.244)) | array(2,(-.295,0,0)),
+    cyl(.036,.028,segs=6,at=(4.8925,-7.005477,.244)) | array(2,(.295,0,0)),
+    box(.174,.046,.021,at=(2.38,-6.75,.2565)) | array(2,(2.66,0,0))
+])) | group("Comet/Roofline")
+Petrol_Roofline = mPetrol(merge([
+    cyl(.351,.168,segs=16,at=(1.36,5.94,5.834)) | array(2,(2.18,0,0)),
+    cyl(.351,.168,segs=16,at=(-7.16,5.88,4.729)),
+    box(1.708,.058,.068,at=(6.42,4.504,5.52)) | array(4,(0,0,.136)),
+    box(.059,2.03,.068,at=(7.4395,5.725,5.52)) | array(4,(0,0,.136)),
+    box(.28,.119,.013,at=(2.38,-6.75,.2415)) | array(2,(2.66,0,0))
+])) | group("Comet/Roofline")
+Ivory_Roofline = mIvory(rounded(1.988,2.415,.65,.05,1) | move(6.42,5.725,5.695)) | group("Comet/Roofline")
+Rubber_Roofline = mRubber(cyl(.734,.02,segs=24,at=(6.42,5.725,6.2))) | group("Comet/Roofline")
+Pipework = mSteel(merge([
+    tube([(0,0,0),(0,-1.446,0),(.069,-1.617,0),(.24,-1.686,0),(4.664,-1.686,0),(4.835,-1.617,0),(4.904,-1.446,0),(4.904,-.841,0)],.079,segs=10) | move(1.36,5.481,5.405),
+    rounded(.154,.296,.353,.034,1) | move(4.14,3.475,5.3465) | array(2,(1.437,0,0)),
+    tube([(0,0,0),(.193,0,-.068),(.193,0,-3.937),(.265,0,-4.054),(.463,0,-4.054)],.073,segs=10) | move(8.136,1.245,4.405) | array(2,(0,5.762,0))
+])) | group("Comet/Roofline")
+Pipework_2 = mSteel(rounded(.154,.296,.353,.034,1) | move(1.96,3.795,5.3465) | array(2,(3.617,0,0))) | group("Comet/Roofline")
+Pipework_3 = mSteel(tube([(0,0,0),(0,-1.766,0),(.069,-1.937,0),(.24,-2.006,0),(3.042,-2.006,0),(3.213,-1.937,0),(3.282,-1.766,0),(3.282,-.841,0)],.079,segs=10) | move(3.54,5.481,5.405)) | group("Comet/Roofline")
+
+# Pumps   /   Cantilevered canopy and three double-sided fuel dispensers
+Porcelain_Pumps = mPorcelain(rounded(8.87,3.71,.16,.605,7) | deform("shear",axis=y,dir=z,factor=-.147) | move(-3.246,-4.96,4.186685)) | group("Comet/Pumps")
+Porcelain_Pumps_2 = mPorcelain(rounded(8.659,3.502,.039,.5,7) | deform("shear",axis=y,dir=z,factor=-.147) | move(-3.246,-4.96,4.780897)) | group("Comet/Pumps")
+Chrome_Pumps = mChrome(merge([
+    rounded(8.99,3.83,.061,.665,7) | deform("shear",axis=y,dir=z,factor=-.147) | move(-3.246,-4.96,4.306005),
+    cyl(.18,.083,segs=12,at=(-4.556,-4.96,.7215)) | array(2,(0,0,1.17)) | array(2,(2.62,0,0)),
+    rounded(.93,.75,.068,.151,3) | move(-5.866,-4.96,.64) | array(3,(2.62,0,0)),
+    rounded(.88,.7,.082,.143,3) | move(-5.866,-4.96,1.501) | array(3,(2.62,0,0)),
+    rounded(.94,.764,.058,.165,3) | move(-5.866,-4.96,2.343) | array(3,(2.62,0,0)),
+    panel(.724,.622,.046,.084,2) | move(-5.866,-5.34,1.944) | array(3,(2.62,0,0)),
+    box(.476,.018,.058,at=(-5.866,-5.305,.804)) | array(3,(2.62,0,0)) | array(2,(0,.69,0)),
+    panel(.724,.622,.046,.084,2) | rot(0,0,180) | move(-5.866,-4.58,1.944) | array(3,(2.62,0,0)),
+    tube([(0,0,0),(.145,0,-.005)],.064,segs=10) | move(-5.443,-4.96,2.24) | array(3,(2.62,0,0)),
+    cyl(.099,.049,segs=12,at=(-7.18,-5.311,1.3745)) | array(2,(0,.702,0)) | array(2,(7.919,0,0))
+])) | group("Comet/Pumps")
+Chrome_Pumps_2 = mChrome(merge([
+    box(.039,3.221,.032) | deform("shear",axis=y,dir=z,factor=-.147) | move(-7.02,-4.96,4.792744) | array(2,(1.12,0,0)),
+    box(.039,3.221,.032) | deform("shear",axis=y,dir=z,factor=-.147) | move(-4.74,-4.96,4.792744) | array(5,(1.16,0,0)),
+    box(.039,3.221,.032) | deform("shear",axis=y,dir=z,factor=-.147) | move(.58,-4.96,4.792744),
+    beam((-.878,0,1.949),.058,.04,(0,1,0)) | move(-4.556,-5.092,1.874) | array(2,(2.62,0,0))
+])) | group("Comet/Pumps")
+Chrome_Pumps_3 = mChrome(beam((.878,0,1.949),.058,.04,(0,1,0)) | move(-4.556,-5.092,1.874) | array(2,(2.62,0,0))) | group("Comet/Pumps")
+Vermilion_Pumps = mVermilion(merge([
+    rounded(9.04,3.88,.234,.69,7) | deform("shear",axis=y,dir=z,factor=-.147) | move(-3.246,-4.96,4.45718),
+    glyph_C(.765,.786,.123,.244) | move(-5.0505,-7.057,4.655),
+    glyph_M(.765,.786,.123,.244) | move(-3.2145,-7.057,4.655),
+    glyph_T(.765,.786,.123,.244) | move(-1.3785,-7.057,4.655),
+    cyl(.134,.045,axis=y,segs=24,at=(-5.574,-7.2045,5.048)),
+    rounded(9.14,1.75,.116,.865,4) | move(-3.246,-4.96,.349),
+    rounded(.84,.672,.786,.126,3) | move(-5.866,-4.96,1.067) | array(3,(2.62,0,0)),
+    rounded(.942,.766,.774,.166,3) | move(-5.866,-4.96,1.927) | array(3,(2.62,0,0)),
+    rounded(.85,.68,.062,.146,3) | move(-5.866,-4.96,2.403) | array(3,(2.62,0,0)),
+    sun(.176,.028,4) | move(-5.866,-5.09,2.758) | array(3,(2.62,0,0))
+])) | group("Comet/Pumps")
+Vermilion_Pumps_2 = mVermilion(merge([
+    glyph_O(.765,.786,.123,.244) | move(-4.1325,-7.057,4.655),
+    glyph_E(.765,.786,.123,.244) | move(-2.2965,-7.057,4.655),
+    sun(.176,.028,4) | rot(0,0,180) | move(-5.866,-4.83,2.758) | array(3,(2.62,0,0))
+])) | group("Comet/Pumps")
+Ivory_Pumps = mIvory(merge([
+    rounded(9.055,3.895,.068,.695,7) | deform("shear",axis=y,dir=z,factor=-.147) | move(-3.246,-4.96,4.609283),
+    panel(.64,.545,.022,.068,1) | move(-5.866,-5.386,1.944) | array(3,(2.62,0,0)),
+    box(.052,.012,.076,at=(-6.038494,-5.439,2.045)) | array(4,(.114996,0,0)),
+    box(.052,.012,.076,at=(-6.004861,-5.439,1.858)) | array(4,(.092574,0,0)),
+    box(.052,.012,.076,at=(-6.038494,-4.481,2.045)) | array(4,(.114996,0,0)),
+    box(.052,.012,.076,at=(-6.004861,-4.481,1.858)) | array(4,(.092574,0,0)),
+    box(.052,.012,.076,at=(-3.418494,-5.439,2.045)) | array(4,(.114996,0,0)),
+    box(.052,.012,.076,at=(-3.384861,-5.439,1.858)) | array(4,(.092574,0,0)),
+    box(.052,.012,.076,at=(-3.418494,-4.481,2.045)) | array(4,(.114996,0,0)),
+    box(.052,.012,.076,at=(-3.384861,-4.481,1.858)) | array(4,(.092574,0,0)),
+    box(.052,.012,.076,at=(-.798494,-5.439,2.045)) | array(4,(.114996,0,0)),
+    box(.052,.012,.076,at=(-.764861,-5.439,1.858)) | array(4,(.092574,0,0)),
+    box(.052,.012,.076,at=(-.798494,-4.481,2.045)) | array(4,(.114996,0,0)),
+    box(.052,.012,.076,at=(-.764861,-4.481,1.858)) | array(4,(.092574,0,0)),
+    cyl(.244,.031,axis=y,segs=18,at=(-5.866,-5.3105,1.144)) | array(3,(2.62,0,0)) | array(2,(0,.701,0)),
+    panel(.64,.545,.022,.068,1) | rot(0,0,180) | move(-5.866,-4.534,1.944) | array(3,(2.62,0,0)),
+    cyl(.1,.127,segs=12,at=(-7.18,-5.311,1.1795)) | array(2,(0,.702,0)) | array(2,(7.919,0,0)),
+    box(.916,.379,.07,at=(-4.556,-5.523,.595)) | array(2,(0,0,.332)),
+    box(.916,.379,.07,at=(-4.556,-5.523,1.255)) | array(2,(2.62,0,0)),
+    box(.916,.379,.07,at=(-1.936,-5.523,.595)) | array(2,(0,0,.332))
+])) | group("Comet/Pumps")
+Lagoon_Pumps = mLagoon(merge([
+    rounded(9.018,3.857,.149,.67,7) | deform("shear",axis=y,dir=z,factor=-.147) | move(-3.246,-4.96,4.714989),
+    cyl(.166,1.37,segs=12,at=(-4.556,-4.96,1.35)) | array(2,(2.62,0,0)),
+    cyl(.284,.208,axis=y,segs=24,at=(-5.866,-4.96,2.758)) | array(3,(2.62,0,0)),
+    sun(.192,.029,4) | move(-5.866,-5.329,1.144) | array(3,(2.62,0,0)),
+    sun(.192,.029,4) | rot(0,0,180) | move(-5.866,-4.591,1.144) | array(3,(2.62,0,0)),
+    cyl(.11,.237,segs=8,at=(-4.829,-5.611,.7535)) | array(3,(.273,0,0)) | array(2,(2.62,0,0))
+])) | group("Comet/Pumps")
+Lagoon_Pumps_2 = mLagoon(merge([
+    beam((-.878,0,1.99),.199,.261,(0,1,0)) | move(-4.556,-4.96,1.874) | array(2,(2.62,0,0)),
+    face([(-3.39857,-.623175),(2.937852,-.623175),(3.39857,.623175),(-2.937852,.623175)],.17) | move(-3.246,-6.838,5.048)
+])) | group("Comet/Pumps")
+Lagoon_Pumps_3 = mLagoon(beam((.878,0,1.99),.199,.261,(0,1,0)) | move(-4.556,-4.96,1.874) | array(2,(2.62,0,0))) | group("Comet/Pumps")
+Steel_Pumps = mSteel(merge([
+    rounded(2.186,.424,.091,.096,2) | deform("shear",axis=y,dir=z,factor=-.147) | move(-5.906,-6.172,4.012828) | array(3,(2.66,0,0)) | array(2,(0,2.424,-.356328)),
+    cyl(.229,.225,segs=12,at=(-4.556,-4.96,.5755)) | array(2,(2.62,0,0)),
+    beam((0,.845,-.578),.066,.066,(0,1,0)) | move(-5.246,-6.789,5.246) | array(2,(4,0,0)),
+    rounded(.954,.772,.136,.163,3) | move(-5.866,-4.96,.538) | array(3,(2.62,0,0)),
+    cyl(.142,.139,segs=12,at=(-5.866,-4.96,2.4915)) | array(3,(2.62,0,0)),
+    tube([(0,0,0),(.1,0,.232),(-.04,0,.38)],.073,segs=8) | move(-5.346,-4.96,1.47) | array(3,(2.62,0,0))
+])) | group("Comet/Pumps")
+Opal_Pumps = mOpal(merge([
+    rounded(1.964,.253,.036,.09,2) | deform("shear",axis=y,dir=z,factor=-.147) | move(-5.906,-6.172,3.940759) | array(3,(2.66,0,0)) | array(2,(0,2.424,-.356328)),
+    cyl(.236,.031,axis=y,segs=24,at=(-5.866,-5.0735,2.758)) | array(3,(2.62,0,0)) | array(2,(0,.227,0))
+])) | group("Comet/Pumps")
+Signboard = mIvory(face([(-3.29,-.525),(2.844,-.525),(3.29,.525),(-2.844,.525)],.06) | move(-3.246,-7.004,5.048)) | group("Comet/Pumps")
+Marigold_Pumps = mMarigold(merge([
+    sun(.593,.128,8) | move(-5.574,-7.054,5.048),
+    cyl(.096,.765,segs=12,at=(-7.18,-5.311,.9675)) | array(2,(0,.702,0)) | array(2,(7.919,0,0)),
+    cyl(.11,.237,segs=8,at=(-4.829,-5.611,1.0865)) | array(3,(.273,0,0)) | array(2,(2.62,0,0))
+])) | group("Comet/Pumps")
+Petrol_Pumps = mPetrol(merge([
+    rounded(9.15,1.76,.081,.871,4) | move(-3.246,-4.96,.2505),
+    cyl(.14,.131,segs=12,at=(-7.18,-5.311,.5455)) | array(2,(0,.702,0)) | array(2,(7.919,0,0)),
+    rounded(.916,.443,.776,.035,1) | move(-4.556,-5.394,.874) | array(2,(2.62,0,0))
+])) | group("Comet/Pumps")
+PumpCurb = mConcrete(rounded(9.092,1.702,.08,.843,4) | move(-3.246,-4.96,.447)) | group("Comet/Pumps")
+Meter = mRubber(merge([
+    box(.518,.021,.127,at=(-5.866,-5.4205,2.045)) | array(3,(2.62,0,0)) | array(2,(0,.921,0)),
+    box(.417,.021,.127,at=(-5.866,-5.4205,1.858)) | array(3,(2.62,0,0)) | array(2,(0,.921,0))
+])) | group("Comet/Pumps")
+Rubber_Pumps = mRubber(hose(.449,1.536,.045,8) | move(-5.432,-4.96,2.24) | array(3,(2.62,0,0))) | group("Comet/Pumps")
+
+# ServiceYard   /   Air pump, tire stand, shop trolley, cones and services
+Lagoon_ServiceYard = mLagoon(merge([
+    box(.063,5.79,.088,at=(8.1435,4.34,1.99)) | array(3,(0,0,.175)),
+    cyl(.076,.27,segs=10,at=(4.065,-.138,1.397)),
+    cyl(.397,1.026,segs=20,at=(8.71,2.817,.738)),
+    box(.754,.046,1.121,at=(4.774,7.821,2.128))
+])) | group("Comet/ServiceYard")
+Vermilion_ServiceYard = mVermilion(merge([
+    cyl(1.019,.112,axis=x,segs=40,at=(8.191,4.34,2.164)),
+    cyl(.164,1.245,segs=12,at=(8.635,1.412,.9875)),
+    box(.081,.076,1.614,at=(8.245,5.831,1.018)) | array(2,(.754,0,0)) | array(2,(0,1.496,0)),
+    rounded(1.095,.66,.713,.05,1) | move(3.835,-.138,.8365),
+    box(.887,.047,.117,at=(3.835,-.5255,.606)) | array(4,(0,0,.152)),
+    box(1.129,.064,.43,at=(3.835,.13,1.426)),
+    cyl(.397,1.026,segs=20,at=(8.664,3.72,.738)),
+    cyl(.122,.128,axis=y,segs=12,at=(8.86,2.69,1.654))
+])) | group("Comet/ServiceYard")
+Vermilion_ServiceYard_2 = mVermilion(merge([
+    panel(.751,.852,.41,.155,3) | move(8.635,1.56,1.822),
+    box(.82,.076,.085,at=(8.622,5.831,.2545)) | array(2,(0,0,.804)),
+    box(.82,.076,.085,at=(8.622,5.831,1.8125)) | array(2,(0,1.496,0)),
+    box(.82,.076,.085,at=(8.622,7.327,.2545)) | array(2,(0,0,.804))
+])) | group("Comet/ServiceYard")
+Ivory_ServiceYard = mIvory(merge([
+    cyl(.924,.047,axis=x,segs=40,at=(8.2715,4.34,2.164)),
+    cyl(.248,.039,axis=y,segs=24,at=(8.635,1.0395,1.931)),
+    cyl(.241,.009,axis=y,segs=16,at=(8.622,5.8725,.687)) | array(2,(0,.277,0)) | array(2,(0,0,.779)),
+    cyl(.241,.009,axis=y,segs=16,at=(8.622,6.4335,.687)) | array(4,(0,.284,0)) | array(2,(0,0,.779)),
+    cyl(.076,.27,segs=10,at=(3.883,-.138,1.397)),
+    cyl(.406,.207,segs=20,at=(8.71,2.817,.7335)),
+    cyl(.406,.207,segs=20,at=(8.664,3.72,.7335)),
+    cyl(.163,.026,axis=y,segs=16,at=(4.774,7.921,2.337))
+])) | group("Comet/ServiceYard")
+Ivory_ServiceYard_2 = mIvory(cyl(.241,.009,axis=y,segs=16,at=(8.622,6.1565,.687)) | array(4,(0,.284,0)) | array(2,(0,0,.779))) | group("Comet/ServiceYard")
+Marigold_ServiceYard = mMarigold(merge([
+    sun(.695,.064,8) | rot(0,0,90) | move(8.294,4.34,2.164),
+    cyl(.076,.27,segs=10,at=(4.247,-.138,1.397)),
+    box(.536,.021,.152,at=(4.774,7.8535,1.842))
+])) | group("Comet/ServiceYard")
+Petrol_ServiceYard = mPetrol(merge([
+    glyph_C(.27931,.324,.078,.23) | rot(0,0,90) | move(8.36,3.53,2.002),
+    glyph_M(.27931,.324,.078,.23) | rot(0,0,90) | move(8.36,4.200345,2.002),
+    glyph_T(.27931,.324,.078,.23) | rot(0,0,90) | move(8.36,4.87069,2.002),
+    beam((.219,0,.187),.036,.036,(0,1,0)) | move(8.568,1.003,1.889),
+    cyl(.192,.013,axis=y,segs=16,at=(8.622,5.8605,.687)) | array(5,(0,.284,0)),
+    cyl(.192,.013,axis=y,segs=16,at=(8.622,6.1615,.687)) | array(5,(0,.284,0)),
+    cyl(.192,.013,axis=y,segs=16,at=(8.622,5.8605,1.466)) | array(5,(0,.284,0)) | array(2,(0,.301,0)),
+    box(.941,.045,.635,at=(3.835,-.4865,.834)),
+    cyl(.374,.011,segs=20,at=(8.71,2.817,1.2805)),
+    cyl(.374,.011,segs=20,at=(8.664,3.72,1.2805)),
+    box(.805,.042,1.178,at=(4.774,7.778,2.128))
+])) | group("Comet/ServiceYard")
+Petrol_ServiceYard_2 = mPetrol(merge([
+    glyph_O(.27931,.324,.078,.23) | rot(0,0,90) | move(8.36,3.865172,2.002),
+    glyph_E(.27931,.324,.078,.23) | rot(0,0,90) | move(8.36,4.535517,2.002)
+])) | group("Comet/ServiceYard")
+Steel_ServiceYard = mSteel(merge([
+    cyl(.31,.155,segs=12,at=(8.635,1.412,.2875)),
+    box(.09,1.62,.125,at=(8.412,6.579,.3685)) | array(2,(0,0,.772)) | array(2,(.42,0,0)),
+    cyl(.045,.645,segs=8,at=(9.014,5.89,1.5665)) | array(2,(0,1.38,0)),
+    rounded(1.159,.674,.095,.055,1) | move(3.835,-.138,.4425),
+    rounded(1.182,.714,.075,.056,1) | move(3.835,-.138,1.2245),
+    cyl(.044,.053,segs=8,at=(4.247,-.138,1.5575)) | array(3,(-.182,0,0)),
+    cyl(.416,.052,segs=20,at=(8.71,2.817,.236)) | array(2,(0,0,.312)) | array(2,(0,0,.704)),
+    cyl(.416,.052,segs=20,at=(8.664,3.72,.236)) | array(2,(0,0,.312)) | array(2,(0,0,.704)),
+    cyl(.061,.04,segs=8,at=(8.555,2.972,1.302)),
+    cyl(.061,.04,segs=8,at=(8.509,3.875,1.302)),
+    tube([(0,0,0),(0,0,.467),(.058,0,.535),(.371,0,.535),(.371,0,.387)],.043,segs=8) | move(8.86,2.681,1.329),
+    tube([(0,0,0),(0,0,3.353),(-.092,0,3.473),(-4.149,0,3.473),(-4.242,0,3.375),(-4.242,0,3.052)],.057,segs=8) | move(4.642,7.685,.231)
+])) | group("Comet/ServiceYard")
+Steel_ServiceYard_2 = mSteel(tube([(0,0,0),(0,0,3.353),(-.092,0,3.664),(-4.63,0,3.664),(-4.723,0,3.566),(-4.723,0,3.052)],.057,segs=8) | move(4.883,7.685,.231)) | group("Comet/ServiceYard")
+Steel_ServiceYard_3 = mSteel(panel(.92,1.292,.24,.069,2) | rot(0,0,180) | move(4.774,7.518,2.128)) | group("Comet/ServiceYard")
+Chrome_ServiceYard = mChrome(merge([
+    cyl(.18,.109,segs=12,at=(8.635,1.412,.4545)) | array(2,(0,0,.93)),
+    cyl(.304,.073,axis=y,segs=24,at=(8.635,1.1015,1.931)),
+    cyl(.055,.022,axis=y,segs=8,at=(3.419,-.428,.326)) | array(2,(0,.448,0)) | array(2,(.832,0,0)),
+    box(.668,.041,.041,at=(3.835,-.5685,.638)) | array(4,(0,0,.152)),
+    tube([(0,0,0),(.153,0,0),(.153,.47,0),(0,.47,0)],.033,segs=8) | move(4.376,-.383,1.129),
+    beam((.342,.215,0),.054,.054,(0,1,0)) | move(3.43,-.365,1.29),
+    cyl(.09,.056,segs=10,at=(8.857,2.681,1.309)),
+    cyl(.09,.056,segs=10,at=(8.811,3.584,1.309)),
+    beam((.231,0,-.132),.04,.04,(0,1,0)) | move(8.86,2.619,1.654),
+    cyl(.222,.076,axis=y,segs=16,at=(4.774,7.874,2.337))
+])) | group("Comet/ServiceYard")
+Air = mPetrol(box(.575,.032,.212,at=(8.635,1.111,1.542))) | group("Comet/ServiceYard")
+Rubber_ServiceYard = mRubber(merge([
+    hose(.411,1.353,.033,8) | move(8.958,1.38,1.83),
+    tire(.037,.229,.266,.301,.358) | move(8.622,5.878,.687) | array(5,(0,.284,0)) | array(2,(0,0,.779)),
+    cyl(.119,.112,axis=y,segs=12,at=(3.419,-.362,.326)) | array(2,(0,.448,0)) | array(2,(.832,0,0)),
+    cyl(.041,.149,axis=y,segs=8,at=(9.091,2.5635,1.522)),
+    rounded(.493,.493,.065,.05,1) | move(8.7,.026,.2425),
+    rounded(.493,.493,.065,.05,1) | move(.867,-3.146,.2425),
+    cyl(.043,.009,segs=8,at=(8.7,.026,.9165)),
+    cyl(.043,.009,segs=8,at=(.867,-3.146,.9165))
+])) | group("Comet/ServiceYard")
+Tires = mPetrol(panel(1.72,.344,.073,.044,1) | rot(0,0,90) | move(9.007,6.579,1.929)) | group("Comet/ServiceYard")

@@ -139,7 +139,8 @@ void Outputs::add(const Path &absolute, Bytes data) {
     auto p = absolute.lexically_normal().make_preferred();
     auto ext = p.extension().native();
     if (!p.is_absolute() || p.native().size() >= 32768 ||
-        !(same(ext, L".png") || same(ext, L".json") || same(ext, L".glb") || same(ext, L".dds")))
+        !(same(ext, L".png") || same(ext, L".json") || same(ext, L".glb") || same(ext, L".dds") ||
+          p.filename() == L"patina_import.gd"))
         throw std::invalid_argument("Expected an absolute .png, .json, .dds or .glb output path");
     for (const auto &part : p.relative_path()) {
         const auto &s = part.native();

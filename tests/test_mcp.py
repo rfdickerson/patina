@@ -171,6 +171,32 @@ paint e all=true mask=cavity grime=.5
         self.assertTrue(self.call("eval", strict=True)["normalMap"])
         self.assertTrue(self.call("export", path="transfer.normal.png")["cacheHit"])
 
+    def test_godot_delivery(self):
+        self.call("eval", source=PANEL, resolution=256, code="paint plate part=skin bump_m=.001")
+        check = self.call("validate", godot=True)
+        self.assertEqual(check["godot"]["missingLightmapParts"], check["parts"])
+        self.assertEqual(self.call("eval", godot=True, dry_run=True)["godot"], check["godot"])
+        self.call("export", godot=True, lightmap_uv=1, path="missing.glb", fail=True)
+        self.assertFalse((self.root/"missing.glb").exists())
+        self.call("export", path="patina_import.gd", fail=True)
+        report = self.call("bake", godot=True, dds=True, out="panel", size=64)
+        package = self.root/"panel"
+        manifest = json.loads((package/"manifest.json").read_bytes())
+        self.assertEqual(manifest["godot"], report["godot"])
+        script = report["godot"]["importScript"]
+        self.assertIn(script, manifest["files"])
+        self.assertIn("extends EditorScenePostImport", (package/script).read_text())
+        self.assertIn("normal.dds", manifest["files"])
+        self.assertEqual(Glb(package/"model.glb").doc["samplers"][-1]["minFilter"], 9987)
+        # The preset is per delivery. It doesn't invalidate maps or change the active finish.
+        default = self.call("export", path="regular.glb")
+        self.assertTrue(default["cacheHit"])
+        self.assertNotIn("godot", default)
+        self.assertEqual(Glb(self.root/"regular.glb").doc["samplers"][-1]["minFilter"], 9729)
+        plain = self.call("bake", godot=True, out="embedded", size=64)
+        self.assertNotIn(script, plain["files"])
+        self.assertNotIn("importScript", plain["godot"])
+
     def test_dds_exports_and_rollback(self):
         args = dict(source=PANEL, resolution=300)
         bundle = self.call("bake", **args, dds=True, size=64, out="cooked")
