@@ -1,0 +1,125 @@
+{
+  "cpu": "Intel(R) Core(TM) Ultra 7 258V",
+  "os": "Fedora Linux 45 (Workstation Edition)",
+  "patina": "Patina 0.7.0  |  procedural finishes for Sculta",
+  "resolution": 2048,
+  "runs": [
+    {
+      "asset": "Northline 04",
+      "trial": 1,
+      "seconds": 11.68,
+      "peakKiB": 174324,
+      "glbBytes": 17126708,
+      "triangles": 2892,
+      "layers": 8,
+      "decals": 4,
+      "lint": {}
+    },
+    {
+      "asset": "Northline 04",
+      "trial": 2,
+      "seconds": 15.22,
+      "peakKiB": 174160,
+      "glbBytes": 17126708,
+      "triangles": 2892,
+      "layers": 8,
+      "decals": 4,
+      "lint": {}
+    },
+    {
+      "asset": "Northline 04",
+      "trial": 3,
+      "seconds": 14.98,
+      "peakKiB": 174320,
+      "glbBytes": 17126708,
+      "triangles": 2892,
+      "layers": 8,
+      "decals": 4,
+      "lint": {}
+    },
+    {
+      "asset": "Peregrine",
+      "trial": 1,
+      "seconds": 12.76,
+      "peakKiB": 154576,
+      "glbBytes": 11532692,
+      "triangles": 27900,
+      "layers": 14,
+      "decals": 10,
+      "lint": {
+        "trianglesWithoutOwnTexel": 32,
+        "undersampledTexels": 666497
+      }
+    },
+    {
+      "asset": "Peregrine",
+      "trial": 2,
+      "seconds": 12.53,
+      "peakKiB": 154408,
+      "glbBytes": 11532692,
+      "triangles": 27900,
+      "layers": 14,
+      "decals": 10,
+      "lint": {
+        "trianglesWithoutOwnTexel": 32,
+        "undersampledTexels": 666497
+      }
+    },
+    {
+      "asset": "Peregrine",
+      "trial": 3,
+      "seconds": 11.99,
+      "peakKiB": 154552,
+      "glbBytes": 11532692,
+      "triangles": 27900,
+      "layers": 14,
+      "decals": 10,
+      "lint": {
+        "trianglesWithoutOwnTexel": 32,
+        "undersampledTexels": 666497
+      }
+    },
+    {
+      "asset": "Rook 12",
+      "trial": 1,
+      "seconds": 29.96,
+      "peakKiB": 417888,
+      "glbBytes": 25439684,
+      "triangles": 55336,
+      "layers": 43,
+      "decals": 32,
+      "lint": {
+        "trianglesWithoutOwnTexel": 404,
+        "undersampledTexels": 1170635
+      }
+    },
+    {
+      "asset": "Rook 12",
+      "trial": 2,
+      "seconds": 28.08,
+      "peakKiB": 418216,
+      "glbBytes": 25439684,
+      "triangles": 55336,
+      "layers": 43,
+      "decals": 32,
+      "lint": {
+        "trianglesWithoutOwnTexel": 404,
+        "undersampledTexels": 1170635
+      }
+    },
+    {
+      "asset": "Rook 12",
+      "trial": 3,
+      "seconds": 30.44,
+      "peakKiB": 417760,
+      "glbBytes": 25439684,
+      "triangles": 55336,
+      "layers": 43,
+      "decals": 32,
+      "lint": {
+        "trianglesWithoutOwnTexel": 404,
+        "undersampledTexels": 1170635
+      }
+    }
+  ]
+}

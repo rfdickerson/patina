@@ -13,6 +13,7 @@ jobs:
       - run: ctest --test-dir build/patina --output-on-failure
       - run: python3 register_mcp.py --check
       - run: node --check docs/patina.js
+      - run: python3 tests/check_site.py
       - run: cmake --build build/patina --target package
       - run: python3 tests/check_package.py build/patina/*.zip
       - uses: actions/upload-artifact@v4

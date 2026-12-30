@@ -1,0 +1,140 @@
+settings resolution=1536 seed=126 ao_radius_m=.158 ao_samples=16 uv_padding=3
+paint ochre material="01 Ochre enamel" color=#E78721 substrate=#473428 roughness=.47 metallic=.17 grain=.61 wear=.96 grime=.74 dirt=.56 scratches=.68 width_m=.022 scale_m=.067 axis=y bump_m=.00065
+paint porcelain material="02 Porcelain enamel" color=#E5D8B6 substrate=#535A57 roughness=.52 metallic=.12 grain=.48 wear=.80 grime=.53 dirt=.32 scratches=.43 width_m=.010 scale_m=.050 axis=y bump_m=.00040
+paint petrol material="03 Petrol enamel" color=#13746E substrate=#948363 roughness=.45 metallic=.30 grain=.51 wear=.94 grime=.73 dirt=.41 scratches=.62 width_m=.014 scale_m=.075 axis=y bump_m=.00060
+paint alloy material="04 Machined alloy" color=#999D9C substrate=#B6AB96 roughness=.37 metallic=.82 grain=.46 wear=.60 grime=.62 dirt=.40 scratches=.82 width_m=.010 scale_m=.036 axis=z bump_m=.00043
+paint rubber material="05 Track rubber" color=#232520 substrate=#544536 roughness=.83 metallic=.01 grain=.86 wear=.61 grime=.77 dirt=.76 scratches=.34 width_m=.014 scale_m=.042 axis=z bump_m=.0010
+paint graphite material="06 Graphite" color=#263034 substrate=#837C65 roughness=.55 metallic=.45 grain=.49 wear=.56 grime=.50 dirt=.38 scratches=.41 width_m=.010 scale_m=.050 axis=y bump_m=.00052
+paint glazing part=optic_lens roughness=.16 scratches=.17 grime=.11 scale_m=.017 axis=x
+
+paint track_silt group="Running gear" mask=height mask_axis=y mask_range=[.31,.038] color=#79573D roughness=.91 metallic=.04 dirt=.91 opacity=.62
+paint axle_oxide part=wheel_rims mask=proximity near_part=wheel_hubs mask_range=[.14,.04] color=#773E20 roughness=.70 dirt=.74 opacity=.65
+paint chipped_tub part=main_shell mask=height mask_axis=y mask_range=[.92,.49] color=#7C5127 roughness=.78 dirt=.91 opacity=.75
+paint scraped_nose part=bumper_insert mask=curvature mask_range=[.06,.74] wear=.98 scratches=.91 roughness=.67
+paint bolt_stains part=chest_hatch mask=proximity near_part=chest_fasteners mask_range=[.12,.025] color=#623F2B grime=.91 dirt=.87 opacity=.70
+paint vent_soot part=rear_panel mask=proximity near_part=rear_vent mask_range=[.20,.045] color=#253230 roughness=.77 grime=.92 dirt=.83 opacity=.85
+paint dusty_deck part=bonnet mask=exposure mask_range=[.86,.24] color=#786649 roughness=.78 dirt=.84 opacity=.67
+paint access_relief part=side_cheeks panel_m=.389 seam_m=.004 recess_m=.0014 rivet_m=.010 rivet_height_m=.0018 panel_offset_m=[.03,.045,.247] bump_m=.00073
+paint top_relief part=bonnet panel_m=.268 seam_m=.003 recess_m=.0013 rivet_m=.010 rivet_height_m=.0016 panel_offset_m=[.042,.10,.064] bump_m=.00042
+paint hatch_relief part=chest_hatch panel_m=.715 seam_m=.004 recess_m=.0017 rivet_m=.011 rivet_height_m=.0016 panel_offset_m=[.358,.13,.10] bump_m=.00066
+paint oil_on_collar part=swivel_ring mask=height mask_axis=y mask_range=[1.36,1.30] color=#50453D grime=.96 roughness=.23 opacity=.59
+paint claw_contact part=claw_pads mask=facing mask_axis=-z mask_range=[.1,.86] color=#B1A98F metallic=.86 roughness=.30 scratches=.95 opacity=.85
+paint rack_bed part=rack_floor mask=facing mask_axis=y mask_range=[.12,.85] color=#796245 roughness=.76 dirt=.91 scratches=.96 opacity=.75
+
+paint signal_red material="10 Insulator" color=#B6371D substrate=#593B27 roughness=.53 metallic=.18 grain=.52 wear=.75 grime=.76 dirt=.4 scratches=.62 width_m=.013 scale_m=.047 axis=z bump_m=.00046
+paint hose_flex part=*hose color=#973723 metallic=.08 roughness=.61 grain=.53 wear=.22 dirt=.48 width_m=.008 scale_m=.023
+paint shell_stamp part=chest_label roughness=.40 dirt=.23 grime=.42 wear=.83 scratches=.19 grain=.27 width_m=.013 scale_m=.035 bump_m=.00016
+paint bright_band part=optic_band color=#FDB743 roughness=.28 dirt=.10 wear=.35 scratches=.26 grime=.22 width_m=.004 bump_m=.00013
+paint bezel_stainless part=optic_outer metallic=.94 roughness=.26 dirt=.21 grime=.36 scratches=.25 grain=.22 width_m=.004 bump_m=.00013
+paint lens_trim part=optic_gasket color=#18252C wear=.25 dirt=.13 grain=.32 roughness=.50 width_m=.004 bump_m=.00015
+paint lamp_hood part=probe_hood color=#EDA53E scratches=.75 grime=.68 width_m=.006
+paint ridged_grips part=claw_teeth roughness=.33 metallic=.82 wear=.95 scratches=.82 width_m=.006 scale_m=.024
+paint spooling_steel part=winch_rope color=#ADA792 roughness=.34 metallic=.89 grime=.44 dirt=.43 scratches=.24 width_m=.004 scale_m=.018 bump_m=.00017
+paint road_iron part=tread_grips color=#746856 substrate=#C1B69B metallic=.76 roughness=.51 wear=.98 scratches=.72 dirt=.67 width_m=.008 scale_m=.035
+
+paint cuff_salt part=grabber_cuff mask=facing mask_axis=y mask_range=[.18,.83] color=#BB8C68 grime=.74 dirt=.7 roughness=.73 opacity=.46
+paint jaw_scuffs part=claw_jaws mask=proximity near_part=claw_pads mask_range=[.122,.007] color=#553422 roughness=.69 wear=.98 scratches=.94 dirt=.81 opacity=.82
+paint oil_stain part=winch_base mask=proximity near_part=winch_pocket mask_range=[.129,.014] color=#241D16 roughness=.27 dirt=.91 opacity=.88
+paint battery_rust part=chest_hatch mask=proximity near_part=lower_hinges mask_range=[.131,.008] color=#703116 roughness=.78 dirt=.89 opacity=.76
+paint streaks part=side_cheeks mask=proximity near_part=shoulder_mounts mask_range=[.18,.012] color=#233538 dirt=.81 roughness=.69 opacity=.82
+paint paint_fade part=head_brow mask=facing mask_axis=y mask_range=[.04,.94] color=#4A9D90 dirt=.51 grain=.71 roughness=.61 opacity=.56
+paint track_wash part=main_shell mask=proximity near_part=tread_shoes mask_range=[.232,.026] color=#532C17 roughness=.71 dirt=.89 opacity=.65
+paint soot_on_fins part=vent_slats heat=.54 grain=.71 dirt=.67 grime=.91 axis=y
+paint oxide_lids part=kit_lids mask=curvature mask_range=[.02,.50] color=#683623 dirt=.57 wear=.95 opacity=.74
+paint kit_wear part=kit_barrel mask=proximity near_part=kit_straps mask_range=[.079,.01] color=#4D2617 roughness=.71 dirt=.76 opacity=.72
+
+decal fleet_type part=chest_label kind=image image=examples/rook-12/fleet-type.png axis=-z size_m=[.632,.18] height_m=.00027 roughness=.62 opacity=.99
+decal hazard_bumper part=bumper_insert kind=hazard axis=-z size=[.98,.96] count=11 color=#141B1C roughness=.60 opacity=.98
+decal hatch_scars part=chest_hatch kind=image image=examples/rook-12/chipped-primer.png axis=-z size=[.97,.95] height_m=-.0008 roughness=.72 opacity=.73
+decal latch_warning part=chest_hatch kind=text text="KEEP CLEAR" center=[.5,.79] axis=-z size_m=[.323,.044] color=#FFF1C9 roughness=.54 opacity=.99
+decal side_unit part=side_cheeks kind=image image=examples/rook-12/side-id.png center=[.56,.474] axis=x size_m=[.276,.125] height_m=.00025 roughness=.66 opacity=.95
+decal side_port part=side_cheeks kind=image image=examples/rook-12/side-id.png center=[.46,.474] axis=-x size_m=[.276,.125] height_m=.00025 roughness=.66 opacity=.95
+decal side_service part=side_cheeks kind=text text="SERVICE" center=[.54,.685] axis=x mirror=x size_m=[.235,.033] color=#EDCA8A roughness=.73 opacity=.97
+decal side_stripes part=side_cheeks kind=chevron center=[.17,.47] axis=x mirror=x size_m=[.077,.15] count=3 color=#F2AD50 roughness=.70 opacity=.95
+decal deck_port part=bonnet kind=hazard axis=y size_m=[.117,.040] center=[.855,.814] mirror=x count=4 color=#283337 roughness=.62
+decal guard_id part=bogie_guard kind=text text="T-12" center=[.5,.5] axis=x mirror=x size_m=[.218,.055] color=#F2E1BE roughness=.68 opacity=.95
+decal guard_arrows part=bogie_guard kind=chevron center=[.241,.5] axis=x mirror=x size_m=[.068,.046] count=2 color=#F2AD50 roughness=.65
+decal hub_ring part=wheel_caps kind=ring axis=x mirror=x size_m=[.055,.055] center=[.5,.5] color=#503219 roughness=.61 opacity=.88
+decal grip_warning part=grabber_arm kind=hazard axis=y size=[.77,.47] center=[.49,.61] color=#FAC762 count=5 roughness=.69 opacity=.96
+decal probe_code part=probe_hood kind=hazard axis=y size=[.73,.64] center=[.50,.48] color=#2A2E27 count=4 roughness=.70 opacity=.95
+decal rear_unit part=rear_plate kind=text text="YARD 04 / 012" axis=z size_m=[.368,.043] color=#162A2C roughness=.62 opacity=.99
+decal rack_load part=rack_end kind=text text="60 KG MAX" axis=z size_m=[.427,.052] color=#F2DFAC roughness=.70 opacity=.95
+decal optic_index part=head_brow kind=text text="LIDAR 04" axis=-z size_m=[.231,.035] angle=7 center=[.55,.431] color=#E7DEAD roughness=.64 opacity=.97
+decal fleet_badge part=temple_badge kind=image image=examples/rook-12/recovery-insignia.png axis=-x size_m=[.146,.146] angle=-5 height_m=.0003 roughness=.59 opacity=.97
+decal fleet_badge_right part=temple_plate kind=image image=examples/rook-12/recovery-insignia.png axis=x size_m=[.146,.146] angle=5 height_m=.0003 roughness=.59 opacity=.97
+decal isolation_label part=rear_panel kind=image image=examples/rook-12/isolation-label.png axis=z size_m=[.34,.064] center=[.50,.878] height_m=.0004 roughness=.61 opacity=.97
+decal rear_warning part=rear_sill_insert kind=hazard axis=z count=9 size=[.975,.89] color=#202524 opacity=.95 roughness=.65
+decal kit_id part=kit_barrel kind=image image=examples/rook-12/field-kit.png axis=z size_m=[.34,.122] center=[.5,.43] height_m=.00031 roughness=.69 opacity=.98
+decal kit_lid part=kit_endcaps kind=target axis=x mirror=x size_m=[.122,.122] color=#352B23 height_m=-.0012 opacity=.97
+
+decal old_repairs part=main_shell kind=image image=examples/rook-12/chipped-primer.png axis=-z size=[1,.97] height_m=-.00085 roughness=.71 opacity=.90
+decal road_chips part=bumper_insert kind=image image=examples/rook-12/chipped-primer.png axis=-z size=[.96,1.23] height_m=-.00055 roughness=.68 opacity=.77
+decal chipped_sides part=side_cheeks kind=image image=examples/rook-12/chipped-primer.png axis=x mirror=x size=[.965,.924] height_m=-.0007 roughness=.65 opacity=.83
+decal spray part=main_shell kind=image image=examples/rook-12/road-spray.png axis=x mirror=x size=[1,.6] center=[.5,.7] height_m=.00082 roughness=.93 opacity=.89
+decal dried_mud part=bumper kind=image image=examples/rook-12/road-spray.png axis=-z size=[1,1.102] height_m=.00083 roughness=.89 opacity=.84
+decal deep_scrapes part=claw_jaws kind=image image=examples/rook-12/chipped-primer.png axis=-x size=[1,.982] height_m=-.0006 roughness=.47 opacity=.93
+decal sun_damage part=head_brow kind=image image=examples/rook-12/chipped-primer.png axis=y size=[.975,.98] height_m=-.00058 roughness=.66 opacity=.87
+decal grit part=bogie_guard kind=image image=examples/rook-12/road-spray.png axis=x mirror=x size=[.99,.92] height_m=.00071 roughness=.88 opacity=.77
+decal kit_scars part=kit_barrel kind=image image=examples/rook-12/chipped-primer.png axis=z size=[.95,.84] height_m=-.0003 roughness=.67 opacity=.57
+mask enamel_parts op=select material="*enamel"
+mask ridges op=curvature mask_range=[.05,.52]
+mask flaking op=noise scale_m=.032 seed=17 threshold=.51 falloff=.16
+mask broken_edges op=multiply a=ridges b=flaking
+mask steel_exposure op=multiply a=broken_edges b=enamel_parts
+mask shelter op=ao invert=true mask_range=[.37,.97]
+mask grooves op=cavity mask_range=[.02,.46]
+mask pockets op=max a=shelter b=grooves
+mask grit_pattern op=noise scale_m=.065 seed=31 mask_range=[.12,.67]
+mask trapped_dirt op=multiply a=pockets b=grit_pattern
+mask upward op=world_normal mask_axis=y threshold=.62 falloff=.28
+mask open_sky op=ao mask_range=[.55,.98]
+mask open_top op=multiply a=upward b=open_sky
+mask dust_field op=mix a=flaking b=grit_pattern weight=.78
+mask settled_dust op=multiply a=open_top b=dust_field
+paint bare_metal all=true use_mask=steel_exposure color=#A4A8AB metallic=.94 roughness=.33 wear=0 grime=0 dirt=0
+paint joint_dirt all=true use_mask=trapped_dirt color=#3F2B1E metallic=.03 roughness=.89 opacity=.69
+paint road_dust all=true use_mask=settled_dust color=#CEA574 roughness=.88 metallic=.04 opacity=.39
+set ochre color=#FFB300 substrate=#6D4732 roughness=0.53
+set porcelain color=#F7EBCC substrate=#6D4732 roughness=0.53
+set petrol color=#253039 substrate=#6D4732 roughness=0.53
+set ochre wear=0.7680 dirt=0.4480 grime=0.5920 scratches=0.5440
+set porcelain wear=0.6400 dirt=0.2560 grime=0.4240 scratches=0.3440
+set petrol wear=0.7520 dirt=0.3280 grime=0.5840 scratches=0.4960
+set alloy wear=0.4800 dirt=0.3200 grime=0.4960 scratches=0.6560
+set rubber wear=0.4880 dirt=0.6080 grime=0.6160 scratches=0.2720
+set graphite wear=0.4480 dirt=0.3040 grime=0.4000 scratches=0.3280
+set glazing grime=0.0880 scratches=0.1360
+set track_silt dirt=0.7280 opacity=0.4960
+set axle_oxide dirt=0.5920 opacity=0.5200
+set chipped_tub dirt=0.7280 opacity=0.6000
+set scraped_nose wear=0.7840 scratches=0.7280
+set bolt_stains dirt=0.6960 grime=0.7280 opacity=0.5600
+set vent_soot dirt=0.6640 grime=0.7360 opacity=0.6800
+set dusty_deck dirt=0.6720 opacity=0.5360
+set oil_on_collar grime=0.7680 opacity=0.4720
+set claw_contact scratches=0.7600 opacity=0.6800
+set rack_bed dirt=0.7280 scratches=0.7680 opacity=0.6000
+set signal_red wear=0.6000 dirt=0.3200 grime=0.6080 scratches=0.4960
+set hose_flex wear=0.1760 dirt=0.3840
+set shell_stamp wear=0.6640 dirt=0.1840 grime=0.3360 scratches=0.1520
+set bright_band wear=0.2800 dirt=0.0800 grime=0.1760 scratches=0.2080
+set bezel_stainless dirt=0.1680 grime=0.2880 scratches=0.2000
+set lens_trim wear=0.2000 dirt=0.1040
+set lamp_hood grime=0.5440 scratches=0.6000
+set ridged_grips wear=0.7600 scratches=0.6560
+set spooling_steel dirt=0.3440 grime=0.3520 scratches=0.1920
+set road_iron wear=0.7840 dirt=0.5360 scratches=0.5760
+set cuff_salt dirt=0.5600 grime=0.5920 opacity=0.3680
+set jaw_scuffs wear=0.7840 dirt=0.6480 scratches=0.7520 opacity=0.6560
+set oil_stain dirt=0.7280 opacity=0.7040
+set battery_rust dirt=0.7120 opacity=0.6080
+set streaks dirt=0.6480 opacity=0.6560
+set paint_fade dirt=0.4080 opacity=0.4480
+set track_wash dirt=0.7120 opacity=0.5200
+set soot_on_fins dirt=0.5360 grime=0.7280
+set oxide_lids wear=0.7600 dirt=0.4560 opacity=0.5920
+set kit_wear dirt=0.6080 opacity=0.5760
+set bare_metal wear=0.0000 dirt=0.0000 grime=0.0000
+set joint_dirt opacity=0.5520
+set road_dust opacity=0.3120
+set bare_metal opacity=0.8

@@ -1,0 +1,227 @@
+{
+  "ao_radius_m": 0.72,
+  "ao_samples": 12,
+  "decals": [
+    {
+      "axis": "-z",
+      "color": "#FFF6CE",
+      "kind": "text",
+      "name": "bay_number",
+      "select": {
+        "part": "sign"
+      },
+      "size_m": [
+        1.19,
+        0.84
+      ],
+      "text": "04"
+    },
+    {
+      "axis": "-z",
+      "center": [
+        0.705,
+        0.49
+      ],
+      "color": "#16262D",
+      "kind": "text",
+      "name": "relay",
+      "select": {
+        "part": "cladding"
+      },
+      "size_m": [
+        1.44,
+        0.39
+      ],
+      "text": "RELAY"
+    },
+    {
+      "axis": "-z",
+      "color": "#1D2728",
+      "count": 14,
+      "kind": "hazard",
+      "name": "caution",
+      "select": {
+        "part": "awning"
+      },
+      "size": [
+        0.96,
+        0.8
+      ]
+    },
+    {
+      "axis": "x",
+      "color": "#23393E",
+      "kind": "text",
+      "mirror": "x",
+      "name": "side_id",
+      "select": {
+        "part": "cladding"
+      },
+      "size_m": [
+        2.96,
+        0.51
+      ],
+      "text": "NORTHLINE"
+    }
+  ],
+  "layers": [
+    {
+      "bump_m": 0.002,
+      "color": "#D7D4BF",
+      "dirt": 0.22,
+      "grain": 0.42,
+      "grime": 0.54,
+      "metallic": 0.15,
+      "name": "housing",
+      "roughness": 0.63,
+      "scale_m": 0.31,
+      "select": {
+        "material": "Shell"
+      },
+      "width_m": 0.085
+    },
+    {
+      "color": "#425760",
+      "grain": 0.46,
+      "grime": 0.64,
+      "metallic": 0.66,
+      "name": "beams",
+      "roughness": 0.4,
+      "scale_m": 0.27,
+      "scratches": 0.62,
+      "select": {
+        "material": "Iron"
+      },
+      "wear": 0.88,
+      "width_m": 0.066
+    },
+    {
+      "color": "#192733",
+      "metallic": 0.33,
+      "name": "seals",
+      "roughness": 0.61,
+      "select": {
+        "material": "Seal"
+      }
+    },
+    {
+      "color": "#18D3CD",
+      "grain": 0.36,
+      "metallic": 0.25,
+      "name": "signal",
+      "roughness": 0.44,
+      "scratches": 0.46,
+      "select": {
+        "material": "Safety"
+      },
+      "wear": 0.42,
+      "width_m": 0.051
+    },
+    {
+      "name": "panels",
+      "panel_m": 0.68,
+      "recess_m": 0.006,
+      "rivet_height_m": 0.006,
+      "rivet_m": 0.052,
+      "seam_m": 0.051,
+      "select": {
+        "part": "walls"
+      }
+    },
+    {
+      "name": "deck",
+      "panel_m": 0.92,
+      "recess_m": 0.008,
+      "seam_m": 0.051,
+      "select": {
+        "part": "roof"
+      }
+    },
+    {
+      "color": "#6A7878",
+      "metallic": 0.86,
+      "name": "steel",
+      "roughness": 0.39,
+      "select": {},
+      "use_mask": "exposed"
+    },
+    {
+      "color": "#70523B",
+      "name": "weather",
+      "opacity": 0.75,
+      "roughness": 0.84,
+      "select": {
+        "material": "Shell"
+      },
+      "use_mask": "soot"
+    }
+  ],
+  "masks": [
+    {
+      "name": "painted",
+      "op": "select",
+      "select": {
+        "material": "Shell"
+      }
+    },
+    {
+      "mask_range": [
+        0.07,
+        0.64
+      ],
+      "name": "rim",
+      "op": "curvature"
+    },
+    {
+      "falloff": 0.18,
+      "name": "flakes",
+      "op": "noise",
+      "scale_m": 0.092,
+      "seed": 8,
+      "threshold": 0.48
+    },
+    {
+      "a": "rim",
+      "b": "flakes",
+      "name": "chips",
+      "op": "multiply"
+    },
+    {
+      "a": "chips",
+      "b": "painted",
+      "name": "exposed",
+      "op": "multiply"
+    },
+    {
+      "invert": true,
+      "mask_range": [
+        0.29,
+        0.99
+      ],
+      "name": "shelter",
+      "op": "ao"
+    },
+    {
+      "mask_range": [
+        3,
+        0.22
+      ],
+      "name": "ground",
+      "op": "height"
+    },
+    {
+      "a": "shelter",
+      "b": "ground",
+      "name": "dirt_zone",
+      "op": "max"
+    },
+    {
+      "a": "dirt_zone",
+      "b": "flakes",
+      "name": "soot",
+      "op": "multiply"
+    }
+  ],
+  "resolution": 2048,
+  "seed": 42
+}

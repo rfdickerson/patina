@@ -11,18 +11,18 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="logo" href="#top"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff8548" d="M2 10 18 1l16 9-16 9zm0 5 16 9 16-9v6l-16 9-16-9zM2 26l12 7v3L2 30z"/></svg>Patina</a>
-<a href="#studio">Examples</a><a href="#masks">Masks</a><a href="#start">Quickstart</a>
-<a class="git" href="https://github.com/rfdickerson/patina">GitHub ↗</a></nav></header>
+<a href="#workflow">Workflow</a><a href="#finishes">Finishes</a><a href="#benchmarks">Benchmarks</a><a href="#start">Connect</a>
+<a class="git" href="https://github.com/rfdickerson/patina">GitHub</a></nav></header>
 <main id="top">
 <section class="hero wrap" id="studio">
 <div class="intro">
-<div class="eyebrow"><i></i> MCP SERVER &nbsp; / &nbsp; CLI &nbsp; / &nbsp; V0.7.0</div>
-<h1>Texture game <br>assets with<br><em>AI agents.</em></h1>
-<p>Give your agent a local PBR texture baker. Turn a static model into worn metal, chipped enamel and painted markings with a recipe you can replay.</p>
-<div class="buttons"><a class="primary" href="#start">Get started <span>↓</span></a><a href="https://github.com/rfdickerson/patina/blob/HEAD/AGENT_GUIDE.md">Agent guide ↗</a></div>
+<div class="eyebrow"><i></i> PBR TEXTURING &nbsp; / &nbsp; V0.7.0</div>
+<h1>Give your agent a <em>texture studio.</em></h1>
+<p>Describe the finish you want for a 3D game asset. Your agent builds an editable recipe for the paint, markings and wear. Patina bakes the textures locally on your CPU.</p>
+<div class="buttons"><a class="primary" href="#start">Connect your agent</a><a href="#workflow">See how it works</a></div>
 </div>
 <div class="studio">
-<div class="toolbar"><span id="assetName">01 &nbsp; / &nbsp; PEREGRINE</span><span>DRAG TO COMPARE</span></div>
+<div class="toolbar"><span id="assetName">PEREGRINE</span><span>DRAG TO COMPARE</span></div>
 <div class="viewer" id="viewer">
 <img id="finished" src="peregrine-finish.png" alt="Finished Peregrine rescue ship with teal panels and markings">
 <img id="source" src="peregrine-source.png" alt="Peregrine with plain source materials">
@@ -34,9 +34,62 @@
 <button aria-pressed="true" data-key="peregrine">Spaceship</button><button aria-pressed="false" data-key="relay">Building</button><button aria-pressed="false" data-key="rook">Robot</button>
 </div></div>
 </section>
-<div class="strip"><div class="wrap"><span>GLB + Sculta input</span><span>Automatic UVs</span><span>High-to-low normals</span><span>BC7 / BC5 DDS</span></div></div>
+<div class="strip"><div class="wrap"><span>GLB + Sculta</span><span>Local CPU baking</span><span>MCP + CLI</span><span>Linux + Windows</span></div></div>
+<section class="wrap split" id="workflow">
+<div>
+<div class="eyebrow">AGENT WALKTHROUGH / Northline 04</div>
+<h2>Direct the finish.<br><em>Then revise it.</em></h2>
+<p>“Give the relay station chipped metal edges, orange safety panels and a stenciled bay number.”</p>
+<div class="layers" role="group" aria-label="Northline workflow">
+<button aria-pressed="false" data-step="source">Inspect the model</button>
+<button aria-pressed="false" data-step="exposed">Check exposed edges</button>
+<button aria-pressed="true" data-step="finish">Review the first finish</button>
+<button aria-pressed="false" data-step="revised">Request a revision</button>
+</div>
+<p class="note">Step through saved Patina renders. No agent runs in the browser.</p>
+</div>
+<figure>
+<img id="stage" src="relay-finish.png" alt="Northline with orange safety panels" loading="lazy">
+<figcaption><span id="stageTitle">First finish</span><button id="play">Play walkthrough</button></figcaption>
+<p id="stageText" aria-live="polite">The agent checks the shaded preview. The bay number reads 04 and the orange panels stand out against the pale shell.</p>
+</figure>
+</section>
+<section class="wrap split reverse" id="finishes">
+<div>
+<div class="eyebrow">FINISH LIBRARY / Rook 12</div>
+<h2>One robot.<br>Six finishes.</h2>
+<p>Same 212 parts, camera and lighting. Change the recipe to put Rook on a factory floor, in the field or out in the cold.</p>
+<div class="looks" role="group" aria-label="Choose a Rook finish">
+<button data-look="factory" aria-pressed="false">Factory</button>
+<button data-look="industrial" aria-pressed="true">Industrial</button>
+<button data-look="field" aria-pressed="false">Field</button>
+<button data-look="arctic" aria-pressed="false">Arctic</button>
+<button data-look="salvage" aria-pressed="false">Salvage</button>
+<button data-look="retro" aria-pressed="false">Retro</button>
+</div>
+<p id="lookText" aria-live="polite">Safety yellow enamel wears through to dark metal around the edges. Dirt collects near the tracks.</p>
+<a class="accent" href="#replay">How to run these recipes</a>
+</div>
+<figure><img id="robot" loading="lazy" src="rook-industrial.png" alt="Industrial Rook 12">
+<figcaption><span id="lookTitle">Industrial</span><a id="recipe" download href="rook-industrial.txt">Download recipe</a></figcaption></figure>
+</section>
+<section class="wrap split" id="recipes">
+<div>
+<div class="eyebrow">MATERIALS AS CODE</div>
+<h2>Keep the work.<br>Change the brief.</h2>
+<p>“Switch the safety panels to teal. Take the dirt higher up the walls. Keep the lettering.”</p>
+<p>Your agent can checkpoint the first finish, edit two named entries and preview the result before baking. Save the JSON alongside your model in Git to review changes or rebuild later.</p>
+<a class="accent" download href="relay-revised.json">Download revised Northline recipe</a>
+</div>
+<div class="codebox">
+<div class="toolbar"><span>NORTHLINE 04</span>RECIPE EDIT</div>
+<div class="pair"><img loading="lazy" src="relay-finish.png" alt="Original orange panels"><img loading="lazy" src="relay-revised.png" alt="Revised teal panels"></div>
+<pre>set signal color=#18D3CD
+set ground mask_range=[3,0.22]</pre>
+</div>
+</section>
 <section class="wrap split" id="masks">
-<div><div class="eyebrow">01 &nbsp; / &nbsp; LAYER INSPECTOR</div>
+<div><div class="eyebrow">LAYER INSPECTOR / ROOK 12</div>
 <h2>See where the<br>paint wears off.</h2>
 <p>Rook’s finish uses 15 named masks. Inspect the layers that expose steel along the enamel edges, collect dirt in joints and settle dust on top.</p>
 <div class="layers" role="group" aria-label="Inspect Rook masks">
@@ -45,19 +98,55 @@
 <button aria-pressed="false" data-img="trapped_dirt">Trapped dirt</button>
 <button aria-pressed="false" data-img="settled_dust">Settled dust</button>
 </div></div>
-<figure><img id="mask" src="rook-finish.png" alt="Finished robot" loading="lazy"><figcaption><span id="maskName">ROOK 12</span><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/masks.txt">View recipe ↗</a></figcaption></figure>
+<figure><img id="mask" src="rook-finish.png" alt="Finished robot" loading="lazy"><figcaption><span id="maskName">ROOK 12</span><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/masks.txt">View recipe</a></figcaption></figure>
+</section>
+<section class="wrap band" id="pipeline">
+<div class="eyebrow">PRODUCTION WORKFLOW</div>
+<h2>From mesh to game engine.</h2>
+<ol class="pipeline">
+<li><strong>Bring a model</strong>Use a static, untextured GLB or a Sculta source. Your agent inspects parts and materials.</li>
+<li><strong>Direct the surfaces</strong>Describe the look. The agent writes a recipe, reviews masks and checks shaded previews.</li>
+<li><strong>Bake locally</strong>Patina unwraps UVs and bakes base color, normals and packed occlusion, roughness and metallic maps.</li>
+<li><strong>Import the result</strong>Load the textured GLB in your engine or use separate PNGs or BC7 and BC5 DDS maps with mip levels.</li>
+</ol>
+</section>
+<section class="wrap band" id="benchmarks">
+<div class="eyebrow">CPU BENCHMARKS / Patina 0.7.0</div>
+<h2>How long does a 2K bake take?</h2>
+<p>Three runs per asset on an Intel Core Ultra 7 258V. Each run starts Patina, reads the source and writes a textured GLB with a 2048 × 2048 atlas.</p>
+<table>
+<caption>Measured GLB exports on Linux. Select an asset for its source files.</caption>
+<thead><tr><th>Asset</th><th>Triangles</th><th>Layers</th><th>Median time</th><th>Peak RAM</th><th>GLB size</th></tr></thead>
+<tbody><tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/relay.glb">Northline 04</a></th><td data-label="Triangles">2,892</td><td data-label="Layers">8</td><td data-label="Median time">14.98 s</td><td data-label="Peak RAM">170 MiB</td><td data-label="GLB size">16.3 MiB</td></tr>
+<tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/peregrine.glb">Peregrine</a></th><td data-label="Triangles">27,900</td><td data-label="Layers">14</td><td data-label="Median time">12.53 s</td><td data-label="Peak RAM">151 MiB</td><td data-label="GLB size">11.0 MiB</td></tr>
+<tr><th scope="row"><a href="https://github.com/rfdickerson/patina/blob/HEAD/examples/rook-12/rook-12.sculta">Rook 12</a></th><td data-label="Triangles">55,336</td><td data-label="Layers">43</td><td data-label="Median time">29.96 s</td><td data-label="Peak RAM">408 MiB</td><td data-label="GLB size">24.3 MiB</td></tr></tbody>
+</table>
+<details><summary>Method and warnings</summary>
+<p>Release build on Fedora Linux 45. GNU time measured elapsed time and maximum resident memory. Each asset ran in three fresh processes. The table reports the median time and highest memory reading. Northline uses relay.json, Peregrine uses rescue.json and Rook uses finish.txt plus masks.txt with Sculta import. No agent time, previews, separate mesh maps or DDS compression are included.</p>
+<p>All nine exports completed. Northline had no lint warnings. Patina flagged undersampling on Peregrine and Rook. At 2K, 32 triangles on Peregrine and 404 on Rook have no texel of their own. Check the issues preview before shipping.</p>
+</details>
+<div class="links"><a download href="benchmarks.json">Download all nine runs</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/scripts/benchmark_site.py">Benchmark script</a><a href="https://github.com/rfdickerson/patina/tree/HEAD/examples">Models and recipes</a></div>
 </section>
 <section class="wrap split" id="start">
-<div><div class="eyebrow">02 &nbsp; / &nbsp; QUICKSTART</div>
-<h2>Run your first bake.</h2>
-<p>Build Patina on Linux or Windows, then run these commands from the repository root. The relay station includes a GLB and a complete recipe. You can run it locally without Sculta or an API key.</p>
-<a class="accent" href="https://github.com/rfdickerson/patina#build-on-linux">Build instructions ↗</a></div>
+<div><div class="eyebrow">QUICKSTART / MCP + CLI</div>
+<h2>Connect your agent.</h2>
+<p>Give your coding agent the setup prompt in a new workspace. After the MCP server connects, try the Northline brief. The station includes everything you need for a first bake.</p>
+<p>Prefer the terminal? Build from source, then run the command from the repository root with a fresh output directory.</p>
+<div class="links"><a href="https://github.com/rfdickerson/patina#build-on-linux">Linux build</a><a href="https://github.com/rfdickerson/patina#build-on-windows">Windows build</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/AGENT_GUIDE.md">Agent guide</a></div></div>
 <div class="codebox">
-<div class="switch" role="group" aria-label="Choose workflow"><button data-code="linux" aria-pressed="true">Linux</button><button data-code="windows" aria-pressed="false">Windows</button><button data-code="agent" aria-pressed="false">Agent prompt</button></div>
-<pre id="snippet">./build/patina/patina bake examples/relay.glb --recipe examples/relay.json --mesh-maps --dds --out out/relay</pre>
-<div class="toolbar"><span id="hint">USE A FRESH OUTPUT PATH</span><button id="copy" aria-live="polite">Copy</button></div>
+<div class="switch" role="group" aria-label="Choose workflow"><button data-code="agent" aria-pressed="true">Setup prompt</button><button data-code="brief" aria-pressed="false">First brief</button><button data-code="linux" aria-pressed="false">Linux</button><button data-code="windows" aria-pressed="false">Windows</button></div>
+<pre id="snippet">Clone https://github.com/rfdickerson/patina into a new folder. Follow the README for my OS to build Patina and run its tests. Run python3 register_mcp.py --check with Python 3.11 or newer. Follow AGENT_GUIDE.md to register the local MCP server for this client with the checkout as its root. Tell me if I need to restart the client.</pre>
+<div class="toolbar"><span id="hint">PASTE INTO YOUR CODING AGENT</span><button id="copy" aria-live="polite">Copy</button></div>
 </div>
 </section>
+<section class="wrap band" id="faq">
+<div class="eyebrow">FAQ</div><h2>Before you bake.</h2>
+<details><summary>Which models work?</summary><p>Start with an untextured, single-scene, uncompressed triangle GLB. Animated, skinned and already textured models are unsupported. For direct .sculta input, install Sculta on your path. <a class="accent" href="https://github.com/rfdickerson/patina#limits">See limits</a></p></details>
+<details><summary>Does my model leave my machine?</summary><p>Patina runs on your CPU without a GPU, cloud service or API key. Your agent is separate and may send prompts, previews or other data to its provider. Use the CLI for an offline bake.</p></details>
+<details id="replay"><summary>How do I replay a Rook finish?</summary><p>Download a finish above and put the text file in the repository root. Install Sculta and build Patina. In Bash, substitute your filename in this example. The recipe references artwork under examples/rook-12.</p>
+<pre>./build/patina/patina eval examples/rook-12/rook-12.sculta --code "$(cat rook-industrial.txt)" --strict --view low-iso --size 900 --out out/industrial.png --out out/industrial.glb</pre></details>
+<details><summary>Can I use Patina in a commercial project?</summary><p>Patina 0.7.0 has no project-wide license. Ask the maintainers about permissions for the code and example artwork before using or distributing them. <a class="accent" href="https://github.com/rfdickerson/patina/blob/HEAD/RELEASING.md">Release notes and licensing status</a></p></details>
+</section>
 </main>
-<footer class="wrap"><strong>Patina</strong><a href="https://github.com/rfdickerson/patina#connect-an-mcp-client">Connect MCP ↗</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/ROADMAP.md">Roadmap ↗</a></footer>
+<footer class="wrap"><strong>Patina</strong><a href="https://github.com/rfdickerson/patina#connect-an-mcp-client">Connect MCP</a><a href="https://github.com/rfdickerson/patina/blob/HEAD/ROADMAP.md">Roadmap</a></footer>
 </body></html>
