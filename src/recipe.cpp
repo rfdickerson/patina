@@ -52,11 +52,37 @@ std::string_view parent(std::string_view path) {
 std::string_view leaf(std::string_view path) {
     return path.substr(path.rfind('/') + 1);
 }
+// Match complete name tokens, including numbered copies such as port0_bolt3.
+// Do not classify unrelated names such as walnut or screwdriver.
+bool isFastener(std::string_view path) {
+    std::string token;
+    auto recognized = [&] {
+        return token == "nut" || token == "bolt" || token == "washer" || token == "stud" ||
+               token == "rivet" || token == "screw" || token == "fastener";
+    };
+    for (char c : leaf(path)) {
+        if (c >= 'A' && c <= 'Z')
+            c += 'a' - 'A';
+        if (c >= 'a' && c <= 'z')
+            token += c;
+        else {
+            if (recognized())
+                return true;
+            token.clear();
+        }
+    }
+    return recognized();
+}
 bool matches(const Json &select, const Part &part, const Material &mat) {
     std::string_view path = part.path;
     for (const auto &[key, value] : select.items()) {
         if (key == "surface")
             continue;
+        if (key == "fastener") {
+            if (isFastener(path) != value.get<bool>())
+                return false;
+            continue;
+        }
         if (key == "emissive") {
             if ((dot(mat.emissive, mat.emissive) > 0) != value.get<bool>())
                 return false;
@@ -106,6 +132,7 @@ constexpr auto paintProperties = std::to_array<PaintProperty>({
     {"wear", &Finish::wear},
     {"grime", &Finish::grime},
     {"scratches", &Finish::scratches},
+    {"scoring", &Finish::scoring},
     {"heat", &Finish::heat},
     {"dirt", &Finish::dirt},
     {"chips", &Finish::chips},
@@ -113,6 +140,7 @@ constexpr auto paintProperties = std::to_array<PaintProperty>({
     {"grease", &Finish::grease},
     {"mud", &Finish::mud},
     {"rust", &Finish::rust},
+    {"tarnish", &Finish::tarnish},
     {"verdigris", &Finish::verdigris},
     {"brushing", &Finish::brushing},
     {"wood", &Finish::wood},
@@ -159,6 +187,7 @@ void applyFinish(Finish &f, const Json &l, uint8_t layer) {
     f.recess_m = l.value("recess_m", f.recess_m);
     f.rivet_m = l.value("rivet_m", f.rivet_m);
     f.rivet_height_m = l.value("rivet_height_m", f.rivet_height_m);
+    f.hammer_m = l.value("hammer_m", f.hammer_m);
     f.bump_m = l.value("bump_m", f.bump_m);
     if (l.contains("panel_offset_m")) {
         const auto &p = l.at("panel_offset_m");
@@ -202,6 +231,9 @@ Json selectorSchema() {
     Json fields = Json::object();
     for (auto key : {"part", "group", "material", "path", "surface"})
         fields[key] = {{"type", "string"}, {"minLength", 1}, {"maxLength", 512}};
+    fields["fastener"] = {{"type", "boolean"},
+                          {"description", "Match nut, bolt, washer, stud, rivet, screw or fastener "
+                                          "tokens in the part name, ignoring case and numbering."}};
     fields["emissive"] = {{"type", "boolean"}};
     return {{"type", "object"},
             {"properties", fields},
@@ -304,18 +336,20 @@ const Json &materialPresets() {
                            {"scale_m", .145},
                            {"width_m", .018}}},
                          {"aged_brass",
-                          {{"color", "#CA8F42"},
+                          {{"color", "#A76539"},
                            {"metallic", .98},
                            {"roughness", .35},
                            {"substrate", "#F3C978"},
                            {"substrate_metallic", 1},
                            {"substrate_roughness", .22},
-                           {"grain", .22},
+                           {"grain", .44},
                            {"wear", .85},
-                           {"verdigris", .96},
+                           {"tarnish", .76},
+                           {"verdigris", .43},
                            {"grime", .23},
                            {"scratches", .36},
-                           {"scale_m", .106},
+                           {"scoring", .78},
+                           {"scale_m", .064},
                            {"width_m", .015}}},
                          {"brushed_steel",
                           {{"color", "#A9B6C1"},
@@ -454,6 +488,9 @@ Json recipeSchema() {
                                     "accumulates in sheltered areas.";
     for (auto key : {"panel_m", "seam_m", "recess_m", "rivet_m", "rivet_height_m", "bump_m"})
         fields[key] = number(0, 1000);
+    fields["hammer_m"] = number(0, 1000);
+    fields["hammer_m"]["description"] =
+        "Depth of rounded hammer impressions in metres. Strike spacing is scale_m / 10.";
     fields["panel_offset_m"] = {
         {"type", "array"}, {"minItems", 3}, {"maxItems", 3}, {"items", number(-10000, 10000)}};
     fields["mask"] = {{"type", "string"},
@@ -816,7 +853,7 @@ Recipe compile(const Model &model, const Json &recipe, const ArtworkFiles &art) 
             throw invalid_argument("rivet_m requires a positive panel_m");
         if (f.panel_m > 0 && f.seam_m + 4 * f.rivet_m >= f.panel_m)
             throw invalid_argument("panel_m must exceed seam_m + 4 * rivet_m");
-        result.normals |= f.panel_m > 0 || f.bump_m > 0;
+        result.normals |= f.panel_m > 0 || f.bump_m > 0 || f.hammer_m > 0;
     }
     if (recipe.contains("decals") && !recipe.at("decals").empty())
         result.decals = compileDecals(model, recipe.at("decals"), art, result.normals, result.seed);

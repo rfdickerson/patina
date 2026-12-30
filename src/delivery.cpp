@@ -306,7 +306,7 @@ void Delivery::stage(Outputs &outputs, const Source &source, const Json &recipe,
         }
         if (kind == Normal && !normals)
             throw invalid_argument(
-                "No normal map. Set bump_m, panel_m or decal height_m before exporting .normal.png");
+                "No normal map. Set bump_m, hammer_m, panel_m or decal height_m before exporting .normal.png");
         if (kind == Scene && args.value("single_texture", false)) {
             Model copy = model;
             auto atlas =

@@ -40,6 +40,40 @@ Vec3 grainSlope(Vec3 p, uint32_t seed, float period, float amplitude, float pixe
            (amplitude / period / (1 + blur * blur * blur * blur));
 }
 
+// Shallow hammer strikes in model space. Each dent has a quartic profile
+// with zero slope at the lip. The jitter and radius keep every contributing
+// centre among the eight grid vertices of the current cell.
+constexpr float hammerPitch = .1f;
+Vec3 hammerSlope(Vec3 p, uint32_t seed, float period, float depth, float pixel) {
+    float fade = sat(2 - 2 * pixel / period);
+    if (!fade)
+        return {};
+    Vec3 q = p / period;
+    auto cell = [](float &x) {
+        float i = std::floor(x);
+        x -= i;
+        return uint32_t(int64_t(std::fmod(i, 4294967296.f)));
+    };
+    constexpr uint32_t X = 0x8da6b343u, Y = 0xd8163841u, Z = 0xcb1ab31fu;
+    uint32_t origin = seed + cell(q.x) * X + cell(q.y) * Y + cell(q.z) * Z;
+    Vec3 slope{};
+    for (int z = 0; z < 2; ++z)
+        for (int y = 0; y < 2; ++y)
+            for (int x = 0; x < 2; ++x) {
+                uint32_t h = origin + x * X + y * Y + z * Z;
+                h = (h ^ (h >> 16)) * 0x7feb352du;
+                h = (h ^ (h >> 15)) * 0x846ca68bu;
+                h ^= h >> 16;
+                auto jitter = [](uint32_t bits) { return (bits & 255) * (.48f / 255) - .24f; };
+                Vec3 delta = q - Vec3{x + jitter(h), y + jitter(h >> 8), z + jitter(h >> 16)};
+                float radius = .59f + .16f * ((h >> 24) / 255.f);
+                float r2 = radius * radius;
+                float lip = sat(1 - dot(delta, delta) / r2);
+                slope += delta * (4 * lip / r2);
+            }
+    return slope * (depth / period * fade);
+}
+
 struct Detail {
     Vec3 slope{};
     float seam{}, cap{}, rim{};
@@ -96,6 +130,8 @@ Detail evaluate(const Finish &f, Vec3 p, Vec3 n, float pixel) {
         d.slope += grainSlope(p, f.seed + 97, f.scale * .25f, f.bump_m * .65f, pixel);
         d.slope += grainSlope(p, f.seed + 647, f.scale * .083f, f.bump_m * .35f, pixel);
     }
+    if (f.hammer_m > 0)
+        d.slope += hammerSlope(p, f.seed + 2161, f.scale * hammerPitch, f.hammer_m, pixel);
     return d;
 }
 
@@ -228,7 +264,7 @@ struct ProjectionCounts {
 struct Counts {
     std::vector<ProjectionCounts> projection;
     float minDisplacement{}, maxDisplacement{};
-    int seams{}, rivets{}, bump{}, decals{}, perturbed{}, undersampled{};
+    int seams{}, rivets{}, bump{}, hammer{}, decals{}, perturbed{}, undersampled{};
 };
 
 Json projectionReport(const Model &model, const std::vector<Counts> &counts) {
@@ -295,7 +331,9 @@ void recommendations(const Model &model, const Recipe &recipe, const Maps &maps,
             add("seam_m", f.seamLayer, f.seam_m, limit);
         if (f.panel_m > 0 && f.rivet_height_m > 0 && f.rivet_m > 0)
             add("rivet_m", f.rivetLayer, f.rivet_m, limit);
-        if (f.bump_m > 0)
+        if (f.hammer_m > 0)
+            add("scale_m", f.scaleLayer, f.scale, limit / hammerPitch);
+        else if (f.bump_m > 0)
             add("scale_m", f.scaleLayer, f.scale, 4 * limit);
     }
     bool fits = true;
@@ -381,7 +419,7 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                 if (index < 0)
                     continue;
                 const Finish &f = recipe.finishes[index];
-                if (!projector && !f.panel_m && !f.bump_m && decalHeight.empty())
+                if (!projector && !f.panel_m && !f.bump_m && !f.hammer_m && decalHeight.empty())
                     continue;
                 Frame frame = surface(model.triangles[index], x, y, size);
                 auto detail = evaluate(f, frame.p, frame.n, frame.pixel);
@@ -450,13 +488,15 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
                 count.seams += detail.seam > .004f;
                 count.rivets += detail.cap + detail.rim > .004f;
                 count.bump += f.bump_m > 0;
+                count.hammer += f.hammer_m > 0;
                 count.decals += decal.x != 0 || decal.y != 0;
                 count.perturbed += out[0] != 128 || out[1] != 128 || out[2] != 255;
                 float limit = 2 * frame.pixel;
                 bool undersampled =
                     (f.panel_m > 0 && ((f.recess_m > 0 && f.seam_m > 0 && f.seam_m < limit) ||
                                        (f.rivet_height_m > 0 && f.rivet_m > 0 && f.rivet_m < limit))) ||
-                    (f.bump_m > 0 && f.scale * .25f < limit);
+                    (f.bump_m > 0 && f.scale * .25f < limit) ||
+                    (f.hammer_m > 0 && f.scale * hammerPitch < limit);
                 if (undersampled) {
                     maps.review.at(x, y)[2] = 255;
                     ++count.undersampled;
@@ -494,6 +534,7 @@ void relief(const Model &model, const Recipe &recipe, Maps &maps, const std::vec
     diagnostics["relief"] = {{"seamTexels", sum(&Counts::seams)},
                              {"rivetTexels", sum(&Counts::rivets)},
                              {"bumpTexels", sum(&Counts::bump)},
+                             {"hammerTexels", sum(&Counts::hammer)},
                              {"decalSlopeTexels", sum(&Counts::decals)},
                              {"perturbedTexels", sum(&Counts::perturbed)},
                              {"undersampledTexels", sum(&Counts::undersampled)}};

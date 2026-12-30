@@ -166,7 +166,20 @@ assert {'studio', 'start', 'copyInstall', 'demos', 'finishes', 'cli', 'breakwate
 assert {'workflow', 'playSession', 'watch', 'run', 'presets', 'uvMethod', 'bakeRecipe', 'light'}.isdisjoint(home.ids)
 assert re.findall(r'<section [^>]*?id="([^"]+)"', home.html)[:4] == ['studio', 'start', 'finishes', 'field-notes']
 assert {'demos/falcon.png', 'demos/hatch.png', 'demos/keeper-flat.png'} <= home.files
-assert home.downloads == {'rook-industrial.txt', 'demos/harbor-keeper.glb'}
+assert home.downloads == {'rook-industrial.txt', 'demos/harbor-keeper.glb',
+                          'demos/abyssal/expedition.json', 'demos/abyssal/helmet.sculta',
+                          'demos/abyssal/helmet.glb'}
+assert {'abyssal', 'brassStatus', 'brassReset', 'brassStage'} <= home.ids
+assert re.findall(r'data-helmet="(.*?)"', home.html) == ['finish', 'seat', 'orbit']
+helmet = docs / 'demos/abyssal'
+for asset in ('three.js', 'model.js', 'spin.webp', 'seat.webp', 'finish.webp', 'studio.hdr', 'viewer.js'):
+    assert (helmet / asset).stat().st_size > 0
+assert (helmet / 'helmet.glb').read_bytes()[:4] == b'glTF'
+recipe = json.loads((helmet / 'expedition.json').read_text())
+assert recipe['layers'][0]['scoring'] > 0 and recipe['layers'][0]['hammer_m'] > 0
+seat = next(m for m in recipe['masks'] if m['name'] == 'seat')
+assert seat['op'] == 'proximity' and seat['near_fastener'] and not seat['select']['fastener']
+assert seat['mask_range'] == [0.0105, 0.0006]
 with ZipFile(docs / 'demos/service-panel.zip') as archive:
     for name in ('service-panel.glb', 'service-panel.json', 'falcon.png', 'hatch.png'):
         assert archive.read(name) == (docs.parent / 'examples' / name).read_bytes()

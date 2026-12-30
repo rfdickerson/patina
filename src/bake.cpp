@@ -77,7 +77,7 @@ std::vector<Features> features(const Model &m, const Recipe &recipe) {
             out.bounds = box;
             const Finish &f = recipe.finishes[j];
             if (!recipe.graphEdges && !recipe.mesh[Curvature] && !recipe.mesh[Cavity] && !f.wear &&
-                !f.grime && !f.dirt && !f.oxide && !f.grease && !f.mud && !f.rust && !f.verdigris &&
+                !f.grime && !f.dirt && !f.oxide && !f.grease && !f.mud && !f.rust && !f.tarnish && !f.verdigris &&
                 !f.leather && !f.salt && (recipe.steps.empty() || recipe.steps[j].empty()))
                 continue;
             Region near;
@@ -307,8 +307,28 @@ float hideCrease(Vec3 p, uint32_t seed) {
     return ramp(.19f, .018f, std::sqrt(second) - std::sqrt(first));
 }
 
+// A signed cut profile: dark trench and a polished lip on one side.
+// Keep each tapered arc inside its cell. Offset grids break up regular spacing.
+float score(float u, float v, float pixel, uint32_t seed, bool directional = false) {
+    auto cell = [](float x) { return uint32_t(int64_t(std::floor(x))); };
+    uint32_t bits = hash32(seed + cell(u) * 0x8da6b343u + cell(v) * 0xd8163841u);
+    auto unit = [&](int shift) { return float((bits >> shift) & 255) / 255; };
+    float angle = directional ? .44f * (unit(0) - .5f) : 6.2831853f * unit(0);
+    float x = fract(u) - .36f - .28f * unit(8);
+    float y = fract(v) - .36f - .28f * unit(16);
+    float along = x * std::cos(angle) + y * std::sin(angle);
+    float t = along / (.15f + .18f * unit(24));
+    if (std::abs(t) >= 1)
+        return 0;
+    float d = y * std::cos(angle) - x * std::sin(angle) + .018f * t * t;
+    float width = .010f * (1 - t * t);
+    float radius = std::max(width, pixel * .7f);
+    auto line = [&](float center) { return ramp(radius * 1.5f, 0, std::abs(d - center)); };
+    return (line(radius * 1.45f) - line(0)) * width / radius;
+}
+
 bool patterned(const Finish &f) {
-    return f.brushing || f.wood || f.weave || f.leather;
+    return f.tarnish || f.scoring || f.brushing || f.wood || f.weave || f.leather;
 }
 
 void pattern(const Finish &f, Vec3 q, Vec3 normal, float pixel, float medium, float fine, Vec2 edges,
@@ -406,9 +426,27 @@ void paint(const Finish &f, const Features &region, Vec3 p, Vec3 normal, float p
             Vec3 oxide = mix({.52f, .117f, .023f}, {.082f, .022f, .011f}, pits);
             coat(f.rust * ramp(.39f, .56f, corrosion), oxide * (.57f + .72f * fine), .79f + .18f * pits);
         }
+        // Broken islands of brown oxide grow around small pits before green salts
+        // appear. Use the same field for reflection, pigment and deposit coverage.
+        float bloom = grain + .41f * cavity - .35f * convex;
+        if (f.tarnish) {
+            float pixel = pitch / f.scale;
+            float speck = (noise(q * 111.f, seed + 1931) - .5f) * ramp(.023f, .008f, pixel);
+            float pits = (noise(q * 62.f, seed + 1933) - .5f) * ramp(.031f, .012f, pixel);
+            float mottling = .27f * (medium - .5f) + .32f * (fine - .5f) +
+                             .42f * (fleck - .5f) + .59f * pits + .48f * speck;
+            float exposure = sat(.5f + mottling + .48f * cavity - .41f * convex);
+            float oxide = f.tarnish * ramp(.32f, .94f, exposure);
+            color = mix(color, color * .13f + Vec3{.073f, .021f, .011f}, oxide);
+            rough += .15f * oxide + f.tarnish * (.12f * pits + .15f * speck);
+            metal *= 1 - .24f * oxide;
+            bloom += f.tarnish * (exposure - bloom - .10f);
+        }
         if (f.verdigris) {
-            float bloom = grain + .41f * cavity - .35f * convex;
             Vec3 salts = mix({.012f, .12f, .097f}, {.15f, .55f, .45f}, ramp(.5f, .71f, bloom));
+            // Muted green copper salts over dark cuprous oxide.
+            Vec3 film = mix({.014f, .034f, .024f}, {.048f, .105f, .073f}, ramp(.5f, .78f, bloom));
+            salts = mix(salts, film, f.tarnish);
             coat(f.verdigris * ramp(.46f, .63f, bloom), salts * (.57f + .84f * fleck), .83f);
         }
         if (f.salt) {
@@ -444,7 +482,51 @@ void paint(const Finish &f, const Features &region, Vec3 p, Vec3 normal, float p
             Vec3 stretched =
                 (q - f.axis * along) * 7.1f + f.axis * (along * .54f) + Vec3{.25f, .33f, 0} * medium;
             float marks = ramp(.72f, .89f, noise(stretched, seed + 439)) * ramp(.2f, .56f, medium);
-            wear = std::max(wear, f.scratches * marks);
+            if (f.tarnish) {
+                // A tool dragging along the local brushing direction leaves a few
+                // parallel cuts, with gaps where the oxide has grown back.
+                float pixel = pitch / f.scale;
+                float drag = planarGrain(q, normal, f.axis, [&](float u, float v) {
+                    auto line = [&](float offset) {
+                        return score(u, v + offset, pixel, seed + 523, true);
+                    };
+                    return line(0) + .64f * line(.032f) + .39f * line(.054f);
+                });
+                drag *= 1.35f * f.tarnish * f.scratches * ramp(.12f, .035f, pixel) *
+                        ramp(.24f, .59f, fine);
+                color = color * (1 - .82f * sat(-drag));
+                rough += .27f * sat(-drag);
+                wear = std::max(wear, sat(drag));
+            }
+            wear = std::max(wear, f.scratches * marks * (1 - .86f * f.tarnish));
+        }
+        if (f.scoring) {
+            float pixel = pitch / f.scale;
+            float cut = planarGrain(q, normal, f.axis, [&](float u, float v) {
+                return score(u, v, pixel, seed + 751) +
+                       score(v + .31f, u - .43f, pixel, seed + 813) +
+                       score(u * 2.4f, v * 2.4f, pixel * 2.4f, seed + 829) +
+                       score(u * 1.73f + .37f, v * 1.73f + .51f, pixel * 1.73f, seed + 877);
+            });
+            cut *= f.scoring * ramp(.12f, .035f, pixel);
+            // Small abrasions break up the reflection between the larger cuts.
+            float scuff = (noise(q * 62.f, seed + 891) - .5f) * f.scoring *
+                          ramp(.052f, .017f, pixel);
+            color = color * (1 + .44f * scuff);
+            rough += .14f * scuff;
+            if (f.tarnish) {
+                // The oldest cuts survive in fragments under the oxide film.
+                cut *= 1 - f.tarnish * .55f * ramp(.35f, .74f, bloom + .35f * (fleck - .5f));
+                float hair = planarGrain(q * 3.6f, normal, f.axis, [&](float u, float v) {
+                    return score(u, v, pixel * 3.6f, seed + 977) +
+                           score(v + .27f, u + .61f, pixel * 3.6f, seed + 983);
+                });
+                cut += f.tarnish * f.scoring * hair * ramp(.036f, .012f, pixel);
+            }
+            float trench = sat(-cut);
+            color = color * (1 - .88f * trench);
+            rough += .36f * trench;
+            wear = std::max(wear, sat(cut));
         }
         color = mix(color, f.substrate, wear);
         rough += (f.substrateRoughness - rough) * wear;

@@ -1,0 +1,417 @@
+# ABYSSAL 09   |   +Y forward, Z up, all castings in millimetres
+units("mm")
+bonnet = revolve([(0,83),(116,83),(138,110),(152,148),(158,194),(158,245),(157.6617,255.3337),(156.6483,265.6231),(154.9641,275.8243),(152.6163,285.8934),(149.6150,295.7874),(145.9730,305.4640),(141.7059,314.8816),(136.8320,324.0000),(131.3722,332.7801),(125.3498,341.1843),(118.7907,349.1766),(111.7229,356.7229),(104.1766,363.7907),(96.1843,370.3498),(87.7801,376.3722),(79.0000,381.8320),(69.8816,386.7059),(60.4640,390.9730),(50.7874,394.6150),(40.8934,397.6163),(30.8243,399.9641),(20.6231,401.6483),(10.3337,402.6617),(0.0000,403.0000)],segs=96) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+
+# Corselet in mm. The bonnet is set 22 degrees off the breastplate centreline.
+_plateYaw = 28
+# Row entries: shoulder radius, chest radius, chest height, shoulder height.
+# Lift the back and soften the transition over each shoulder.
+def bib(a,x,y,h,w) = (-x*sin(a),y*cos(a),h+(w-h)*sin(a)*sin(a)*(.205+.795*sin(a)*sin(a))+max(0,-cos(a))*max(0,-cos(a))*max(0,78-h)*.31)
+
+# Cubic spline sections blend the small collar radius into the rolling shoulders.
+_mantleRows = [
+    (124, 124, 85, 84),
+    (132.833, 133.0, 76.5, 75.833),
+    (137.0, 137.562, 73.021, 73.198),
+    (141.167, 142.5, 69.667, 71.75),
+    (145.542, 148.083, 65.833, 71.323),
+    (150.167, 154.167, 61.0, 71.333),
+    (155.042, 160.5, 54.771, 71.156),
+    (160.167, 166.833, 47.167, 70.417),
+    (165.5, 172.979, 38.333, 68.844),
+    (170.833, 179.0, 28.5, 66.333),
+    (175.938, 184.979, 17.812, 62.812),
+    (180.667, 190.833, 6.0, 58.167),
+    (184.875, 196.333, -6.812, 52.562),
+    (188.333, 200.833, -18.5, 47.333),
+    (190.896, 203.833, -27.104, 43.688),
+    (192.833, 205.833, -33.333, 41.167),
+    (194.5, 207.5, -38.375, 39.0),
+    (196.167, 209.167, -42.667, 36.833),
+    (198.042, 211.042, -46.438, 34.458),
+    (200.167, 213.167, -49.833, 31.833),
+    (202.521, 215.521, -52.979, 28.979),
+    (205, 218, -56, 26),
+    (210, 223, -62, 20)]
+mantle = sheet([[bib(i*pi/72,x,y,h,w) for i in range(144)] for (x,y,h,w) in _mantleRows],t=10,closed=true) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Shell")
+_bandRows = [
+    (193, 206, -39, 43),
+    (196, 209, -42, 40),
+    (201, 214, -47, 35),
+    (205, 218, -51, 31),
+    (210, 223, -56, 26),
+    (217, 230, -64, 19)]
+band = sheet([[bib(i*pi/72,x,y,h,w) for i in range(144)] for (x,y,h,w) in _bandRows],t=15,closed=true) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+rolled_hem = sweep(circle2d(7.9,segs=16),[bib(i*pi/72,217,230,-64,19) for i in range(144)],closed=true,up=(0,0,1)) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+rim_bead = sweep(circle2d(3.3,segs=10),[bib(i*pi/72,197,210,-35,47) for i in range(144)],closed=true,up=(0,0,1)) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+neck_bead = torus(145,2.8,segs=80,rings=8,at=(0,0,77)) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+neck_rail = torus(144,2.65,segs=80,rings=8,at=(0,0,110)) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+neck0 = cyl(145,9,segs=80,at=(0,0,77)) | bevel(all,2,segs=2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+neck1 = cyl(143,29,segs=80,at=(0,0,93)) | bevel(all,2,segs=2) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+neck2 = cyl(144,6,segs=80,at=(0,0,109)) | bevel(all,2,segs=2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+neck3 = cyl(139,6,segs=80,at=(0,0,114)) | bevel(all,2,segs=2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lock_nut0 = cyl(10,12,axis=y,segs=6,at=(0,147,93)) | bevel(all,1) | rot(0,0,0.0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lock_nut2 = cyl(10,12,axis=y,segs=6,at=(0,147,93)) | bevel(all,1) | rot(0,0,45.0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lock_nut4 = cyl(10,12,axis=y,segs=6,at=(0,147,93)) | bevel(all,1) | rot(0,0,90.0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lock_nut6 = cyl(10,12,axis=y,segs=6,at=(0,147,93)) | bevel(all,1) | rot(0,0,135.0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lock_nut8 = cyl(10,12,axis=y,segs=6,at=(0,147,93)) | bevel(all,1) | rot(0,0,180.0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lock_nut10 = cyl(10,12,axis=y,segs=6,at=(0,147,93)) | bevel(all,1) | rot(0,0,225.0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lock_nut12 = cyl(10,12,axis=y,segs=6,at=(0,147,93)) | bevel(all,1) | rot(0,0,270.0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lock_nut14 = cyl(10,12,axis=y,segs=6,at=(0,147,93)) | bevel(all,1) | rot(0,0,315.0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+
+# Seat each fastener on the local flange normal, leaving clearance at the strap feet.
+washer0 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,45.01791,0) | rot(0,0,79.16879) | move(45.6168,212.5343,-50.0078) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut0 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,45.01791,0) | rot(0,0,79.16879) | move(45.6168,212.5343,-50.0078) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip0 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,45.01791,0) | rot(0,0,79.16879) | move(45.6168,212.5343,-50.0078) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer1 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,45.01791,0) | rot(0,0,100.83121) | move(-45.6168,212.5343,-50.0078) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut1 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,45.01791,0) | rot(0,0,100.83121) | move(-45.6168,212.5343,-50.0078) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip1 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,45.01791,0) | rot(0,0,100.83121) | move(-45.6168,212.5343,-50.0078) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer2 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,46.10399,0) | rot(0,0,112.76501) | move(-127.8154,170.4393,-34.6139) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut2 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,46.10399,0) | rot(0,0,112.76501) | move(-127.8154,170.4393,-34.6139) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip2 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,46.10399,0) | rot(0,0,112.76501) | move(-127.8154,170.4393,-34.6139) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer3 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,47.33747,0) | rot(0,0,131.44144) | move(-184.6986,94.5867,5.6011) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut3 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,47.33747,0) | rot(0,0,131.44144) | move(-184.6986,94.5867,5.6011) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip3 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,47.33747,0) | rot(0,0,131.44144) | move(-184.6986,94.5867,5.6011) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer5 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,44.47112,0) | rot(0,0,-137.86002) | move(-183.7976,-94.1528,14.0710) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut5 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,44.47112,0) | rot(0,0,-137.86002) | move(-183.7976,-94.1528,14.0710) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip5 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,44.47112,0) | rot(0,0,-137.86002) | move(-183.7976,-94.1528,14.0710) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer6 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,39.25065,0) | rot(0,0,-121.31498) | move(-127.1919,-169.6574,-9.3591) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut6 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,39.25065,0) | rot(0,0,-121.31498) | move(-127.1919,-169.6574,-9.3591) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip6 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,39.25065,0) | rot(0,0,-121.31498) | move(-127.1919,-169.6574,-9.3591) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer7 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,35.25195,0) | rot(0,0,-106.50427) | move(-45.3943,-211.5594,-11.2926) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut7 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,35.25195,0) | rot(0,0,-106.50427) | move(-45.3943,-211.5594,-11.2926) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip7 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,35.25195,0) | rot(0,0,-106.50427) | move(-45.3943,-211.5594,-11.2926) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer8 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,35.25195,0) | rot(0,0,-73.49573) | move(45.3943,-211.5594,-11.2926) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut8 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,35.25195,0) | rot(0,0,-73.49573) | move(45.3943,-211.5594,-11.2926) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip8 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,35.25195,0) | rot(0,0,-73.49573) | move(45.3943,-211.5594,-11.2926) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer9 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,39.25065,0) | rot(0,0,-58.68502) | move(127.1919,-169.6574,-9.3591) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut9 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,39.25065,0) | rot(0,0,-58.68502) | move(127.1919,-169.6574,-9.3591) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip9 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,39.25065,0) | rot(0,0,-58.68502) | move(127.1919,-169.6574,-9.3591) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer10 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,44.47112,0) | rot(0,0,-42.13998) | move(183.7976,-94.1528,14.0710) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut10 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,44.47112,0) | rot(0,0,-42.13998) | move(183.7976,-94.1528,14.0710) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip10 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,44.47112,0) | rot(0,0,-42.13998) | move(183.7976,-94.1528,14.0710) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer12 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,47.33747,0) | rot(0,0,48.55856) | move(184.6986,94.5867,5.6011) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut12 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,47.33747,0) | rot(0,0,48.55856) | move(184.6986,94.5867,5.6011) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip12 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,47.33747,0) | rot(0,0,48.55856) | move(184.6986,94.5867,5.6011) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+washer13 = cyl(12.4,3.9,segs=24,at=(0,0,9.05)) | bevel(all,1) | rot(0,46.10399,0) | rot(0,0,67.23499) | move(127.8154,170.4393,-34.6139) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+nut13 = cyl(10.35,7.2,segs=6,at=(0,0,13.55)) | bevel(all,1.25) | rot(0,46.10399,0) | rot(0,0,67.23499) | move(127.8154,170.4393,-34.6139) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+stud_tip13 = cyl(7.35,2.8,segs=16,at=(0,0,17.7)) | bevel(all,0.95) | rot(0,46.10399,0) | rot(0,0,67.23499) | move(127.8154,170.4393,-34.6139) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+rim_rivet0 = ellipsoid(5,5,3.5,segs=16,at=(0,0,8)) | rot(0,45.88605,0) | rot(0,0,153.82201) | move(-200.5203,45.3247,24.7592) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+rim_rivet1 = ellipsoid(5,5,3.5,segs=16,at=(0,0,8)) | rot(0,45.07228,0) | rot(0,0,-157.77350) | move(-200.5203,-45.3247,26.4879) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+rim_rivet2 = ellipsoid(5,5,3.5,segs=16,at=(0,0,8)) | rot(0,45.07228,0) | rot(0,0,-22.22650) | move(200.5203,-45.3247,26.4879) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+rim_rivet3 = ellipsoid(5,5,3.5,segs=16,at=(0,0,8)) | rot(0,45.88605,0) | rot(0,0,26.17799) | move(200.5203,45.3247,24.7592) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+
+# Broad forged straps follow the doubly curved saddle. Each roller is held
+# between two cheek pieces, with a shorter strap securing the lower pad.
+bridge0 = sheet([
+    [(-150.0414,-1.0367,78.0000),(-175.9586,1.0367,78.0000)],
+    [(-151.0000,24.0356,80.0000),(-177.0000,23.9644,80.0000)],
+    [(-152.0469,48.0598,79.0000),(-175.9531,45.9402,79.0000)],
+    [(-152.1856,71.1024,76.0000),(-175.8144,66.8976,76.0000)],
+    [(-153.8998,95.0061,72.0000),(-176.1002,88.9939,72.0000)],
+    [(-153.2057,117.9665,64.0000),(-174.7943,110.0335,64.0000)],
+    [(-150.5848,135.8758,53.0000),(-171.4152,126.1242,53.0000)],
+    [(-148.0224,145.7182,34.0000),(-167.9776,134.2818,34.0000)]],t=6) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+tongue0 = sheet([
+    [(-151.0591,143.9779,34.0000),(-164.9409,136.0221,34.0000)],
+    [(-148.1914,146.4751,20.0000),(-163.8086,137.5249,20.0000)],
+    [(-143.1914,150.4751,11.0000),(-158.8086,141.5249,11.0000)],
+    [(-139.3238,152.9723,4.0000),(-156.6762,143.0277,4.0000)]],t=9) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+pivot0 = cyl(11.5,20.4,segs=28) | bevel(all,1) | rot(0,90.00000,0) | rot(0,0,-150.18300) | move(-158.0000,140.0000,34.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+axle0 = cyl(5.7,40,segs=20) | bevel(all,.7) | rot(0,90.00000,0) | rot(0,0,-150.18300) | move(-158.0000,140.0000,34.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+cheek0_0 = cyl(13,6,segs=28) | bevel(all,1.15) | rot(0,90.00000,0) | rot(0,0,-150.18300) | move(-146.7210,146.4640,34.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+fork0_0 = sheet([[(-150.4837,137.7413,49.3344),(-155.6894,134.7579,49.3344)],[(-144.1181,147.9557,34.0000),(-149.3238,144.9723,34.0000)],[(-143.1456,149.2275,30.3344),(-148.3513,146.2441,30.3344)]],t=12) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+cheek0_1 = cyl(13,6,segs=28) | bevel(all,1.15) | rot(0,90.00000,0) | rot(0,0,-150.18300) | move(-169.2790,133.5360,34.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+fork0_1 = sheet([[(-164.3656,129.7856,49.3344),(-169.5713,126.8022,49.3344)],[(-166.6762,135.0277,34.0000),(-171.8819,132.0443,34.0000)],[(-165.7037,136.2994,30.3344),(-170.9094,133.3160,30.3344)]],t=12) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+heel_pad0 = cyl(12.5,10,segs=24,at=(0,0,-1)) | bevel(all,1.2) | rot(0,0.00000,0) | rot(0,0,0.00000) | move(-164.0000,24.0000,80.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+heel_seat0 = cyl(14,12,segs=24,at=(0,0,-11)) | bevel(all,1) | rot(0,0.00000,0) | rot(0,0,0.00000) | move(-164.0000,24.0000,80.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+heel_bolt0 = cyl(9.3,8,segs=6,at=(0,0,8)) | bevel(all,1.2) | rot(0,0.00000,0) | rot(0,0,0.00000) | move(-164.0000,24.0000,80.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+anchor_pad0 = cyl(12.5,10,segs=24,at=(0,0,-1)) | bevel(all,1.2) | rot(0,71.67320,0) | rot(0,0,126.15819) | move(-148.0000,148.0000,4.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+anchor_bolt0 = cyl(9.3,8,segs=6,at=(0,0,8)) | bevel(all,1.2) | rot(0,71.67320,0) | rot(0,0,126.15819) | move(-148.0000,148.0000,4.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+bridge1 = sheet([
+    [(-150.0414,1.0367,78.0000),(-175.9586,-1.0367,78.0000)],
+    [(-151.0000,-24.0356,80.0000),(-177.0000,-23.9644,80.0000)],
+    [(-152.0469,-48.0598,79.0000),(-175.9531,-45.9402,79.0000)],
+    [(-152.1856,-71.1024,76.0000),(-175.8144,-66.8976,76.0000)],
+    [(-153.8998,-95.0061,74.1000),(-176.1002,-88.9939,74.1000)],
+    [(-153.2057,-117.9665,69.5500),(-174.7943,-110.0335,69.5500)],
+    [(-150.5848,-135.8758,65.0000),(-171.4152,-126.1242,65.0000)],
+    [(-148.0224,-145.7182,49.0000),(-167.9776,-134.2818,49.0000)]],t=6) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+tongue1 = sheet([
+    [(-151.0591,-143.9779,49.0000),(-164.9409,-136.0221,49.0000)],
+    [(-148.1914,-146.4751,35.0000),(-163.8086,-137.5249,35.0000)],
+    [(-143.1914,-150.4751,26.1500),(-158.8086,-141.5249,26.1500)],
+    [(-139.3238,-152.9723,19.3000),(-156.6762,-143.0277,19.3000)]],t=9) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+pivot1 = cyl(11.5,20.4,segs=28) | bevel(all,1) | rot(0,90.00000,0) | rot(0,0,150.18300) | move(-158.0000,-140.0000,49.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+axle1 = cyl(5.7,40,segs=20) | bevel(all,.7) | rot(0,90.00000,0) | rot(0,0,150.18300) | move(-158.0000,-140.0000,49.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+cheek1_0 = cyl(13,6,segs=28) | bevel(all,1.15) | rot(0,90.00000,0) | rot(0,0,150.18300) | move(-146.7210,-146.4640,49.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+fork1_0 = sheet([[(-150.4257,-137.8171,61.3775),(-155.6314,-134.8337,61.3775)],[(-144.1181,-147.9557,49.0000),(-149.3238,-144.9723,49.0000)],[(-143.0876,-149.3032,45.3775),(-148.2934,-146.3198,45.3775)]],t=12) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+cheek1_1 = cyl(13,6,segs=28) | bevel(all,1.15) | rot(0,90.00000,0) | rot(0,0,150.18300) | move(-169.2790,-133.5360,49.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+fork1_1 = sheet([[(-164.3076,-129.8614,61.3775),(-169.5133,-126.8780,61.3775)],[(-166.6762,-135.0277,49.0000),(-171.8819,-132.0443,49.0000)],[(-165.6457,-136.3752,45.3775),(-170.8514,-133.3918,45.3775)]],t=12) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+anchor_pad1 = cyl(12.5,10,segs=24,at=(0,0,-1)) | bevel(all,1.2) | rot(0,71.67320,0) | rot(0,0,-126.15819) | move(-148.0000,-148.0000,19.3000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+anchor_bolt1 = cyl(9.3,8,segs=6,at=(0,0,8)) | bevel(all,1.2) | rot(0,71.67320,0) | rot(0,0,-126.15819) | move(-148.0000,-148.0000,19.3000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+bridge2 = sheet([
+    [(150.0414,1.0367,78.0000),(175.9586,-1.0367,78.0000)],
+    [(151.0000,-24.0356,80.0000),(177.0000,-23.9644,80.0000)],
+    [(152.0469,-48.0598,79.0000),(175.9531,-45.9402,79.0000)],
+    [(152.1856,-71.1024,76.0000),(175.8144,-66.8976,76.0000)],
+    [(153.8998,-95.0061,74.1000),(176.1002,-88.9939,74.1000)],
+    [(153.2057,-117.9665,69.5500),(174.7943,-110.0335,69.5500)],
+    [(150.5848,-135.8758,65.0000),(171.4152,-126.1242,65.0000)],
+    [(148.0224,-145.7182,49.0000),(167.9776,-134.2818,49.0000)]],t=6) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+tongue2 = sheet([
+    [(151.0591,-143.9779,49.0000),(164.9409,-136.0221,49.0000)],
+    [(148.1914,-146.4751,35.0000),(163.8086,-137.5249,35.0000)],
+    [(143.1914,-150.4751,26.1500),(158.8086,-141.5249,26.1500)],
+    [(139.3238,-152.9723,19.3000),(156.6762,-143.0277,19.3000)]],t=9) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+pivot2 = cyl(11.5,20.4,segs=28) | bevel(all,1) | rot(0,90.00000,0) | rot(0,0,29.81700) | move(158.0000,-140.0000,49.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+axle2 = cyl(5.7,40,segs=20) | bevel(all,.7) | rot(0,90.00000,0) | rot(0,0,29.81700) | move(158.0000,-140.0000,49.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+cheek2_0 = cyl(13,6,segs=28) | bevel(all,1.15) | rot(0,90.00000,0) | rot(0,0,29.81700) | move(146.7210,-146.4640,49.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+fork2_0 = sheet([[(150.4257,-137.8171,61.3775),(155.6314,-134.8337,61.3775)],[(144.1181,-147.9557,49.0000),(149.3238,-144.9723,49.0000)],[(143.0876,-149.3032,45.3775),(148.2934,-146.3198,45.3775)]],t=12) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+cheek2_1 = cyl(13,6,segs=28) | bevel(all,1.15) | rot(0,90.00000,0) | rot(0,0,29.81700) | move(169.2790,-133.5360,49.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+fork2_1 = sheet([[(164.3076,-129.8614,61.3775),(169.5133,-126.8780,61.3775)],[(166.6762,-135.0277,49.0000),(171.8819,-132.0443,49.0000)],[(165.6457,-136.3752,45.3775),(170.8514,-133.3918,45.3775)]],t=12) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+anchor_pad2 = cyl(12.5,10,segs=24,at=(0,0,-1)) | bevel(all,1.2) | rot(0,71.67320,0) | rot(0,0,-53.84181) | move(148.0000,-148.0000,19.3000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+anchor_bolt2 = cyl(9.3,8,segs=6,at=(0,0,8)) | bevel(all,1.2) | rot(0,71.67320,0) | rot(0,0,-53.84181) | move(148.0000,-148.0000,19.3000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+bridge3 = sheet([
+    [(150.0414,-1.0367,78.0000),(175.9586,1.0367,78.0000)],
+    [(151.0000,24.0356,80.0000),(177.0000,23.9644,80.0000)],
+    [(152.0469,48.0598,79.0000),(175.9531,45.9402,79.0000)],
+    [(152.1856,71.1024,76.0000),(175.8144,66.8976,76.0000)],
+    [(153.8998,95.0061,72.0000),(176.1002,88.9939,72.0000)],
+    [(153.2057,117.9665,64.0000),(174.7943,110.0335,64.0000)],
+    [(150.5848,135.8758,53.0000),(171.4152,126.1242,53.0000)],
+    [(148.0224,145.7182,34.0000),(167.9776,134.2818,34.0000)]],t=6) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+tongue3 = sheet([
+    [(151.0591,143.9779,34.0000),(164.9409,136.0221,34.0000)],
+    [(148.1914,146.4751,20.0000),(163.8086,137.5249,20.0000)],
+    [(143.1914,150.4751,11.0000),(158.8086,141.5249,11.0000)],
+    [(139.3238,152.9723,4.0000),(156.6762,143.0277,4.0000)]],t=9) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+pivot3 = cyl(11.5,20.4,segs=28) | bevel(all,1) | rot(0,90.00000,0) | rot(0,0,-29.81700) | move(158.0000,140.0000,34.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+axle3 = cyl(5.7,40,segs=20) | bevel(all,.7) | rot(0,90.00000,0) | rot(0,0,-29.81700) | move(158.0000,140.0000,34.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+cheek3_0 = cyl(13,6,segs=28) | bevel(all,1.15) | rot(0,90.00000,0) | rot(0,0,-29.81700) | move(146.7210,146.4640,34.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+fork3_0 = sheet([[(150.4837,137.7413,49.3344),(155.6894,134.7579,49.3344)],[(144.1181,147.9557,34.0000),(149.3238,144.9723,34.0000)],[(143.1456,149.2275,30.3344),(148.3513,146.2441,30.3344)]],t=12) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+cheek3_1 = cyl(13,6,segs=28) | bevel(all,1.15) | rot(0,90.00000,0) | rot(0,0,-29.81700) | move(169.2790,133.5360,34.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+fork3_1 = sheet([[(164.3656,129.7856,49.3344),(169.5713,126.8022,49.3344)],[(166.6762,135.0277,34.0000),(171.8819,132.0443,34.0000)],[(165.7037,136.2994,30.3344),(170.9094,133.3160,30.3344)]],t=12) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+heel_pad3 = cyl(12.5,10,segs=24,at=(0,0,-1)) | bevel(all,1.2) | rot(0,0.00000,0) | rot(0,0,0.00000) | move(164.0000,24.0000,80.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+heel_seat3 = cyl(14,12,segs=24,at=(0,0,-11)) | bevel(all,1) | rot(0,0.00000,0) | rot(0,0,0.00000) | move(164.0000,24.0000,80.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+heel_bolt3 = cyl(9.3,8,segs=6,at=(0,0,8)) | bevel(all,1.2) | rot(0,0.00000,0) | rot(0,0,0.00000) | move(164.0000,24.0000,80.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+anchor_pad3 = cyl(12.5,10,segs=24,at=(0,0,-1)) | bevel(all,1.2) | rot(0,71.67320,0) | rot(0,0,53.84181) | move(148.0000,148.0000,4.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+anchor_bolt3 = cyl(9.3,8,segs=6,at=(0,0,8)) | bevel(all,1.2) | rot(0,71.67320,0) | rot(0,0,53.84181) | move(148.0000,148.0000,4.0000) | rot(0,0,_plateYaw) | smooth(angle=42) | mat("Trim")
+
+# The sight and side ports share the original lens profiles.
+port0_socket = cyl(106,65,segs=72,z0=94) | bevel(all,4,segs=3) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+port0_rim = pipe(103,85,14,segs=72,z0=155.6) | bevel(all,2,segs=2) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_seal = cyl(87,7,segs=72,z0=158) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+port0_glass = ellipsoid(83,83,16,segs=64,at=(0,0,163)) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Glass")
+port0_lip = torus(85,3,segs=72,rings=10,at=(0,0,170)) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_washer0 = cyl(8,2.6,segs=18,at=(86.84467605606095,35.97224264231844,170.1)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_bolt0 = cyl(6.7,7,segs=6,at=(86.84467605606095,35.97224264231844,174.3)) | bevel(all,1) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_washer1 = cyl(8,2.6,segs=18,at=(35.97224264231844,86.84467605606095,170.1)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_bolt1 = cyl(6.7,7,segs=6,at=(35.97224264231844,86.84467605606095,174.3)) | bevel(all,1) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_washer2 = cyl(8,2.6,segs=18,at=(-35.972242642318434,86.84467605606095,170.1)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_bolt2 = cyl(6.7,7,segs=6,at=(-35.972242642318434,86.84467605606095,174.3)) | bevel(all,1) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_washer3 = cyl(8,2.6,segs=18,at=(-86.84467605606095,35.97224264231845,170.1)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_bolt3 = cyl(6.7,7,segs=6,at=(-86.84467605606095,35.97224264231845,174.3)) | bevel(all,1) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_washer4 = cyl(8,2.6,segs=18,at=(-86.84467605606096,-35.97224264231843,170.1)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_bolt4 = cyl(6.7,7,segs=6,at=(-86.84467605606096,-35.97224264231843,174.3)) | bevel(all,1) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_washer5 = cyl(8,2.6,segs=18,at=(-35.97224264231849,-86.84467605606093,170.1)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_bolt5 = cyl(6.7,7,segs=6,at=(-35.97224264231849,-86.84467605606093,174.3)) | bevel(all,1) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_washer6 = cyl(8,2.6,segs=18,at=(35.97224264231846,-86.84467605606095,170.1)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_bolt6 = cyl(6.7,7,segs=6,at=(35.97224264231846,-86.84467605606095,174.3)) | bevel(all,1) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_washer7 = cyl(8,2.6,segs=18,at=(86.84467605606093,-35.9722426423185,170.1)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port0_bolt7 = cyl(6.7,7,segs=6,at=(86.84467605606093,-35.9722426423185,174.3)) | bevel(all,1) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_socket = cyl(70,65,segs=56,z0=87) | bevel(all,3.2,segs=2) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+port1_rim = pipe(67,49,14,segs=72,z0=149) | bevel(all,1.85,segs=2) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port1_seal = cyl(51,7,segs=72,z0=151) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+port1_glass = ellipsoid(47,47,16,segs=64,at=(0,0,156)) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Glass")
+port1_lip = torus(49,3,segs=72,rings=10,at=(0,0,163)) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port1_washer0 = cyl(8,2.6,segs=18,at=(53.58501288565463,22.19563907717521,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_bolt0 = cyl(6.7,7,segs=6,at=(53.58501288565463,22.19563907717521,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_washer1 = cyl(8,2.6,segs=18,at=(22.195639077175212,53.58501288565463,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_bolt1 = cyl(6.7,7,segs=6,at=(22.195639077175212,53.58501288565463,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_washer2 = cyl(8,2.6,segs=18,at=(-22.195639077175205,53.58501288565463,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_bolt2 = cyl(6.7,7,segs=6,at=(-22.195639077175205,53.58501288565463,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_washer3 = cyl(8,2.6,segs=18,at=(-53.58501288565463,22.195639077175215,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_bolt3 = cyl(6.7,7,segs=6,at=(-53.58501288565463,22.195639077175215,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_washer4 = cyl(8,2.6,segs=18,at=(-53.585012885654635,-22.1956390771752,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_bolt4 = cyl(6.7,7,segs=6,at=(-53.585012885654635,-22.1956390771752,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_washer5 = cyl(8,2.6,segs=18,at=(-22.19563907717524,-53.58501288565462,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_bolt5 = cyl(6.7,7,segs=6,at=(-22.19563907717524,-53.58501288565462,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_washer6 = cyl(8,2.6,segs=18,at=(22.19563907717522,-53.58501288565463,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_bolt6 = cyl(6.7,7,segs=6,at=(22.19563907717522,-53.58501288565463,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_washer7 = cyl(8,2.6,segs=18,at=(53.58501288565462,-22.195639077175244,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port1_bolt7 = cyl(6.7,7,segs=6,at=(53.58501288565462,-22.195639077175244,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_socket = cyl(70,65,segs=56,z0=87) | bevel(all,3.2,segs=2) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+port2_rim = pipe(67,49,14,segs=72,z0=149) | bevel(all,1.85,segs=2) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port2_seal = cyl(51,7,segs=72,z0=151) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+port2_glass = ellipsoid(47,47,16,segs=64,at=(0,0,156)) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Glass")
+port2_lip = torus(49,3,segs=72,rings=10,at=(0,0,163)) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port2_washer0 = cyl(8,2.6,segs=18,at=(53.58501288565463,22.19563907717521,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_bolt0 = cyl(6.7,7,segs=6,at=(53.58501288565463,22.19563907717521,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_washer1 = cyl(8,2.6,segs=18,at=(22.195639077175212,53.58501288565463,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_bolt1 = cyl(6.7,7,segs=6,at=(22.195639077175212,53.58501288565463,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_washer2 = cyl(8,2.6,segs=18,at=(-22.195639077175205,53.58501288565463,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_bolt2 = cyl(6.7,7,segs=6,at=(-22.195639077175205,53.58501288565463,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_washer3 = cyl(8,2.6,segs=18,at=(-53.58501288565463,22.195639077175215,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_bolt3 = cyl(6.7,7,segs=6,at=(-53.58501288565463,22.195639077175215,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_washer4 = cyl(8,2.6,segs=18,at=(-53.585012885654635,-22.1956390771752,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_bolt4 = cyl(6.7,7,segs=6,at=(-53.585012885654635,-22.1956390771752,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_washer5 = cyl(8,2.6,segs=18,at=(-22.19563907717524,-53.58501288565462,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_bolt5 = cyl(6.7,7,segs=6,at=(-22.19563907717524,-53.58501288565462,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_washer6 = cyl(8,2.6,segs=18,at=(22.19563907717522,-53.58501288565463,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_bolt6 = cyl(6.7,7,segs=6,at=(22.19563907717522,-53.58501288565463,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_washer7 = cyl(8,2.6,segs=18,at=(53.58501288565462,-22.195639077175244,163.4)) | bevel(all,.65) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+port2_bolt7 = cyl(6.7,7,segs=6,at=(53.58501288565462,-22.195639077175244,167.5)) | bevel(all,1) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Steel")
+
+# Cage ribs follow a common dome. The radial bulge also bends the outer
+# diamonds in the lens plane. Each junction is capped at its actual depth.
+def cage(u,v) = (u*(1+.15*(1-u*u-v*v))*85,v*(1+.15*(1-u*u-v*v))*85,170.5+27.5*(1-u*u-v*v))
+def rib(s,b,y0,y1) = tube([cage(s*t+b,t) for t in [y0+i*(y1-y0)/24 for i in range(25)]],r=2.78,segs=12)
+
+port0_bar00 = rib(0.625,-0.735,-0.332797,0.993472) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_bar01 = rib(0.625,0,-0.847998,0.847998) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_bar02 = rib(0.625,0.735,-0.993472,0.332797) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_bar10 = rib(-0.625,-0.735,-0.993472,0.332797) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_bar11 = rib(-0.625,0,-0.847998,0.847998) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_bar12 = rib(-0.625,0.735,-0.332797,0.993472) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_cap0 = ellipsoid(4.4,4.4,3.6,segs=16,at=(0,0,2.2)) | move(0.0,0.0,198.0) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_cap1 = ellipsoid(4.4,4.4,3.6,segs=16,at=(0,0,2.2)) | move(-66.7837,0.0,183.1438) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_cap2 = ellipsoid(4.4,4.4,3.6,segs=16,at=(0,0,2.2)) | move(66.7837,0.0,183.1438) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_cap3 = ellipsoid(4.4,4.4,3.6,segs=16,at=(0,0,2.2)) | move(-33.6703,-53.8724,184.778) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_cap4 = ellipsoid(4.4,4.4,3.6,segs=16,at=(0,0,2.2)) | move(-33.6703,53.8724,184.778) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_cap5 = ellipsoid(4.4,4.4,3.6,segs=16,at=(0,0,2.2)) | move(33.6703,-53.8724,184.778) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port0_cap6 = ellipsoid(4.4,4.4,3.6,segs=16,at=(0,0,2.2)) | move(33.6703,53.8724,184.778) | rot(-90,0,0) | move(0,0,265) | rot(0,0,0) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port1_bar00 = tube([(i*2.8,-17,165+14*(1-i*i/256)) for i in range(-16,17)],r=2.8,segs=12) | rot(0,0,0) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port1_bar02 = tube([(i*2.8,17,165+14*(1-i*i/256)) for i in range(-16,17)],r=2.8,segs=12) | rot(0,0,0) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port1_bar10 = tube([(i*2.8,-17,165+14*(1-i*i/256)) for i in range(-16,17)],r=2.8,segs=12) | rot(0,0,90) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port1_bar12 = tube([(i*2.8,17,165+14*(1-i*i/256)) for i in range(-16,17)],r=2.8,segs=12) | rot(0,0,90) | rot(-90,0,0) | move(0,0,250) | rot(0,0,90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port2_bar00 = tube([(i*2.8,-17,165+14*(1-i*i/256)) for i in range(-16,17)],r=2.8,segs=12) | rot(0,0,0) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port2_bar02 = tube([(i*2.8,17,165+14*(1-i*i/256)) for i in range(-16,17)],r=2.8,segs=12) | rot(0,0,0) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port2_bar10 = tube([(i*2.8,-17,165+14*(1-i*i/256)) for i in range(-16,17)],r=2.8,segs=12) | rot(0,0,90) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+port2_bar12 = tube([(i*2.8,17,165+14*(1-i*i/256)) for i in range(-16,17)],r=2.8,segs=12) | rot(0,0,90) | rot(-90,0,0) | move(0,0,250) | rot(0,0,-90) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+
+# Cast hinge, two fixed clevis ears and a moving barrel. A stepped pin
+# terminates in broad turned end caps. The arm sweeps out onto the rim.
+
+spindle = cyl(8,100,segs=20,at=(-118,153,265)) | bevel(all,1) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+hinge0 = cyl(14,16,at=(-118,153,230)) | bevel(all,1.2,segs=3) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+hinge_saddle0 = box(24,43,18,at=(-104,120,230)) | bevel(all,6,segs=4) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+ear0 = box(32,32,16,at=(-107,143,230)) | bevel(all,5,segs=4) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+ear_bolt0 = cyl(5,7,axis=x,segs=8,at=(-123,135,230)) | bevel(all,1) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+pincap0 = cyl(10,6,at=(-118,153,219)) | bevel(all,.85,segs=2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+ferrule0 = cyl(12,4,at=(-118,153,240)) | bevel(all,.95) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+hinge1 = cyl(14,16,at=(-118,153,300)) | bevel(all,1.2,segs=3) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+hinge_saddle1 = box(24,43,18,at=(-104,120,300)) | bevel(all,6,segs=4) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+ear1 = box(32,32,16,at=(-107,143,300)) | bevel(all,5,segs=4) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+ear_bolt1 = cyl(5,7,axis=x,segs=8,at=(-123,135,300)) | bevel(all,1) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+pincap1 = cyl(10,6,at=(-118,153,311)) | bevel(all,.85,segs=2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+ferrule1 = cyl(12,4,at=(-118,153,290)) | bevel(all,.95) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+hinge2 = cyl(11.6,46,at=(-118,153,265)) | bevel(all,.9,segs=2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+latch = extrude2d([(-128,153),(-107,150),(-102,159),(-96,164),(-86,165),(-82,174),(-86,177),(-99,177),(-106,175),(-115,170),(-127,165)],253,277) | bevel(all,2,segs=3) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+catch = box(14,13,18,at=(-91,173,265)) | bevel(all,4,segs=3) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+catch_rivet = ellipsoid(5.5,3.2,5.5,segs=16,at=(-91,179,265)) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+eye0 = pipe(26,14,17,segs=32,axis=y) | bevel(all,1.2) | move(-108,0,393) | rot(0,0,6) | smooth(angle=42) | mat("Trim")
+foot0 = cyl(28,11,at=(0,0,400)) | bevel(all,2.4) | move(0,0,-245) | rot(0,-39,0) | move(0,0,245) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+eye1 = pipe(26,14,17,segs=32,axis=y) | bevel(all,1.2) | move(108,0,393) | rot(0,0,6) | smooth(angle=42) | mat("Trim")
+foot1 = cyl(28,11,at=(0,0,400)) | bevel(all,2.4) | move(0,0,-245) | rot(0,39,0) | move(0,0,245) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown0 = cyl(46,10,segs=48,at=(0,0,401)) | bevel(all,2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown1 = cyl(35,13,segs=36,at=(0,0,410)) | bevel(all,2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown2 = cyl(31,9,segs=12,at=(0,0,420)) | bevel(all,2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown3 = cyl(13,7,segs=6,at=(0,0,427)) | bevel(all,2) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+valve0_0 = cyl(27,25,axis=y,at=(0,143,150)) | bevel(all,2) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+valve0_1 = cyl(17,14,axis=y,at=(0,157,150)) | bevel(all,1.45) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+valve0_2 = cyl(13,17,axis=y,at=(0,171,150)) | bevel(all,1.1) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+valve1_0 = cyl(24,18,axis=y,at=(0,143,150)) | bevel(all,2) | rot(0,0,-34) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+valve1_1 = cyl(17,14,axis=y,at=(0,157,150)) | bevel(all,1.45) | rot(0,0,-34) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+valve1_2 = cyl(13,17,axis=y,at=(0,171,150)) | bevel(all,1.1) | rot(0,0,-34) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+valve2_0 = cyl(24,18,axis=y,at=(0,143,150)) | bevel(all,2) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Shell")
+valve2_1 = cyl(17,14,axis=y,at=(0,157,150)) | bevel(all,1.45) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+valve2_2 = cyl(13,24,axis=y,at=(0,174,150)) | bevel(all,1.1) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+elbow = tube([(0,172,150),(0,206,150),(0,213,152),(0,218,157),(0,220,164),(0,220,187)],r=11) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+wheel = torus(19,4,at=(0,0,0)) | rot(90,0,0) | move(0,180,150) | rot(0,0,-34) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+spoke0 = cyl(3.4,39,segs=12,axis=x) | rot(0,0,0) | move(0,180,150) | rot(0,0,-34) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+spoke1 = cyl(3.4,39,segs=12,axis=x) | rot(0,60,0) | move(0,180,150) | rot(0,0,-34) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+spoke2 = cyl(3.4,39,segs=12,axis=x) | rot(0,120,0) | move(0,180,150) | rot(0,0,-34) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+hole0 = cyl(2,2,segs=12,axis=y,at=(0.0,186,158.0)) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+hole1 = cyl(2,2,segs=12,axis=y,at=(6.254651859744238,186,154.98791841486988)) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+hole2 = cyl(2,2,segs=12,axis=y,at=(7.799423297454589,186,148.21983252834949)) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+hole3 = cyl(2,2,segs=12,axis=y,at=(3.471069912940466,186,142.79224905678063)) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+hole4 = cyl(2,2,segs=12,axis=y,at=(-3.471069912940464,186,142.79224905678063)) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+hole5 = cyl(2,2,segs=12,axis=y,at=(-7.799423297454589,186,148.21983252834949)) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+hole6 = cyl(2,2,segs=12,axis=y,at=(-6.254651859744239,186,154.98791841486985)) | move(0,0,-7) | rot(0,0,3) | rot(0,0,6) | smooth(angle=38) | mat("Seal")
+lug_base0 = cone(20,11,20,segs=32) | scale(1.12,.58,1) | rot(0,-28,0) | move(-99,0,368) | cut(cyl(14.6,36,axis=y,at=(-108,0,393))) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+lug_base1 = cone(20,11,20,segs=32) | scale(1.12,.58,1) | rot(0,28,0) | move(99,0,368) | cut(cyl(14.6,36,axis=y,at=(108,0,393))) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+
+# Turned air-line coupling and captive safety chain
+collar = cyl(15,10,at=(0,207,181)) | bevel(all,1.25) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+union = revolve([(0,192),(15,192),(19,196),(19,217),(20,220),(20,237),(18,239),(18,248),(16,251),(10,251),(10,256),(0,256)],segs=48) | rot(-90,0,0) | move(0,0,199) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+bead0 = torus(19,1.6,segs=40,rings=8) | rot(90,0,0) | move(0,218,199) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+bead1 = torus(19,1.6,segs=40,rings=8) | rot(90,0,0) | move(0,238,199) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+bead2 = torus(17,1.6,segs=40,rings=8) | rot(90,0,0) | move(0,248,199) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip0 = cyl(.85,14,axis=y,segs=6,at=(20.0,228,199.0)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip1 = cyl(.85,14,axis=y,segs=6,at=(19.6962,228,202.473)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip2 = cyl(.85,14,axis=y,segs=6,at=(18.7939,228,205.8404)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip3 = cyl(.85,14,axis=y,segs=6,at=(17.3205,228,209.0)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip4 = cyl(.85,14,axis=y,segs=6,at=(15.3209,228,211.8558)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip5 = cyl(.85,14,axis=y,segs=6,at=(12.8558,228,214.3209)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip6 = cyl(.85,14,axis=y,segs=6,at=(10.0,228,216.3205)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip7 = cyl(.85,14,axis=y,segs=6,at=(6.8404,228,217.7939)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip8 = cyl(.85,14,axis=y,segs=6,at=(3.473,228,218.6962)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip9 = cyl(.85,14,axis=y,segs=6,at=(0.0,228,219.0)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip10 = cyl(.85,14,axis=y,segs=6,at=(-3.473,228,218.6962)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip11 = cyl(.85,14,axis=y,segs=6,at=(-6.8404,228,217.7939)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip12 = cyl(.85,14,axis=y,segs=6,at=(-10.0,228,216.3205)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip13 = cyl(.85,14,axis=y,segs=6,at=(-12.8558,228,214.3209)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip14 = cyl(.85,14,axis=y,segs=6,at=(-15.3209,228,211.8558)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip15 = cyl(.85,14,axis=y,segs=6,at=(-17.3205,228,209.0)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip16 = cyl(.85,14,axis=y,segs=6,at=(-18.7939,228,205.8404)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip17 = cyl(.85,14,axis=y,segs=6,at=(-19.6962,228,202.473)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip18 = cyl(.85,14,axis=y,segs=6,at=(-20.0,228,199.0)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip19 = cyl(.85,14,axis=y,segs=6,at=(-19.6962,228,195.527)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip20 = cyl(.85,14,axis=y,segs=6,at=(-18.7939,228,192.1596)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip21 = cyl(.85,14,axis=y,segs=6,at=(-17.3205,228,189.0)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip22 = cyl(.85,14,axis=y,segs=6,at=(-15.3209,228,186.1442)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip23 = cyl(.85,14,axis=y,segs=6,at=(-12.8558,228,183.6791)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip24 = cyl(.85,14,axis=y,segs=6,at=(-10.0,228,181.6795)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip25 = cyl(.85,14,axis=y,segs=6,at=(-6.8404,228,180.2061)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip26 = cyl(.85,14,axis=y,segs=6,at=(-3.473,228,179.3038)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip27 = cyl(.85,14,axis=y,segs=6,at=(-0.0,228,179.0)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip28 = cyl(.85,14,axis=y,segs=6,at=(3.473,228,179.3038)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip29 = cyl(.85,14,axis=y,segs=6,at=(6.8404,228,180.2061)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip30 = cyl(.85,14,axis=y,segs=6,at=(10.0,228,181.6795)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip31 = cyl(.85,14,axis=y,segs=6,at=(12.8558,228,183.6791)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip32 = cyl(.85,14,axis=y,segs=6,at=(15.3209,228,186.1442)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip33 = cyl(.85,14,axis=y,segs=6,at=(17.3205,228,189.0)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip34 = cyl(.85,14,axis=y,segs=6,at=(18.7939,228,192.1596)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+grip35 = cyl(.85,14,axis=y,segs=6,at=(19.6962,228,195.527)) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link0 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,257.0,196.0) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link1 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,135) | move(0,256.6541,186.2455) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link2 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,255.6298,176.8658) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link3 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,135) | move(0,253.9665,168.2215) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link4 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,251.7279,160.6447) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link5 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,135) | move(0,249.0003,154.4265) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link6 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,245.8883,149.806) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link7 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,135) | move(0,242.5116,146.9607) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link8 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,239.0,146.0) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link9 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,135) | move(0,235.4884,146.9607) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link10 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,232.1117,149.806) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link11 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,135) | move(0,228.9997,154.4265) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link12 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,226.2721,160.6447) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link13 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,135) | move(0,224.0335,168.2215) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link14 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,222.3702,176.8658) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link15 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,135) | move(0,221.3459,186.2455) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+link16 = torus(3.5,1,segs=14,rings=8) | scale(1,1.45,1) | rot(90,0,45) | move(0,221.0,196.0) | move(0,13,-12) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+air_bolt0 = cyl(3.7,5,segs=6,axis=y,at=(21.0,157,150.0)) | bevel(all,.8) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+air_bolt1 = cyl(3.7,5,segs=6,axis=y,at=(10.5,157,168.1865)) | bevel(all,.8) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+air_bolt2 = cyl(3.7,5,segs=6,axis=y,at=(-10.5,157,168.1865)) | bevel(all,.8) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+air_bolt3 = cyl(3.7,5,segs=6,axis=y,at=(-21.0,157,150.0)) | bevel(all,.8) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+air_bolt4 = cyl(3.7,5,segs=6,axis=y,at=(-10.5,157,131.8135)) | bevel(all,.8) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+air_bolt5 = cyl(3.7,5,segs=6,axis=y,at=(10.5,157,131.8135)) | bevel(all,.8) | rot(0,0,80) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown_bolt0 = cyl(3.7,6,segs=6,at=(40.0,0.0,408)) | bevel(all,.8) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown_bolt1 = cyl(3.7,6,segs=6,at=(28.2843,28.2843,408)) | bevel(all,.8) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown_bolt2 = cyl(3.7,6,segs=6,at=(0.0,40.0,408)) | bevel(all,.8) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown_bolt3 = cyl(3.7,6,segs=6,at=(-28.2843,28.2843,408)) | bevel(all,.8) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown_bolt4 = cyl(3.7,6,segs=6,at=(-40.0,0.0,408)) | bevel(all,.8) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown_bolt5 = cyl(3.7,6,segs=6,at=(-28.2843,-28.2843,408)) | bevel(all,.8) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown_bolt6 = cyl(3.7,6,segs=6,at=(-0.0,-40.0,408)) | bevel(all,.8) | rot(0,0,6) | smooth(angle=38) | mat("Trim")
+crown_bolt7 = cyl(3.7,6,segs=6,at=(28.2843,-28.2843,408)) | bevel(all,.8) | rot(0,0,6) | smooth(angle=38) | mat("Trim")

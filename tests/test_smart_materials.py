@@ -117,6 +117,72 @@ paint hatch material="12 Port" preset=salt_stained_paint
                 "--code", code, *(arg for path in paths for arg in ("--out", path)))
         return paths
 
+    def test_hammer_relief(self):
+        code = "paint dome material=A hammer_m=.0009 scale_m=.5 seed="
+        def normal(name, seed):
+            path, = self.maps(name, code + str(seed), ("normal",))
+            return list(pixels(path))
+        struck = normal("hammer", 3)
+        self.assertEqual(struck, normal("replay", 3))
+        self.assertNotEqual(struck, normal("other", 4))
+        self.assertTrue(any(v != 128 for v in struck[30][15:210:3]))
+        self.assertTrue(all(v == 128 for v in struck[180][15:180:3]))
+
+    def test_fastener_seat(self):
+        # Keep the fold geometry and give each face its own named node.
+        import struct
+        data = self.fold.read_bytes()
+        length = struct.unpack_from("<I", data, 12)[0]
+        doc = json.loads(data[20:20 + length])
+        doc["meshes"] = [dict(primitives=[p]) for p in doc["meshes"][0]["primitives"]]
+        doc["nodes"] = [dict(mesh=0, name="walnut"), dict(mesh=1, name="port_Bolt03")]
+        doc["scenes"][0]["nodes"] = [0, 1]
+        meta = json.dumps(doc).encode()
+        meta += b" " * (-len(meta) % 4)
+        body = meta + data[20 + length:]
+        self.fold.write_bytes(data[:8] + struct.pack("<II", 20 + len(body), len(meta)) +
+                              b"JSON" + body)
+        code = "paint base all=true color=#AE7441\npaint seat mask=proximity mask_range=[.16,.01] color=#324438 "
+        semantic, = self.maps("semantic", code + "fastener=false near_fastener=true", ("base",))
+        explicit, = self.maps("explicit", code + "material=A near_material=B", ("base",))
+        self.assertEqual(semantic.read_bytes(), explicit.read_bytes())
+        rows = list(pixels(semantic))
+        self.assertLess(rows[0][60], rows[50][60])
+        self.assertEqual(rows[50][60], rows[160][60])
+
+    def test_brass_abrasion_axis(self):
+        code = "paint brass material=A color=#AC6541 tarnish=.85 scratches=1 scale_m=.48 axis="
+        across = self.maps("across", code + "x")
+        along = self.maps("along", code + "y")
+        for a, b in zip(across, along):
+            self.assertNotEqual(a.read_bytes(), b.read_bytes())
+
+    def test_tarnish(self):
+        paint = "paint alloy material=A color=#BB8953 metallic=1 roughness=.3 scale_m=.45 "
+        bare = self.maps("bare", paint)
+        clean = self.maps("clean", paint + "tarnish=0")
+        aged = self.maps("aged", paint + "tarnish=1")
+        for before, off, after in zip(bare, clean, aged):
+            self.assertEqual(before.read_bytes(), off.read_bytes())
+            self.assertTrue(list(pixels(before))[160:] == list(pixels(after))[160:])
+        # Interior samples on material A. Brown deposits darken and soften reflections.
+        def channel(path, index):
+            return list(pixels(path))[38][24 * 3 + index:136 * 3:3]
+        self.assertLess(mean(channel(aged[0], 0)), mean(channel(clean[0], 0)))
+        self.assertGreater(mean(channel(aged[1], 1)), mean(channel(clean[1], 1)))
+        self.assertLess(mean(channel(aged[1], 2)), mean(channel(clean[1], 2)))
+
+    def test_scoring(self):
+        code = "paint brass material=A color=#906030 substrate=#FFE194 roughness=.45 scale_m=.35 "
+        clean = self.maps("clean", code + "scoring=0")
+        scored = self.maps("scored", code + "scoring=1 seed=3")
+        replay = self.maps("replay", code + "scoring=1 seed=3")
+        other = self.maps("other", code + "scoring=1 seed=7")
+        for a, b, c, d in zip(clean, scored, replay, other):
+            self.assertNotEqual(a.read_bytes(), b.read_bytes())
+            self.assertEqual(b.read_bytes(), c.read_bytes())
+            self.assertNotEqual(b.read_bytes(), d.read_bytes())
+
     def test_controls_and_dielectrics(self):
         for preset, effect in PRESETS.items():
             with self.subTest(preset=preset):
@@ -284,7 +350,7 @@ paint grease all=true use_mask=oil preset=greased_steel wear=0 scratches=0 metal
 
     def test_validation(self):
         for invalid in ("preset=unknown", "seed=-1", "seed=4294967296", "seed=2.5", "oxide=-.1",
-                        "rust=1.1", "verdigris=-.1", "brushing=2", "wood=-1", "weave=2",
+                        "hammer_m=-.0001", "mask=facing hammer_m=.001", "tarnish=-.1", "scoring=1.1", "rust=1.1", "verdigris=-.1", "brushing=2", "wood=-1", "weave=2",
                         "leather=-.1", "salt=1.1",
                         "grease=2", "mud=2", "chips=2", "substrate_metallic=-1", "substrate_roughness=2",
                         "mask=facing seed=1", "mask=facing preset=chipped_enamel scale_m=.2",

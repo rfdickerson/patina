@@ -194,3 +194,13 @@ html{scroll-padding-top:78px}
 @media(max-width:660px){
   .navlinks a:nth-child(1){display:block}
 }
+#brassStage{aspect-ratio:1;background:radial-gradient(#26303c,#0e1116)}
+#brassStage :is(img,canvas){width:100%;height:100%;display:block}
+#brassReset,#abyssal a{color:var(--orange)}
+#brassReset{white-space:nowrap}
+@media(max-width:960px){.navlinks a[href="#abyssal"]{display:none}}
+#brassStage.mask{position:relative}
+#brassStage.mask img{filter:grayscale(1) brightness(.6)}
+#brassStage.mask::after{content:"";position:absolute;inset:0;background:url(demos/abyssal/seat.webp) center/contain no-repeat}
+#brassStage .turntable{height:100%;background-size:600% 400%;cursor:grab;touch-action:pan-y;user-select:none}
+#brassStage .turntable:active{cursor:grabbing}

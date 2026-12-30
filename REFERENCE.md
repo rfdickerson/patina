@@ -53,7 +53,7 @@ Try the same chipped enamel on a [spacecraft](examples/materials/peregrine.json)
 | `salt_stained_paint` | Pale mineral crusts trace drying marks on teal enamel. | `salt` |
 | `oxidized_aluminum` | Rough, pale oxidation gives way to polished metal along worn edges. | `oxide` |
 | `rusted_iron` | Rough orange pits cluster in recesses on dark iron. | `rust` |
-| `aged_brass` | Blue-green corrosion gathers in recesses while edges stay bright. | `verdigris` |
+| `aged_brass` | Tapered scratches expose bright brass through brown tarnish and blue-green corrosion. | `tarnish`, `verdigris` |
 | `greased_steel` | A dark, glossy oil film pools in recesses. | `grease` |
 | `brushed_steel` | Fine parallel lines give steel a satin finish. | `brushing` |
 | `heat_tinted_titanium` | Heat shifts the metal from gold through violet to blue along the chosen axis. | `heat` |
@@ -89,7 +89,17 @@ mask contact op=proximity path=Keeper/Lift/lift_piston near_path=Keeper/Lift/lif
 paint oil all=true use_mask=contact preset=greased_steel color=#402213 roughness=.17
 ```
 
-For either `mask=proximity` or `op=proximity`, combine one or more of `near_path`, `near_part`, `near_group`, `near_material`, `near_surface` and `near_emissive`. All must match the same anchor geometry. A named proximity mask can also restrict its receiving triangles with ordinary selectors. In JSON, nest those selectors in `select` and keep the `near_*` fields alongside `op`. Even with `invert=true`, unselected triangles stay at zero.
+Use `fastener=true` to select parts whose names contain a complete nut, bolt, washer, screw, stud, rivet or fastener token. Matching ignores case and treats numbers and punctuation as separators. For example, `port_Bolt03` matches and `walnut` does not. This uses the part name alone. Use explicit part selectors for unnamed hardware.
+
+To weather a joint, select opposite sides of the contact. The first pass stains the surrounding plate within 8 mm. The second pass darkens the first 4 mm of the hardware above the plate. Adjust these distances to suit the model scale and clearance.
+
+```text
+paint brass all=true preset=aged_brass axis=x
+paint seat fastener=false mask=proximity near_fastener=true mask_range=[.008,.0004] tarnish=1 verdigris=.95 color=#424237
+paint foot fastener=true mask=proximity near_fastener=false mask_range=[.004,.0002] tarnish=1 verdigris=.95 color=#414235
+```
+
+For either `mask=proximity` or `op=proximity`, combine one or more of `near_path`, `near_part`, `near_group`, `near_material`, `near_surface`, `near_fastener` and `near_emissive`. All must match the same anchor geometry. A named proximity mask can also restrict its receiving triangles with ordinary selectors. In JSON, nest those selectors in `select` and keep the `near_*` fields alongside `op`. Even with `invert=true`, unselected triangles stay at zero.
 
 Inspect `mask_view="contact"` and check `atlas.proximity.contact` after a full bake. `texels` counts nonzero mask samples before layer opacity and overrides. `byPart` groups them by path for the first 4,096 primitives. `unreportedTexels` counts hits beyond that limit. When both meshes change, pass `{"rebind":true,"source":"game.sculta","high_source":"keeper.sculta"}` to `eval` to refresh both in the active session.
 
@@ -485,6 +495,8 @@ The starting values come from the Sculta material. Later layers override only th
 | `brushing`, `wood`, `weave`, `leather` | Maskable surface pattern strengths from 0 to 1. Each defaults to zero without a preset. See [Smart materials](#smart-materials). |
 | `metallic`, `roughness` | Linear PBR factors from 0 to 1 |
 | `grain`, `wear`, `grime`, `dirt`, `scratches`, `heat` | Strengths from 0 to 1. Wear follows convex edges. Grime collects in concavities. Dirt settles over markings. Heat progresses along the selected axis. |
+| `scoring` | Tapered scratches at varied angles, from 0 to 1. Cuts darken and roughen one side and expose the substrate on the other. Set `scale_m` to adjust their length and `seed` to change placement. |
+| `tarnish` | Brown oxidation from 0 to 1. Breaks up reflections and scratch marks, favors recesses and concentrates verdigris in patches. Set to 0 for the earlier surface response. |
 | `width_m`, `scale_m` | Wear band width and pattern scale in metres, default 0.015 and 0.2 |
 | `axis` | Signed glTF direction for brushing, wood grain, weave, scratches, streaks and heat. Choose `x`, `y`, `z`, `-x`, `-y` or `-z`. Default `z` points aft on the Peregrine. |
 
@@ -607,6 +619,8 @@ decal band part=engine_band kind=hazard projection=cylinder axis=z origin_m=[2.6
 | `height_m` | Positive raises the mark, negative engraves it. Overlapping heights add. A height-only stamp requires a nonzero value. |
 
 Set `panel_m` for square panel spacing in metres. `panel_offset_m` shifts the grid in XYZ. `seam_m` is full joint width, `recess_m` the depth, `rivet_m` the head diameter and `rivet_height_m` the rise. Panel spacing must exceed seam width plus four rivet diameters. `bump_m` adds seeded grain, with frequencies controlled by `scale_m`.
+
+Set `hammer_m` on an unmasked layer for rounded hammer marks in the tangent-space normal map. The value is strike depth in metres. Centres are scattered about `scale_m / 10` apart and fade as spacing approaches one texel. For worked brass, try `hammer_m=.000098 scale_m=.07`. The `seed` controls placement. Check `hammerTexels` in relief diagnostics for coverage.
 
 Use `preview --channel` or the MCP `channel` property to switch between `shaded`, `base`, `occlusion`, `roughness`, `metallic`, `normal` and `relief`. The last view lights a neutral material to reveal fine detail. The normal channel shows tangent-space values on the model. These views reuse the cached bake.
 

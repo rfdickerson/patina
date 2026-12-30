@@ -400,7 +400,7 @@ Image preview(const Model &model, const Maps &maps, int size, const std::string 
               std::string_view channel, float zoom, Vec2 focus, const Skybox *skybox) {
     if (channel == "normal" && maps.normal.rgb.empty())
         throw std::invalid_argument(
-            "Recipe has no normal map. Add panel_m, bump_m, or a raised or recessed decal.");
+            "Recipe has no normal map. Add panel_m, hammer_m, bump_m, or a raised or recessed decal.");
     if (channel == "displacement" && maps.displacement.empty())
         throw std::invalid_argument("Displacement requires an aligned high_source");
     if (size < 2 || size > 2048)

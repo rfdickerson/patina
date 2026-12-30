@@ -10,7 +10,7 @@ using View = std::string_view;
 
 bool selector(View key) {
     return key == "part" || key == "group" || key == "material" || key == "path" || key == "surface" ||
-           key == "emissive";
+           key == "emissive" || key == "fastener";
 }
 
 struct Slot {
@@ -109,7 +109,7 @@ struct Pipe {
         // Numeric-looking hull numbers and selector globs must keep leading zeroes.
         auto filter = key.starts_with("near_") ? key.substr(5) : key;
         if (key == "a" || key == "b" || key == "use_mask" || key == "text" || key == "image" ||
-            key == "name" || (selector(filter) && filter != "emissive"))
+            key == "name" || (selector(filter) && filter != "emissive" && filter != "fastener"))
             return token;
         if (token == "true" || token == "false")
             return token == "true";

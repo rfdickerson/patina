@@ -160,7 +160,7 @@ DdsResult makeDds(const Model &model, const Maps &maps, std::set<Texture> export
     }
     if (needed.contains(Normal) && maps.normal.rgb.empty())
         throw std::invalid_argument(
-            "No normal map for .normal.dds. Add bump_m, panel_m or decal height_m.");
+            "No normal map for .normal.dds. Add bump_m, hammer_m, panel_m or decal height_m.");
     if (needed.contains(Emissive) && !hasEmission(model))
         throw std::invalid_argument("No emissive materials for .emissive.dds");
     auto current = top(model, maps, needed);

@@ -1,0 +1,850 @@
+{
+  "resolution": 4096,
+  "ao_samples": 10,
+  "ao_radius_m": 0.033,
+  "layers": [
+    {
+      "select": {
+        "material": "Shell"
+      },
+      "preset": "aged_brass",
+      "color": "#926039",
+      "roughness": 0.253,
+      "metallic": 0.95,
+      "scale_m": 0.063,
+      "width_m": 0.0045,
+      "grain": 0.45,
+      "scoring": 0.85,
+      "scratches": 0.74,
+      "verdigris": 0.045,
+      "wear": 0.47,
+      "grime": 0.32,
+      "bump_m": 0.00017,
+      "substrate": "#DDA665",
+      "tarnish": 0.9,
+      "axis": "x",
+      "hammer_m": 0.000122,
+      "substrate_roughness": 0.33
+    },
+    {
+      "select": {
+        "material": "Trim"
+      },
+      "preset": "aged_brass",
+      "color": "#8C5F37",
+      "roughness": 0.31,
+      "metallic": 0.94,
+      "scale_m": 0.058,
+      "width_m": 0.0045,
+      "grain": 0.41,
+      "scoring": 0.78,
+      "scratches": 0.74,
+      "verdigris": 0.048,
+      "wear": 0.56,
+      "grime": 0.32,
+      "bump_m": 0.00017,
+      "substrate": "#D8AA6F",
+      "tarnish": 0.85,
+      "axis": "x",
+      "hammer_m": 3.6e-05,
+      "substrate_roughness": 0.35
+    },
+    {
+      "select": {
+        "material": "Steel"
+      },
+      "preset": "aged_brass",
+      "color": "#715337",
+      "roughness": 0.45,
+      "metallic": 0.92,
+      "scale_m": 0.07,
+      "width_m": 0.0045,
+      "grain": 0.34,
+      "scoring": 0.95,
+      "scratches": 0.94,
+      "verdigris": 0.1,
+      "wear": 0.36,
+      "grime": 0.31,
+      "bump_m": 0.00017,
+      "substrate": "#E9B977",
+      "tarnish": 0.81,
+      "axis": "x",
+      "hammer_m": 2.1e-05
+    },
+    {
+      "select": {
+        "material": "Seal"
+      },
+      "color": "#221D19",
+      "metallic": 0,
+      "roughness": 0.7844,
+      "grain": 0.1258,
+      "grime": 0.2496,
+      "dirt": 0.144,
+      "scale_m": 0.036,
+      "width_m": 0.004,
+      "bump_m": 6.72e-05
+    },
+    {
+      "select": {
+        "material": "Glass"
+      },
+      "color": "#151917",
+      "metallic": 0.06,
+      "roughness": 0.1,
+      "grain": 0.085,
+      "scale_m": 0.016,
+      "bump_m": 0,
+      "dirt": 0.053
+    },
+    {
+      "select": {
+        "material": "Trim"
+      },
+      "use_mask": "polish",
+      "color": "#C7904B",
+      "roughness": 0.215,
+      "metallic": 0.985,
+      "wear": 0.65,
+      "tarnish": 0.55,
+      "grime": 0.12,
+      "opacity": 0.6
+    },
+    {
+      "select": {
+        "material": "Shell"
+      },
+      "use_mask": "polish",
+      "color": "#C7904B",
+      "roughness": 0.215,
+      "metallic": 0.985,
+      "wear": 0.65,
+      "tarnish": 0.55,
+      "grime": 0.12,
+      "opacity": 0.6
+    },
+    {
+      "select": {
+        "material": "Trim"
+      },
+      "use_mask": "stained",
+      "color": "#40201A",
+      "roughness": 0.46,
+      "tarnish": 1,
+      "metallic": 0.83,
+      "opacity": 0.57
+    },
+    {
+      "select": {
+        "material": "Shell"
+      },
+      "use_mask": "stained",
+      "color": "#40201A",
+      "roughness": 0.46,
+      "tarnish": 1,
+      "metallic": 0.83,
+      "opacity": 0.57
+    },
+    {
+      "select": {
+        "material": "Trim"
+      },
+      "use_mask": "freckle",
+      "color": "#29190E",
+      "metallic": 0.58,
+      "roughness": 0.59,
+      "wear": 0.07,
+      "opacity": 0.52
+    },
+    {
+      "select": {
+        "material": "Shell"
+      },
+      "use_mask": "freckle",
+      "color": "#29190E",
+      "metallic": 0.58,
+      "roughness": 0.59,
+      "wear": 0.07,
+      "opacity": 0.52
+    },
+    {
+      "select": {
+        "material": "Shell"
+      },
+      "mask": "proximity",
+      "near_material": "Trim",
+      "mask_range": [
+        0.006,
+        0.0003
+      ],
+      "verdigris": 0.48,
+      "tarnish": 1,
+      "roughness": 0.5,
+      "color": "#544537"
+    },
+    {
+      "select": {
+        "material": "Shell",
+        "fastener": false
+      },
+      "use_mask": "crust",
+      "tarnish": 1,
+      "verdigris": 0.98,
+      "color": "#365049",
+      "roughness": 0.59,
+      "metallic": 0.55,
+      "wear": 0.1
+    },
+    {
+      "select": {
+        "material": "Trim",
+        "fastener": false
+      },
+      "use_mask": "crust",
+      "tarnish": 1,
+      "verdigris": 0.98,
+      "color": "#365049",
+      "roughness": 0.59,
+      "metallic": 0.55,
+      "wear": 0.1
+    },
+    {
+      "select": {
+        "fastener": true
+      },
+      "use_mask": "base",
+      "tarnish": 1,
+      "verdigris": 0.97,
+      "color": "#374C43",
+      "roughness": 0.6,
+      "metallic": 0.51,
+      "wear": 0.1
+    },
+    {
+      "select": {
+        "part": "port0_socket"
+      },
+      "use_mask": "seam",
+      "tarnish": 1,
+      "verdigris": 0.99,
+      "color": "#2C443A",
+      "roughness": 0.56,
+      "metallic": 0.49,
+      "wear": 0.06
+    },
+    {
+      "select": {
+        "part": "port0_rim"
+      },
+      "use_mask": "seam",
+      "tarnish": 1,
+      "verdigris": 0.99,
+      "color": "#2C443A",
+      "roughness": 0.56,
+      "metallic": 0.49,
+      "wear": 0.06
+    },
+    {
+      "select": {
+        "part": "bonnet"
+      },
+      "use_mask": "seam",
+      "tarnish": 1,
+      "verdigris": 0.99,
+      "color": "#2C443A",
+      "roughness": 0.56,
+      "metallic": 0.49,
+      "wear": 0.06
+    },
+    {
+      "select": {
+        "part": "latch"
+      },
+      "use_mask": "seam",
+      "tarnish": 1,
+      "verdigris": 0.99,
+      "color": "#2C443A",
+      "roughness": 0.56,
+      "metallic": 0.49,
+      "wear": 0.06
+    },
+    {
+      "select": {
+        "part": "spindle"
+      },
+      "use_mask": "seam",
+      "tarnish": 1,
+      "verdigris": 0.99,
+      "color": "#2C443A",
+      "roughness": 0.56,
+      "metallic": 0.49,
+      "wear": 0.06
+    },
+    {
+      "select": {
+        "part": "hinge*"
+      },
+      "color": "#885C34",
+      "tarnish": 0.94,
+      "verdigris": 0.43,
+      "roughness": 0.38,
+      "wear": 0.65,
+      "scratches": 0.25
+    },
+    {
+      "select": {
+        "part": "hinge*"
+      },
+      "use_mask": "pin",
+      "tarnish": 1,
+      "opacity": 0.71,
+      "verdigris": 0.89,
+      "color": "#3E4736",
+      "roughness": 0.56,
+      "metallic": 0.53,
+      "wear": 0.17
+    },
+    {
+      "select": {
+        "part": "hinge*"
+      },
+      "mask": "proximity",
+      "near_part": "port0_socket",
+      "mask_range": [
+        0.006,
+        0.0004
+      ],
+      "color": "#314539",
+      "tarnish": 1,
+      "verdigris": 0.92,
+      "metallic": 0.48,
+      "roughness": 0.57,
+      "wear": 0.16
+    },
+    {
+      "select": {
+        "part": "bonnet"
+      },
+      "use_mask": "joints",
+      "color": "#311E15",
+      "metallic": 0.7,
+      "roughness": 0.54,
+      "opacity": 0.8
+    },
+    {
+      "select": {
+        "material": "Trim"
+      },
+      "use_mask": "pockets",
+      "color": "#1D100A",
+      "metallic": 0.75,
+      "roughness": 0.49,
+      "grime": 0.14,
+      "wear": 0.04,
+      "tarnish": 0.58,
+      "dirt": 0.4,
+      "opacity": 0.9
+    },
+    {
+      "select": {
+        "material": "Shell"
+      },
+      "use_mask": "pockets",
+      "color": "#1D100A",
+      "metallic": 0.75,
+      "roughness": 0.49,
+      "grime": 0.14,
+      "wear": 0.04,
+      "tarnish": 0.58,
+      "dirt": 0.4,
+      "opacity": 0.9
+    },
+    {
+      "select": {
+        "part": "bonnet"
+      },
+      "use_mask": "corrosion",
+      "color": "#40675C",
+      "metallic": 0.36,
+      "roughness": 0.62,
+      "tarnish": 0.93,
+      "verdigris": 0.89,
+      "wear": 0.05,
+      "opacity": 0.89
+    },
+    {
+      "select": {
+        "part": "mantle"
+      },
+      "use_mask": "corrosion",
+      "color": "#40675C",
+      "metallic": 0.36,
+      "roughness": 0.62,
+      "tarnish": 0.93,
+      "verdigris": 0.89,
+      "wear": 0.05,
+      "opacity": 0.89
+    },
+    {
+      "select": {
+        "part": "neck1"
+      },
+      "use_mask": "corrosion",
+      "color": "#40675C",
+      "metallic": 0.36,
+      "roughness": 0.62,
+      "tarnish": 0.93,
+      "verdigris": 0.89,
+      "wear": 0.05,
+      "opacity": 0.89
+    },
+    {
+      "select": {
+        "part": "bonnet"
+      },
+      "use_mask": "topseal",
+      "color": "#36574A",
+      "roughness": 0.54,
+      "metallic": 0.56,
+      "tarnish": 0.96,
+      "verdigris": 0.82,
+      "opacity": 0.84
+    },
+    {
+      "select": {
+        "part": "neck1"
+      },
+      "use_mask": "topseal",
+      "color": "#293627",
+      "roughness": 0.52,
+      "metallic": 0.57,
+      "tarnish": 0.96,
+      "verdigris": 0.7,
+      "opacity": 0.61
+    },
+    {
+      "select": {
+        "material": "Trim"
+      },
+      "use_mask": "seat_dirt",
+      "color": "#21140D",
+      "roughness": 0.5,
+      "wear": 0.05,
+      "metallic": 0.68,
+      "opacity": 0.74
+    },
+    {
+      "select": {
+        "material": "Shell"
+      },
+      "use_mask": "seat_dirt",
+      "color": "#21140D",
+      "roughness": 0.5,
+      "wear": 0.05,
+      "metallic": 0.68,
+      "opacity": 0.74
+    },
+    {
+      "select": {
+        "part": "neck1"
+      },
+      "use_mask": "seat_bloom",
+      "color": "#466E60",
+      "roughness": 0.56,
+      "metallic": 0.4,
+      "tarnish": 0.92,
+      "verdigris": 0.85,
+      "opacity": 0.91
+    },
+    {
+      "select": {
+        "part": "port?_rim"
+      },
+      "use_mask": "seat_bloom",
+      "color": "#466E60",
+      "roughness": 0.56,
+      "metallic": 0.4,
+      "tarnish": 0.92,
+      "verdigris": 0.85,
+      "opacity": 0.91
+    },
+    {
+      "select": {
+        "part": "band"
+      },
+      "use_mask": "seat_bloom",
+      "color": "#466E60",
+      "roughness": 0.56,
+      "metallic": 0.4,
+      "tarnish": 0.92,
+      "verdigris": 0.85,
+      "opacity": 0.91
+    },
+    {
+      "select": {
+        "part": "valve?_0"
+      },
+      "use_mask": "seat_bloom",
+      "color": "#466E60",
+      "roughness": 0.56,
+      "metallic": 0.4,
+      "tarnish": 0.92,
+      "verdigris": 0.85,
+      "opacity": 0.91
+    },
+    {
+      "select": {
+        "part": "mantle"
+      },
+      "use_mask": "seat_bloom",
+      "color": "#466E60",
+      "roughness": 0.56,
+      "metallic": 0.4,
+      "tarnish": 0.92,
+      "verdigris": 0.85,
+      "opacity": 0.91
+    },
+    {
+      "select": {
+        "part": "band"
+      },
+      "use_mask": "dustline",
+      "color": "#322015",
+      "roughness": 0.6,
+      "tarnish": 0.96,
+      "opacity": 0.89
+    }
+  ],
+  "masks": [
+    {
+      "name": "seat",
+      "op": "proximity",
+      "select": {
+        "fastener": false
+      },
+      "near_fastener": true,
+      "mask_range": [
+        0.0105,
+        0.0006
+      ]
+    },
+    {
+      "name": "foot",
+      "op": "proximity",
+      "select": {
+        "fastener": true
+      },
+      "near_fastener": false,
+      "mask_range": [
+        0.004,
+        0.00025
+      ]
+    },
+    {
+      "name": "pits",
+      "op": "noise",
+      "seed": 12,
+      "scale_m": 0.0027,
+      "mask_range": [
+        0.25,
+        0.57
+      ]
+    },
+    {
+      "name": "crust",
+      "op": "multiply",
+      "a": "seat",
+      "b": "pits"
+    },
+    {
+      "name": "base",
+      "op": "multiply",
+      "a": "foot",
+      "b": "pits"
+    },
+    {
+      "name": "knuckles",
+      "op": "proximity",
+      "near_part": "hinge*",
+      "mask_range": [
+        0.015,
+        0.0004
+      ]
+    },
+    {
+      "name": "pin",
+      "op": "proximity",
+      "near_part": "spindle",
+      "mask_range": [
+        0.003,
+        0.0002
+      ]
+    },
+    {
+      "name": "joint",
+      "op": "max",
+      "a": "knuckles",
+      "b": "pin"
+    },
+    {
+      "name": "seam",
+      "op": "multiply",
+      "a": "joint",
+      "b": "pits"
+    },
+    {
+      "name": "blotch",
+      "op": "noise",
+      "scale_m": 0.043,
+      "seed": 23
+    },
+    {
+      "name": "islands",
+      "op": "noise",
+      "scale_m": 0.009,
+      "seed": 72
+    },
+    {
+      "name": "grit",
+      "op": "noise",
+      "scale_m": 0.00146,
+      "seed": 175
+    },
+    {
+      "name": "stippling",
+      "op": "noise",
+      "scale_m": 0.00083,
+      "seed": 429
+    },
+    {
+      "name": "patches",
+      "op": "mix",
+      "a": "blotch",
+      "b": "islands",
+      "weight": 0.4
+    },
+    {
+      "name": "brine",
+      "op": "mix",
+      "a": "patches",
+      "b": "grit",
+      "weight": 0.3
+    },
+    {
+      "name": "rubbed",
+      "op": "copy",
+      "a": "brine",
+      "mask_range": [
+        0.485,
+        0.715
+      ]
+    },
+    {
+      "name": "stained",
+      "op": "copy",
+      "a": "brine",
+      "mask_range": [
+        0.48,
+        0.285
+      ]
+    },
+    {
+      "name": "freckle",
+      "op": "copy",
+      "a": "stippling",
+      "mask_range": [
+        0.74,
+        0.91
+      ]
+    },
+    {
+      "name": "shaded",
+      "op": "exposure",
+      "mask_range": [
+        0.98,
+        0.64
+      ]
+    },
+    {
+      "name": "creases",
+      "op": "cavity",
+      "mask_range": [
+        0.035,
+        0.45
+      ]
+    },
+    {
+      "name": "pockets",
+      "op": "max",
+      "a": "shaded",
+      "b": "creases"
+    },
+    {
+      "name": "polish",
+      "op": "subtract",
+      "a": "rubbed",
+      "b": "pockets"
+    },
+    {
+      "name": "collar",
+      "op": "proximity",
+      "select": {
+        "material": "Shell"
+      },
+      "near_part": "neck_bead",
+      "mask_range": [
+        0.012,
+        0.001
+      ]
+    },
+    {
+      "name": "ports",
+      "op": "proximity",
+      "select": {
+        "material": "Shell"
+      },
+      "near_part": "port?_socket",
+      "mask_range": [
+        0.012,
+        0.001
+      ]
+    },
+    {
+      "name": "inlet",
+      "op": "proximity",
+      "select": {
+        "material": "Shell"
+      },
+      "near_part": "valve?_0",
+      "mask_range": [
+        0.012,
+        0.001
+      ]
+    },
+    {
+      "name": "hem",
+      "op": "proximity",
+      "select": {
+        "material": "Shell"
+      },
+      "near_part": "rim_bead",
+      "mask_range": [
+        0.012,
+        0.001
+      ]
+    },
+    {
+      "name": "strap",
+      "op": "proximity",
+      "select": {
+        "material": "Shell"
+      },
+      "near_part": "anchor_pad*",
+      "mask_range": [
+        0.012,
+        0.001
+      ]
+    },
+    {
+      "name": "fittings",
+      "op": "max",
+      "a": "inlet",
+      "b": "ports"
+    },
+    {
+      "name": "saddle",
+      "op": "max",
+      "a": "collar",
+      "b": "hem"
+    },
+    {
+      "name": "mounts",
+      "op": "max",
+      "a": "saddle",
+      "b": "strap"
+    },
+    {
+      "name": "joints",
+      "op": "max",
+      "a": "mounts",
+      "b": "fittings"
+    },
+    {
+      "name": "frost",
+      "op": "mix",
+      "a": "grit",
+      "b": "stippling",
+      "weight": 0.46
+    },
+    {
+      "name": "spatter",
+      "op": "mix",
+      "a": "frost",
+      "b": "islands",
+      "weight": 0.36
+    },
+    {
+      "name": "broken",
+      "op": "copy",
+      "a": "spatter",
+      "mask_range": [
+        0.39,
+        0.63
+      ]
+    },
+    {
+      "name": "corrosion",
+      "op": "multiply",
+      "a": "joints",
+      "b": "broken"
+    },
+    {
+      "name": "wash",
+      "op": "proximity",
+      "select": {
+        "material": "Shell"
+      },
+      "near_part": "neck_rail",
+      "mask_range": [
+        0.013,
+        0.00025
+      ]
+    },
+    {
+      "name": "topseal",
+      "op": "multiply",
+      "a": "wash",
+      "b": "broken"
+    },
+    {
+      "name": "seat_bloom",
+      "op": "multiply",
+      "a": "seat",
+      "b": "broken"
+    },
+    {
+      "name": "seat_dirt",
+      "op": "min",
+      "a": "seat",
+      "b": "pockets"
+    },
+    {
+      "name": "rolled",
+      "op": "proximity",
+      "select": {
+        "part": "band"
+      },
+      "near_part": "rim_bead",
+      "mask_range": [
+        0.007,
+        0.001
+      ]
+    },
+    {
+      "name": "dustline",
+      "op": "multiply",
+      "a": "rolled",
+      "b": "spatter"
+    }
+  ]
+}

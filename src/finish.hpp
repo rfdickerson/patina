@@ -9,12 +9,12 @@ struct Finish {
     Vec3 color{}, substrate{.34f, .38f, .42f}, axis{0, 0, 1};
     float metallic{}, roughness{};
     float substrateMetallic = .93f, substrateRoughness = .4f;
-    float grain{}, wear{}, grime{}, scratches{}, heat{}, dirt{};
+    float grain{}, wear{}, grime{}, scratches{}, scoring{}, heat{}, dirt{};
     float chips{}, oxide{}, grease{}, mud{};
-    float rust{}, verdigris{}, brushing{}, wood{}, weave{}, leather{}, salt{};
+    float rust{}, tarnish{}, verdigris{}, brushing{}, wood{}, weave{}, leather{}, salt{};
     uint32_t seed{};
     float width = .015f, scale = .2f;
-    float panel_m{}, seam_m = .008f, recess_m = .002f, rivet_m{}, rivet_height_m = .002f, bump_m{};
+    float panel_m{}, seam_m = .008f, recess_m = .002f, rivet_m{}, rivet_height_m = .002f, bump_m{}, hammer_m{};
     Vec3 panel_offset_m{};
     uint8_t seamLayer{}, rivetLayer{}, scaleLayer{}; // one-based, 0 denotes a default
 };

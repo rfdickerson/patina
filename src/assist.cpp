@@ -163,7 +163,7 @@ std::string suggest(const Model &model, const Json &selector) {
             if (ids.empty())
                 continue;
             Json replacement;
-            if (key == "emissive")
+            if (key == "emissive" || key == "fastener")
                 replacement = !value.get<bool>();
             else {
                 auto name = closest(model, ids, key, value.get_ref<const std::string &>());
@@ -272,7 +272,7 @@ move badge 0)"},
         usage =
             "AND of case-sensitive * and ? globs. part matches a leaf, path the full path, group any "
             "ancestor, material the original name including numbers, surface the Sculta kind or other. "
-            "emissive is boolean. Use all=true in code or select={} in JSON. Features report selected "
+            "fastener and emissive are boolean. Use all=true in code or select={} in JSON. Features report selected "
             "world bounds [min,max] in XYZ metres, axes by projected area before occlusion, and layer "
             "values or [min,max] before texture effects. Pass nextOffset as offset for more.";
         call("inspect", {{"part", "*"}, {"limit", 4}});
@@ -315,7 +315,7 @@ move badge 0)"},
             "mask_range=[zero,full] ramps smoothly. Reverse for the inverse. mask_axis defaults to "
             "y for facing, world_normal, height and position. "
             "Mask color, substrate, roughness, metallic, substrate_roughness, substrate_metallic, "
-            "wear, grime, dirt, scratches, heat, grain, chips, oxide, grease, mud, rust, verdigris, "
+            "wear, grime, dirt, scratches, scoring, heat, grain, chips, oxide, grease, mud, rust, tarnish, verdigris, "
             "brushing, wood, weave, leather or salt with optional opacity. "
             "Keep dimensions, axis and relief settings on unmasked layers. Check atlas.maskTexels "
             "by layer index. Define up to 64 named masks in order. op accepts the same inputs, "
@@ -324,7 +324,7 @@ move badge 0)"},
             "Use threshold with optional falloff or mask_range, then invert=true. Paint with "
             "use_mask=NAME. Preview mask_view=NAME or write .mask.png. See atlas.namedMaskTexels. "
             "Proximity requires one or more of near_path, near_part, near_group, near_material, "
-            "near_surface and near_emissive. All must match the anchor. Use mask_range for "
+            "near_surface, near_fastener and near_emissive. All must match the anchor. Use mask_range for "
             "distance. Ordinary selectors on a named proximity mask restrict the receiving "
             "surface even with invert=true. Check atlas.proximity[NAME].texels, .byPart and "
             ".unreportedTexels for coverage.";

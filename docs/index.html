@@ -26,7 +26,7 @@
 <body class="showcase" id="top">
 <header><nav class="wrap"><a class="logo" href="#studio"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff8548" d="M2 10 18 1l16 9-16 9zm0 5 16 9 16-9v6l-16 9-16-9zM2 26l12 7v3L2 30z"/></svg>Patina</a><span class="version">V1.0.0</span>
 <div class="navlinks">
-<a href="#finishes">Finishes</a><a href="#field-notes">PBR</a><a href="#uv">UVs</a><a href="#decals">Decals</a><a href="#normals">Normals</a><a href="#start">Install</a>
+<a href="#finishes">Finishes</a><a href="#field-notes">PBR</a><a href="#uv">UVs</a><a href="#decals">Decals</a><a href="#normals">Normals</a><a href="#abyssal">Brass</a><a href="#start">Install</a>
 <a class="git" href="https://github.com/rfdickerson/patina">GitHub <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></a>
 </div>
 </nav></header>
@@ -323,6 +323,23 @@
 </figcaption>
 </figure>
 </section>
+<section class="wrap solo split" id="abyssal" aria-labelledby="brassTitle">
+<div><div class="eyebrow">Smart materials / Aged brass</div>
+<h2 id="brassTitle">Where patina builds up</h2>
+<p>Patina reads part names to identify nuts, bolts and washers. It measures the distance from each fastener to the surrounding brass, so the green oxidation follows the shape of the fitting.</p>
+<p>On this diving helmet, the recipe also targets the collar and window rims. Sheltered seams darken while the exposed brass stays polished.</p>
+<p class="downloads"><a href="demos/abyssal/helmet.glb" download>Helmet GLB (58 MiB)</a><a href="demos/abyssal/expedition.json" download>Patina recipe</a><a href="demos/abyssal/helmet.sculta" download>Sculta source</a></p></div>
+<figure class="sample">
+<div class="switch" role="group" aria-label="Diving helmet view">
+<button data-helmet="finish" aria-pressed="true">Aged brass</button>
+<button data-helmet="seat" aria-pressed="false">Fastener mask</button>
+<button data-helmet="orbit" aria-pressed="false">View in 3D</button>
+</div>
+<div id="brassStage"><img loading="lazy" width="1200" height="1200" src="demos/abyssal/finish.webp" alt="Brass diving helmet with flecks of green oxidation around the bolts and collar"></div>
+<figcaption><p id="brassStatus" aria-live="polite">Look for green flecks around the bolts on the collar and breastplate.</p><button id="brassReset" hidden>Reset view</button></figcaption>
+</figure>
+</section>
+<script defer src="demos/abyssal/viewer.js"></script>
 <section class="wrap solo split reverse" id="breakwater" aria-labelledby="breakwaterTitle">
 <div><div class="eyebrow">Weathering / Breakwater</div>
 <h2 id="breakwaterTitle">Selective corrosion</h2>
